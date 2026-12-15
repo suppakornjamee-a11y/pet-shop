@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Fredoka, Prompt, Sriracha } from "next/font/google";
 import "./globals.css";
 import { Toaster } from "@/components/ui/sonner";
-import { ThemeProvider } from "@/components/theme-provider";
+import { ThemeSync } from "@/components/theme-sync";
 import { I18nProvider } from "@/components/i18n-provider";
 import { ConfirmProvider } from "@/components/confirm-provider";
 import { getLocale } from "@/i18n/get-locale";
@@ -42,14 +42,13 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
     >
       <body className="min-h-full flex flex-col bg-muted/40 font-sans">
-        <ThemeProvider>
-          <I18nProvider locale={locale}>
-            <ConfirmProvider>
-              {children}
-              <Toaster richColors position="top-center" />
-            </ConfirmProvider>
-          </I18nProvider>
-        </ThemeProvider>
+        <ThemeSync />
+        <I18nProvider locale={locale}>
+          <ConfirmProvider>
+            {children}
+            <Toaster richColors position="top-center" />
+          </ConfirmProvider>
+        </I18nProvider>
       </body>
     </html>
   );

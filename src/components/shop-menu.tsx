@@ -504,7 +504,7 @@ function OrderPanel({
 }) {
   const empty = lines.length === 0;
   return (
-    <aside className="flex flex-col self-start overflow-hidden rounded-3xl border border-border/70 bg-card shadow-[0_6px_24px_-12px_rgb(236_72_153/0.28)] lg:sticky lg:top-4 lg:h-[calc(100vh-2rem)]">
+    <aside className="flex flex-col self-start overflow-hidden rounded-3xl border border-border/70 bg-card shadow-[0_6px_24px_-12px_rgb(236_72_153/0.28)] lg:sticky lg:top-4 lg:min-h-[calc(100vh-9rem)]">
       <div className="flex items-center justify-between gap-3 px-5 py-4">
         <div className="flex items-center gap-2.5 text-lg font-bold">
           <ShoppingCart className="h-6 w-6 text-primary" />
@@ -521,7 +521,7 @@ function OrderPanel({
         </button>
       </div>
 
-      <div className="min-h-64 flex-1 overflow-y-auto px-4">
+      <div className="min-h-64 flex-1 px-4">
         {empty ? (
           <div className="flex flex-col items-center px-2 py-6 text-center">
             {/* eslint-disable-next-line @next/next/no-img-element */}

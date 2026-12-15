@@ -1,11 +1,9 @@
 import { redirect } from "next/navigation";
-import { BedDouble } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { isSlotAvailable } from "@/lib/booking";
 import { isValidDateStr, isValidTimeStr, isPastSlot } from "@/lib/slots";
 import { PageHeader } from "@/components/page-header";
 import { OrderForm } from "@/components/order-form";
-import { Badge } from "@/components/ui/badge";
 import { getDictionary } from "@/i18n/get-dictionary";
 import { getLocale } from "@/i18n/get-locale";
 import { requireStaffUser } from "@/lib/auth-helpers";
@@ -70,17 +68,7 @@ export default async function NewOrderPage(props: PageProps<"/orders/new">) {
 
   return (
     <div className="mx-auto max-w-5xl">
-      <PageHeader
-        title={t.orders.createTitle}
-        action={
-          hasQueueEntry ? null : (
-            <Badge variant="outline" className="gap-1.5 px-3 py-1.5 text-sm">
-              <BedDouble className="h-4 w-4 text-primary" />
-              {t.orders.roomBookingBadge}
-            </Badge>
-          )
-        }
-      />
+      <PageHeader title={t.orders.createTitle} />
       <OrderForm
         services={services}
         rooms={rooms.map((r) => ({

@@ -1,3 +1,5 @@
+import { PawPrint } from "@/components/dashboard-illustrations";
+
 export function PageHeader({
   title,
   description,
@@ -11,7 +13,10 @@ export function PageHeader({
   icon?: React.ReactNode;
 }) {
   return (
-    <div className="mb-7 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+    <div className="relative mb-7 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+      {/* ลายอุ้งเท้าจางๆ ตกแต่งหัวหน้าทุกหน้า */}
+      <PawPrint className="pointer-events-none absolute top-1 left-[38%] hidden h-14 w-14 rotate-12 text-primary/15 md:block" />
+      <PawPrint className="pointer-events-none absolute top-6 left-[58%] hidden h-20 w-20 -rotate-12 text-primary/15 md:block" />
       <div className="flex items-start gap-4">
         {icon && (
           <div className="mt-1 h-12 w-12 shrink-0 text-primary">{icon}</div>

@@ -18,6 +18,7 @@ import {
 import { upsertHoliday, deleteHoliday } from "@/app/actions/settings";
 import { formatNumber } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { PawPrint } from "@/components/dashboard-illustrations";
 import { useI18n } from "@/components/i18n-provider";
 import { useConfirm } from "@/components/confirm-provider";
 import { Button } from "@/components/ui/button";
@@ -84,6 +85,21 @@ function fmt(
     timeZone: "Asia/Bangkok",
     ...opts,
   }).format(new Date(`${dateStr}T12:00:00+07:00`));
+}
+
+/** เลขหน้าที่จะแสดง: หน้าแรก/หน้าสุดท้าย/หน้าปัจจุบันและข้างเคียง ที่เหลือย่อเป็น … */
+function pageItems(current: number, total: number): (number | "…")[] {
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+  const set = new Set([1, total, current - 1, current, current + 1]);
+  const nums = [...set]
+    .filter((n) => n >= 1 && n <= total)
+    .sort((a, b) => a - b);
+  const out: (number | "…")[] = [];
+  nums.forEach((n, i) => {
+    if (i > 0 && n - nums[i - 1] > 1) out.push("…");
+    out.push(n);
+  });
+  return out;
 }
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -219,7 +235,9 @@ export function HolidayManager({ holidays }: { holidays: Holiday[] }) {
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
       {/* ปฏิทิน */}
-      <section className={cn(CARD, "self-start")}>
+      <section className={cn(CARD, "relative self-start")}>
+        <PawPrint className="pointer-events-none absolute top-3 left-[46%] h-12 w-12 rotate-12 text-primary/15" />
+        <PawPrint className="pointer-events-none absolute right-6 bottom-4 h-12 w-12 -rotate-12 text-primary/15" />
         <div className="mb-4 flex items-center justify-between gap-3">
           <h2 className="flex items-center gap-2 text-xl font-bold">
             <CalendarDays className="h-5 w-5 text-primary" />
@@ -307,7 +325,16 @@ export function HolidayManager({ holidays }: { holidays: Holiday[] }) {
       </section>
 
       {/* รายการ */}
-      <section className={CARD}>
+      <section className={cn(CARD, "relative")}>
+        {/* แมวนอนพาดขอบบนการ์ด — เส้นตัวแมวตรงกับขอบการ์ด อุ้งเท้าห้อยทับลงมา */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/images/holiday-cat.webp"
+          alt=""
+          className="pointer-events-none absolute right-[6%] bottom-full z-10 hidden w-56 translate-y-[15%] md:block"
+        />
+        <PawPrint className="pointer-events-none absolute right-6 bottom-4 h-11 w-11 rotate-12 text-primary/15" />
+        <PawPrint className="pointer-events-none absolute right-[4.5rem] bottom-3 h-6 w-6 -rotate-12 text-primary/15" />
         <div className="mb-4 flex items-center justify-between gap-3">
           <h2 className="flex items-center gap-2 text-xl font-bold">
             <ListChecks className="h-5 w-5 text-primary" />
@@ -421,28 +448,48 @@ export function HolidayManager({ holidays }: { holidays: Holiday[] }) {
           )}
         </div>
 
-        <div className="mt-4 flex items-center justify-center gap-3">
-          <button
-            type="button"
-            disabled={safePage <= 1}
-            onClick={() => setPage(safePage - 1)}
-            className="flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-card disabled:opacity-40"
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </button>
-          <span className="flex h-9 min-w-9 items-center justify-center rounded-xl bg-primary px-2 font-semibold text-primary-foreground">
-            {safePage}
-          </span>
-          <button
-            type="button"
-            disabled={safePage >= pageCount}
-            onClick={() => setPage(safePage + 1)}
-            className="flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-card disabled:opacity-40"
-          >
-            <ChevronRight className="h-4 w-4" />
-          </button>
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-x-3 gap-y-2">
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              disabled={safePage <= 1}
+              onClick={() => setPage(safePage - 1)}
+              className="flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-card disabled:opacity-40"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            {pageItems(safePage, pageCount).map((it, i) =>
+              it === "…" ? (
+                <span key={`gap-${i}`} className="px-1 text-muted-foreground">
+                  …
+                </span>
+              ) : (
+                <button
+                  key={it}
+                  type="button"
+                  onClick={() => setPage(it)}
+                  className={cn(
+                    "flex h-9 min-w-9 items-center justify-center rounded-xl px-2 text-sm font-semibold",
+                    it === safePage
+                      ? "bg-primary text-primary-foreground"
+                      : "border border-border bg-card hover:bg-primary/10",
+                  )}
+                >
+                  {it}
+                </button>
+              ),
+            )}
+            <button
+              type="button"
+              disabled={safePage >= pageCount}
+              onClick={() => setPage(safePage + 1)}
+              className="flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-card disabled:opacity-40"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
           <span className="text-sm text-muted-foreground">
-            {h.totalCount(filtered.length)}
+            {h.pageOf(safePage, pageCount)} · {h.totalCount(filtered.length)}
           </span>
         </div>
       </section>

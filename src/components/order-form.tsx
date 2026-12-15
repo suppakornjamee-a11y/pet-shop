@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
   Loader2,
-  // Search, -- ปุ่มค้นหาคอมเม้นปิดไว้ก่อน เปลี่ยนเป็น autocomplete แทน
+  Search,
   UserCheck,
   Bath,
   Scissors,
@@ -106,6 +106,160 @@ const BATH_DEPOSIT_AMOUNT = 300; // มัดจำจองอาบน้ำ �
 const NANNY_REGULAR_RATE = 300; // พี่เลี้ยงดูแลพิเศษ ต่อคืนต่อตัว
 const NANNY_VIP_RATE = 400; // พี่เลี้ยงดูแลพิเศษ VIP ต่อตัวต่อการเข้าพัก
 const CCTV_ROOM_RATE = 100; // ห้องกล้องวงจรปิด
+
+/** เลือกสินค้า/ขนม: พิมพ์ค้นหา → กดแถวเพื่อเพิ่ม (กดซ้ำ/ใช้ปุ่ม +/− ปรับจำนวนได้) แล้วรายการที่เลือกแสดงสรุปด้านล่าง
+ *  ร้านมีสินค้าหลักร้อยรายการ การไล่ดูทั้งตารางหาของยาก */
+function ProductPicker({
+  products,
+  qty,
+  onStep,
+  t,
+}: {
+  products: Product[];
+  qty: Record<string, number>;
+  onStep: (id: string, delta: number) => void;
+  t: ReturnType<typeof useI18n>["t"];
+}) {
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState(false);
+
+  const results = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const list = q
+      ? products.filter(
+          (p) =>
+            p.name.toLowerCase().includes(q) ||
+            (p.category ?? "").toLowerCase().includes(q),
+        )
+      : products;
+    return list.slice(0, 30);
+  }, [products, query]);
+
+  const selected = products.filter((p) => (qty[p.id] ?? 0) > 0);
+
+  const stepper = (p: Product) => (
+    <div
+      className="flex items-center gap-1 rounded-full bg-primary/8 p-1"
+      onMouseDown={(e) => e.preventDefault()}
+    >
+      <button
+        type="button"
+        onClick={() => onStep(p.id, -1)}
+        disabled={(qty[p.id] ?? 0) === 0}
+        className="flex h-7 w-7 items-center justify-center rounded-full bg-card text-primary/60 hover:bg-card/70 disabled:opacity-40"
+      >
+        <Minus className="h-3.5 w-3.5" />
+      </button>
+      <span className="min-w-6 text-center text-sm font-medium tabular-nums">
+        {qty[p.id] ?? 0}
+      </span>
+      <button
+        type="button"
+        onClick={() => onStep(p.id, 1)}
+        className="flex h-7 w-7 items-center justify-center rounded-full bg-primary/15 text-primary hover:bg-primary/25"
+      >
+        <Plus className="h-3.5 w-3.5" />
+      </button>
+    </div>
+  );
+
+  return (
+    <div className="space-y-4">
+      <div
+        className="relative"
+        onBlur={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false);
+        }}
+      >
+        <Search className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          value={query}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setOpen(true);
+          }}
+          onFocus={() => setOpen(true)}
+          placeholder={t.orders.form.productSearch}
+          className="h-11 rounded-full bg-card pl-11"
+        />
+        {open && (
+          <div className="mt-2 max-h-72 w-full overflow-y-auto rounded-2xl border border-border/70 bg-card p-1.5 shadow-[0_12px_32px_-12px_rgb(236_72_153/0.35)]">
+            {results.length === 0 ? (
+              <p className="px-3 py-6 text-center text-sm text-muted-foreground">
+                {t.orders.form.productNoMatch}
+              </p>
+            ) : (
+              results.map((p) => (
+                <div
+                  key={p.id}
+                  tabIndex={-1}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => onStep(p.id, 1)}
+                  className={cn(
+                    "flex cursor-pointer items-center justify-between gap-3 rounded-xl px-3 py-2 text-sm hover:bg-primary/5",
+                    (qty[p.id] ?? 0) > 0 && "bg-primary/5",
+                  )}
+                >
+                  <div className="min-w-0">
+                    <div className="truncate font-medium">{p.name}</div>
+                    <div className="text-xs text-muted-foreground">
+                      <span className="font-semibold text-primary">
+                        {formatBaht(p.price)}
+                      </span>
+                      {" · "}
+                      {t.orders.form.remainingStock(p.stockQty, p.unit)}
+                      {p.category && ` · ${p.category}`}
+                    </div>
+                  </div>
+                  {(qty[p.id] ?? 0) > 0 ? (
+                    <div onClick={(e) => e.stopPropagation()}>{stepper(p)}</div>
+                  ) : (
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary">
+                      <Plus className="h-3.5 w-3.5" />
+                    </span>
+                  )}
+                </div>
+              ))
+            )}
+          </div>
+        )}
+      </div>
+
+      {selected.length > 0 && (
+        <div className="space-y-2">
+          <div className="text-xs font-medium text-muted-foreground">
+            {t.orders.form.productSelected(selected.length)}
+          </div>
+          {selected.map((p) => (
+            <div
+              key={p.id}
+              className="flex items-center gap-3 rounded-2xl border border-primary/30 bg-primary/5 p-3 text-sm"
+            >
+              <div className="min-w-0 flex-1">
+                <div className="truncate font-medium">{p.name}</div>
+                <div className="text-xs text-muted-foreground">
+                  {formatBaht(p.price)} × {qty[p.id]}
+                </div>
+              </div>
+              {stepper(p)}
+              <span className="w-20 text-right font-semibold text-primary tabular-nums">
+                {formatBaht(p.price * (qty[p.id] ?? 0))}
+              </span>
+              <button
+                type="button"
+                aria-label="remove"
+                onClick={() => onStep(p.id, -(qty[p.id] ?? 0))}
+                className="text-muted-foreground hover:text-destructive"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export function OrderForm({
   services,
@@ -741,49 +895,7 @@ export function OrderForm({
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="grid gap-2 sm:grid-cols-2">
-                {products.map((p) => {
-                  const qty = productQty[p.id] ?? 0;
-                  return (
-                    <div
-                      key={p.id}
-                      className={cn(
-                        "flex items-center justify-between rounded-lg border p-3 text-sm",
-                        qty > 0 && "border-primary bg-primary/5"
-                      )}
-                    >
-                      <div className="min-w-0">
-                        <div className="truncate font-medium">{p.name}</div>
-                        <div className="text-xs text-muted-foreground">
-                          {formatBaht(p.price)} · {t.orders.form.remainingStock(p.stockQty, p.unit)}
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <Button
-                          type="button"
-                          size="icon"
-                          variant="outline"
-                          className="h-7 w-7"
-                          onClick={() => setQty(p.id, -1)}
-                          disabled={qty === 0}
-                        >
-                          <Minus className="h-3 w-3" />
-                        </Button>
-                        <span className="w-5 text-center">{qty}</span>
-                        <Button
-                          type="button"
-                          size="icon"
-                          variant="outline"
-                          className="h-7 w-7"
-                          onClick={() => setQty(p.id, 1)}
-                        >
-                          <Plus className="h-3 w-3" />
-                        </Button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
+              <ProductPicker products={products} qty={productQty} onStep={setQty} t={t} />
             </CardContent>
           </Card>
         )}
