@@ -1,9 +1,35 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ImageIcon, Loader2, Minus, Plus, ReceiptText, Search, X } from "lucide-react";
+import {
+  ChefHat,
+  ChevronRight,
+  CirclePlus,
+  Coffee,
+  CreditCard,
+  CupSoda,
+  Croissant,
+  GlassWater,
+  ImageIcon,
+  LayoutGrid,
+  List,
+  Loader2,
+  Minus,
+  Plus,
+  PawPrint,
+  Popcorn,
+  Search,
+  ShoppingCart,
+  Soup,
+  Tag,
+  Trash2,
+  TreePine,
+  User,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 import { createShopOrder } from "@/app/actions/shop";
 import type { Dictionary } from "@/i18n/dictionaries/th";
 import { formatBaht } from "@/lib/format";
@@ -51,75 +77,153 @@ function ProductCard({
 }) {
   const soldOut = showStock && p.stockQty <= 0;
   return (
-    <Card className="overflow-hidden py-0">
+    <Card className="gap-0 rounded-2xl p-2.5">
       {/* รูปสินค้า — ยังไม่แนบรูปก็เว้นเป็นช่องว่างไว้ (อัปโหลดได้ที่หน้ารายการสินค้า) */}
-      <div className="flex aspect-[4/3] items-center justify-center overflow-hidden bg-muted/60">
+      <div className="relative flex aspect-[4/3] items-center justify-center overflow-hidden rounded-xl bg-primary/8">
         {p.imageUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={p.imageUrl} alt={productName(p, locale)} className="h-full w-full object-cover" />
         ) : (
-          <ImageIcon className="h-8 w-8 text-muted-foreground/40" />
+          <ImageIcon className="h-8 w-8 text-primary/30" />
+        )}
+        {showStock && (
+          <span className="absolute top-2 left-2 flex h-7 w-7 items-center justify-center rounded-full bg-card text-primary shadow-sm">
+            <PawPrint className="h-4 w-4" />
+          </span>
         )}
       </div>
 
-      <CardContent className="space-y-2 p-3">
+      <CardContent className="space-y-2 px-1 pt-3 pb-0">
         <div>
-          <div className="line-clamp-2 min-h-[2.5rem] text-sm leading-tight font-medium">
+          <div className="line-clamp-2 min-h-[2.5rem] text-sm leading-tight font-semibold">
             {productName(p, locale)}
           </div>
-          <div className="mt-1 flex flex-wrap items-center gap-1">
-            {p.category && (
-              <Badge variant="secondary" className="text-[10px]">
-                {p.category}
-              </Badge>
-            )}
-            {showStock && (
-              <Badge
-                variant="outline"
-                className={
-                  soldOut
-                    ? "border-red-300 text-[10px] text-red-600 dark:border-red-900 dark:text-red-400"
-                    : "text-[10px]"
-                }
-              >
-                {soldOut ? t.shop.soldOut : `${t.shop.stockLabel} ${p.stockQty} ${p.unit}`}
-              </Badge>
-            )}
-          </div>
+          {showStock && (
+            <Badge
+              variant="outline"
+              className={cn(
+                "mt-1 text-[10px]",
+                soldOut && "border-red-300 text-red-600 dark:border-red-900 dark:text-red-400"
+              )}
+            >
+              {soldOut ? t.shop.soldOut : `${t.shop.stockLabel} ${p.stockQty} ${p.unit}`}
+            </Badge>
+          )}
         </div>
 
-        <div className="flex items-center justify-between gap-2">
-          <span className="font-semibold tabular-nums">{formatBaht(p.price)}</span>
-          <div className="flex items-center gap-1">
-            <Button
-              size="icon-sm"
-              variant="outline"
-              className="rounded-full"
-              aria-label={t.shop.decrease}
-              disabled={qty === 0}
-              onClick={() => onStep(p, -1)}
-            >
-              <Minus />
-            </Button>
-            <span className="w-6 text-center text-sm tabular-nums">{qty}</span>
-            <Button
-              size="icon-sm"
-              variant="outline"
-              className="rounded-full"
-              aria-label={t.shop.increase}
-              disabled={soldOut || (showStock && qty >= p.stockQty)}
-              onClick={() => onStep(p, 1)}
-            >
-              <Plus />
-            </Button>
-          </div>
+        <div className="text-lg leading-none font-bold text-primary tabular-nums">
+          {formatBaht(p.price)}
         </div>
+
+        <Stepper
+          qty={qty}
+          onMinus={() => onStep(p, -1)}
+          onPlus={() => onStep(p, 1)}
+          minusDisabled={qty === 0}
+          plusDisabled={soldOut || (showStock && qty >= p.stockQty)}
+          t={t}
+          className="w-full justify-between"
+        />
       </CardContent>
     </Card>
   );
 }
 
+/** ปุ่ม − จำนวน + แบบแคปซูล ใช้ทั้งในการ์ดสินค้าและรายการสั่งซื้อ */
+function Stepper({
+  qty,
+  onMinus,
+  onPlus,
+  minusDisabled,
+  plusDisabled,
+  t,
+  className,
+}: {
+  qty: number;
+  onMinus: () => void;
+  onPlus: () => void;
+  minusDisabled?: boolean;
+  plusDisabled?: boolean;
+  t: Dictionary;
+  className?: string;
+}) {
+  return (
+    <div className={cn("flex items-center gap-1 rounded-full bg-primary/8 p-1", className)}>
+      <button
+        type="button"
+        aria-label={t.shop.decrease}
+        disabled={minusDisabled}
+        onClick={onMinus}
+        className="flex h-7 w-7 items-center justify-center rounded-full bg-card text-primary/60 transition-colors hover:bg-card/70 disabled:opacity-40"
+      >
+        <Minus className="h-3.5 w-3.5" />
+      </button>
+      <span className="min-w-6 text-center text-sm font-medium tabular-nums">{qty}</span>
+      <button
+        type="button"
+        aria-label={t.shop.increase}
+        disabled={plusDisabled}
+        onClick={onPlus}
+        className="flex h-7 w-7 items-center justify-center rounded-full bg-primary/15 text-primary transition-colors hover:bg-primary/25 disabled:opacity-40"
+      >
+        <Plus className="h-3.5 w-3.5" />
+      </button>
+    </div>
+  );
+}
+
+/** แถวสินค้าแบบรายการ (มุมมองลิสต์) */
+function ProductRow({
+  product: p,
+  qty,
+  showStock,
+  onStep,
+  t,
+  locale,
+}: {
+  product: ShopProduct;
+  qty: number;
+  locale: string;
+  showStock: boolean;
+  onStep: (product: ShopProduct, delta: number) => void;
+  t: Dictionary;
+}) {
+  const soldOut = showStock && p.stockQty <= 0;
+  return (
+    <Card className="flex-row items-center gap-3 rounded-2xl p-2.5">
+      <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-primary/8">
+        {p.imageUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={p.imageUrl} alt="" className="h-full w-full object-cover" />
+        ) : (
+          <ImageIcon className="h-6 w-6 text-primary/30" />
+        )}
+      </div>
+      <div className="min-w-0 flex-1">
+        <div className="line-clamp-2 text-sm leading-tight font-semibold">{productName(p, locale)}</div>
+        <div className="mt-1 flex items-center gap-2">
+          <span className="font-bold text-primary tabular-nums">{formatBaht(p.price)}</span>
+          {showStock && (
+            <span className={cn("text-[11px] text-muted-foreground", soldOut && "text-red-600")}>
+              {soldOut ? t.shop.soldOut : `${t.shop.stockLabel} ${p.stockQty} ${p.unit}`}
+            </span>
+          )}
+        </div>
+      </div>
+      <Stepper
+        qty={qty}
+        onMinus={() => onStep(p, -1)}
+        onPlus={() => onStep(p, 1)}
+        minusDisabled={qty === 0}
+        plusDisabled={soldOut || (showStock && qty >= p.stockQty)}
+        t={t}
+      />
+    </Card>
+  );
+}
+
 function ProductGrid({
+  view,
   products,
   qty,
   showStock,
@@ -127,6 +231,7 @@ function ProductGrid({
   t,
   locale,
 }: {
+  view: "grid" | "list";
   products: ShopProduct[];
   qty: Record<string, number>;
   showStock: boolean;
@@ -137,8 +242,25 @@ function ProductGrid({
   if (products.length === 0) {
     return <p className="py-10 text-center text-sm text-muted-foreground">{t.shop.empty}</p>;
   }
+  if (view === "list") {
+    return (
+      <div className="grid gap-2.5 2xl:grid-cols-2">
+        {products.map((p) => (
+          <ProductRow
+            key={p.id}
+            product={p}
+            qty={qty[p.id] ?? 0}
+            showStock={showStock}
+            onStep={onStep}
+            t={t}
+            locale={locale}
+          />
+        ))}
+      </div>
+    );
+  }
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+    <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
       {products.map((p) => (
         <ProductCard
           key={p.id}
@@ -161,12 +283,12 @@ const UNCATEGORIZED = "__none__";
 /** จำนวนการ์ดสูงสุดที่วาดพร้อมกัน — กันหน้าหน่วงตอนสินค้ามีหลักพันรายการ */
 const VISIBLE_LIMIT = 60;
 
-/** แท็บหมวดใหญ่หน้าตาแบบการ์ด — เขียนทับคลาสพื้นฐานของ TabsTrigger ที่ตั้งไว้เป็นปุ่มเตี้ยแถวเดียว */
-const CARD_TAB =
-  "h-auto flex-col items-center gap-2 rounded-xl border border-border bg-card p-4 " +
-  "text-foreground transition-colors hover:bg-accent/40 " +
-  "data-active:border-primary data-active:bg-primary/5 data-active:text-foreground data-active:shadow-none " +
-  "dark:data-active:border-primary dark:data-active:bg-primary/10";
+/** แท็บหมวดใหญ่แบบแคปซูล — ตัวที่เลือกเป็นชมพูเข้มตัวหนังสือขาว */
+const SEGMENT_TAB =
+  "h-12 gap-2.5 rounded-full border-0 text-base font-semibold text-foreground/70 " +
+  "hover:bg-primary/5 hover:text-foreground " +
+  "data-active:bg-primary data-active:text-primary-foreground data-active:shadow-[0_6px_16px_-6px_rgb(236_72_153/0.6)] " +
+  "dark:data-active:bg-primary dark:data-active:text-primary-foreground";
 
 /** ลำดับหมวดที่ร้านอยากให้เรียง (เรียงตามการใช้งานจริง ไม่ใช่ตามตัวอักษร)
  *  หมวดที่ไม่อยู่ในลิสต์นี้ต่อท้ายเรียงตามตัวอักษรไทย และ "อื่นๆ" อยู่ท้ายสุดเสมอ */
@@ -185,6 +307,17 @@ function productName(p: ShopProduct, locale: string) {
   return locale === "en" && p.nameEn ? p.nameEn : p.name;
 }
 
+/** ไอคอนประจำหมวดอาหาร — หมวดที่ไม่รู้จัก (เช่นหมวดสินค้าสัตว์เลี้ยง) ใช้ป้ายราคาแทน */
+const CATEGORY_ICONS: Record<string, LucideIcon> = {
+  อาหารมื้อหลัก: Soup,
+  เบเกอรี่: Croissant,
+  อาหารทานเล่น: Popcorn,
+  เครื่องดื่มเย็น: CupSoda,
+  เครื่องดื่มปั่น: GlassWater,
+  เครื่องดื่มร้อน: Coffee,
+  เมนูคริสต์มาส: TreePine,
+};
+
 function CategoryChips({
   categories,
   active,
@@ -198,22 +331,42 @@ function CategoryChips({
 }) {
   const chip = (isActive: boolean) =>
     cn(
-      "shrink-0 rounded-full border px-3.5 py-1.5 text-sm transition-colors",
+      "relative flex shrink-0 items-center gap-2.5 rounded-full py-2 pr-5 pl-2.5 text-sm font-medium transition-colors",
       isActive
-        ? "border-primary bg-primary text-primary-foreground"
-        : "border-border bg-background text-muted-foreground hover:bg-accent/60 hover:text-foreground"
+        ? "bg-primary text-primary-foreground shadow-[0_6px_16px_-6px_rgb(236_72_153/0.6)]"
+        : "bg-card text-foreground shadow-[0_4px_14px_-8px_rgb(236_72_153/0.35)] hover:bg-primary/5"
+    );
+  const iconBubble = (isActive: boolean) =>
+    cn(
+      "flex h-8 w-8 items-center justify-center rounded-full",
+      isActive ? "bg-white/25 text-white" : "bg-primary/10 text-primary"
+    );
+  const underline = (isActive: boolean) =>
+    isActive && (
+      <span className="absolute -bottom-2 left-1/2 h-1 w-7 -translate-x-1/2 rounded-full bg-primary/70" />
     );
 
   return (
-    <div className="-mx-1 mb-4 flex gap-2 overflow-x-auto px-1 pb-1">
+    <div className="-mx-1 flex gap-3 overflow-x-auto px-1 pt-1 pb-3">
       <button type="button" className={chip(active === null)} onClick={() => onChange(null)}>
+        <span className={iconBubble(active === null)}>
+          <ChefHat className="h-4.5 w-4.5" />
+        </span>
         {t.shop.allCategories}
+        {underline(active === null)}
       </button>
-      {categories.map((c) => (
-        <button key={c} type="button" className={chip(active === c)} onClick={() => onChange(c)}>
-          {c === UNCATEGORIZED ? t.shop.otherCategory : c}
-        </button>
-      ))}
+      {categories.map((c) => {
+        const Icon = CATEGORY_ICONS[c] ?? Tag;
+        return (
+          <button key={c} type="button" className={chip(active === c)} onClick={() => onChange(c)}>
+            <span className={iconBubble(active === c)}>
+              <Icon className="h-4.5 w-4.5" />
+            </span>
+            {c === UNCATEGORIZED ? t.shop.otherCategory : c}
+            {underline(active === c)}
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -237,6 +390,7 @@ function MenuSection({
 }) {
   const [active, setActive] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  const [view, setView] = useState<"grid" | "list">("grid");
 
   const categories = useMemo(() => {
     const seen = new Set<string>();
@@ -267,21 +421,46 @@ function MenuSection({
 
   return (
     <>
-      <div className="relative mb-3">
-        <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+      <div className="relative mb-4">
+        <Search className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <Input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder={t.shop.searchPlaceholder}
-          className="pl-9"
+          className="h-11 rounded-full bg-card pl-11"
         />
       </div>
 
-      {/* มีหมวดเดียวก็ไม่ต้องโชว์แถบให้เลือก ไม่มีอะไรให้กรอง */}
-      {categories.length > 1 && (
-        <CategoryChips categories={categories} active={active} onChange={setActive} t={t} />
-      )}
+      <div className="mb-3 flex items-start gap-3">
+        <div className="min-w-0 flex-1">
+          {/* มีหมวดเดียวก็ไม่ต้องโชว์แถบให้เลือก ไม่มีอะไรให้กรอง */}
+          {categories.length > 1 && (
+            <CategoryChips categories={categories} active={active} onChange={setActive} t={t} />
+          )}
+        </div>
+        <div className="flex shrink-0 gap-1 rounded-full bg-card p-1 shadow-[0_4px_14px_-8px_rgb(236_72_153/0.35)]">
+          {(["grid", "list"] as const).map((v) => {
+            const Icon = v === "grid" ? LayoutGrid : List;
+            return (
+              <button
+                key={v}
+                type="button"
+                aria-label={v === "grid" ? t.shop.viewGrid : t.shop.viewList}
+                aria-pressed={view === v}
+                onClick={() => setView(v)}
+                className={cn(
+                  "flex h-9 w-11 items-center justify-center rounded-full transition-colors",
+                  view === v ? "bg-primary text-primary-foreground" : "text-foreground/70 hover:bg-primary/10"
+                )}
+              >
+                <Icon className="h-4.5 w-4.5" />
+              </button>
+            );
+          })}
+        </div>
+      </div>
       <ProductGrid
+        view={view}
         products={shown}
         qty={qty}
         showStock={showStock}
@@ -298,14 +477,153 @@ function MenuSection({
   );
 }
 
+function OrderPanel({
+  mode,
+  lines,
+  total,
+  locale,
+  t,
+  stockTracked,
+  onStep,
+  onRemove,
+  onClear,
+  onCheckout,
+  onAddMore,
+}: {
+  /** แท็บที่เลือกอยู่ — กำหนดภาพประกอบตอนยังไม่มีรายการ */
+  mode: "human" | "pet";
+  lines: { product: ShopProduct; quantity: number }[];
+  total: number;
+  locale: string;
+  t: Dictionary;
+  stockTracked: Set<string>;
+  onStep: (product: ShopProduct, delta: number) => void;
+  onRemove: (id: string) => void;
+  onClear: () => void;
+  onCheckout: () => void;
+  onAddMore: () => void;
+}) {
+  const empty = lines.length === 0;
+  return (
+    <aside className="flex flex-col self-start overflow-hidden rounded-3xl border border-border/70 bg-card shadow-[0_6px_24px_-12px_rgb(236_72_153/0.28)] lg:sticky lg:top-4 lg:h-[calc(100vh-2rem)]">
+      <div className="flex items-center justify-between gap-3 px-5 py-4">
+        <div className="flex items-center gap-2.5 text-lg font-bold">
+          <ShoppingCart className="h-6 w-6 text-primary" />
+          {t.shop.orderList}
+        </div>
+        <button
+          type="button"
+          aria-label={t.shop.clearSelection}
+          disabled={empty}
+          onClick={onClear}
+          className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/10 text-primary transition-colors hover:bg-primary/20 disabled:opacity-40"
+        >
+          <Trash2 className="h-4 w-4" />
+        </button>
+      </div>
+
+      <div className="min-h-64 flex-1 overflow-y-auto px-4">
+        {empty ? (
+          <div className="flex flex-col items-center px-2 py-6 text-center">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={mode === "human" ? "/images/food-human.webp" : "/images/food-pets.webp"}
+              alt=""
+              className="h-40 w-auto"
+            />
+            <div className="mt-3 font-bold">{t.shop.orderEmptyTitle}</div>
+            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+              {t.shop.orderEmptyHint}
+            </p>
+          </div>
+        ) : (
+          <div className="divide-y divide-border/60">
+            {lines.map((l) => (
+              <div key={l.product.id} className="flex gap-3 py-3">
+                <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-primary/8">
+                  {l.product.imageUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={l.product.imageUrl} alt="" className="h-full w-full object-cover" />
+                  ) : (
+                    <ImageIcon className="h-5 w-5 text-primary/30" />
+                  )}
+                </div>
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="text-sm leading-tight font-semibold">
+                    {productName(l.product, locale)}
+                  </div>
+                  <div className="text-xs font-semibold text-primary tabular-nums">
+                    {formatBaht(l.product.price)}
+                  </div>
+                  <Stepper
+                    qty={l.quantity}
+                    onMinus={() => onStep(l.product, -1)}
+                    onPlus={() => onStep(l.product, 1)}
+                    plusDisabled={stockTracked.has(l.product.id) && l.quantity >= l.product.stockQty}
+                    t={t}
+                    className="w-fit"
+                  />
+                </div>
+                <div className="flex shrink-0 flex-col items-end justify-between">
+                  <button
+                    type="button"
+                    aria-label={t.shop.removeItem}
+                    onClick={() => onRemove(l.product.id)}
+                    className="flex h-6 w-6 items-center justify-center rounded-full bg-primary/10 text-muted-foreground transition-colors hover:text-destructive"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                  <span className="font-semibold tabular-nums">
+                    {formatBaht(l.product.price * l.quantity)}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="mt-2 space-y-3 bg-primary/5 px-5 py-4">
+        <div className="flex items-baseline justify-between">
+          <span className="text-sm font-medium text-primary/80">{t.shop.orderTotal}</span>
+          <span className="text-3xl font-bold text-primary tabular-nums">{formatBaht(total)}</span>
+        </div>
+        <Button
+          size="lg"
+          disabled={empty}
+          onClick={onCheckout}
+          className="h-12 w-full justify-between rounded-full px-5 text-base font-bold"
+        >
+          <span className="flex items-center gap-2.5">
+            <CreditCard className="h-5 w-5" /> {t.shop.payNow}
+          </span>
+          <ChevronRight className="h-5 w-5" />
+        </Button>
+        {!empty && (
+          <Button
+            variant="outline"
+            onClick={onAddMore}
+            className="h-11 w-full rounded-full border-primary/30 text-primary"
+          >
+            <CirclePlus className="h-4.5 w-4.5" /> {t.shop.addMore}
+          </Button>
+        )}
+      </div>
+    </aside>
+  );
+}
+
 /** เมนูสั่งของหน้าร้าน — การ์ดสินค้าพร้อมปุ่มเพิ่ม/ลดจำนวน
  *  จำนวนที่เลือกเก็บไว้ที่ระดับนี้ (ไม่ใช่ในแต่ละแท็บ) จะได้สลับหมวดแล้วของที่เลือกไว้ไม่หาย */
 export function ShopMenu({
   defaultTab = "human",
+  header,
   humanProducts,
   petProducts,
 }: {
   defaultTab?: "human" | "pet";
+  /** หัวหน้า — วางไว้ในคอลัมน์ซ้ายเพื่อให้แผงรายการสั่งซื้อฝั่งขวาเริ่มบนสุดของหน้าเหมือนมอค */
+  header?: ReactNode;
   humanProducts: ShopProduct[];
   petProducts: ShopProduct[];
 }) {
@@ -313,6 +631,8 @@ export function ShopMenu({
   const router = useRouter();
   const [qty, setQty] = useState<Record<string, number>>({});
   const [billOpen, setBillOpen] = useState(false);
+  const [tab, setTab] = useState<"human" | "pet">(defaultTab);
+  const menuTop = useRef<HTMLDivElement>(null);
   const [isPending, startTransition] = useTransition();
 
   const summary = useMemo(() => {
@@ -367,129 +687,61 @@ export function ShopMenu({
 
   return (
     <>
-      {/* 2 หมวด: คาเฟ่คน (สินค้าสำหรับคน) และคาเฟ่สัตว์ (สินค้าสำหรับสัตว์เลี้ยง) */}
-      <Tabs defaultValue={defaultTab}>
-        {/* เลือกหมวดใหญ่เป็นการ์ด — พนักงานกดบ่อยที่สุดและกดบนแท็บเล็ต ปุ่มเล็กๆ กดพลาดง่าย
-            การ์ดใหญ่พร้อมรูปแยกคน/สัตว์ได้ในแวบเดียวโดยไม่ต้องอ่าน */}
-        <TabsList className="mb-4 grid w-full grid-cols-2 gap-3 bg-transparent p-0 group-data-horizontal/tabs:h-auto">
-          <TabsTrigger
-            value="human"
-            className={CARD_TAB}
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/images/icons/cafe-human.png" alt="" className="h-14 w-14" />
-            <span className="sr-only">{t.shop.tabCafe}</span>
-            <span className="text-xs text-muted-foreground">
-              {t.shop.itemCount(humanProducts.length)}
-            </span>
-          </TabsTrigger>
-          <TabsTrigger
-            value="pet"
-            className={CARD_TAB}
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/images/icons/cafe-pet.png" alt="" className="h-14 w-14" />
-            <span className="sr-only">{t.shop.tabShop}</span>
-            <span className="text-xs text-muted-foreground">
-              {t.shop.itemCount(petProducts.length)}
-            </span>
-          </TabsTrigger>
-        </TabsList>
-        <TabsContent value="human" className="mt-4">
-          <MenuSection
-            products={humanProducts}
-            qty={qty}
-            showStock={false}
-            onStep={step}
-            t={t}
-            locale={locale}
-          />
-        </TabsContent>
-        <TabsContent value="pet" className="mt-4">
-          <MenuSection
-            products={petProducts}
-            qty={qty}
-            showStock
-            onStep={step}
-            t={t}
-            locale={locale}
-          />
-        </TabsContent>
-      </Tabs>
-
-      {/* สรุปยอดที่เลือก — โผล่เมื่อเลือกอย่างน้อย 1 ชิ้น
-          แสดงรายการที่เลือกไว้ด้วย พนักงานจะได้ทวนกับลูกค้าได้โดยไม่ต้องเปิดกล่องเปิดบิลก่อน */}
-      {summary.count > 0 && (
-        <div className="sticky bottom-4 mt-4">
-          <Card>
-            <CardContent className="space-y-2 py-3">
-              <div className="max-h-44 space-y-1 overflow-y-auto text-sm">
-                {selectedLines.map((l) => (
-                  <div key={l.product.id} className="flex items-center gap-2">
-                    <span className="min-w-0 flex-1 truncate">{productName(l.product, locale)}</span>
-
-                    <div className="flex shrink-0 items-center gap-1">
-                      <Button
-                        size="icon-sm"
-                        variant="outline"
-                        className="rounded-full"
-                        aria-label={t.shop.decrease}
-                        onClick={() => step(l.product, -1)}
-                      >
-                        <Minus />
-                      </Button>
-                      <span className="w-6 text-center tabular-nums">{l.quantity}</span>
-                      <Button
-                        size="icon-sm"
-                        variant="outline"
-                        className="rounded-full"
-                        aria-label={t.shop.increase}
-                        disabled={stockTracked.has(l.product.id) && l.quantity >= l.product.stockQty}
-                        onClick={() => step(l.product, 1)}
-                      >
-                        <Plus />
-                      </Button>
-                    </div>
-
-                    <span className="hidden w-12 shrink-0 text-xs text-muted-foreground sm:block">
-                      {l.product.unit}
-                    </span>
-                    <span className="w-16 shrink-0 text-right tabular-nums text-muted-foreground">
-                      {formatBaht(l.product.price * l.quantity)}
-                    </span>
-                    <Button
-                      size="icon-sm"
-                      variant="ghost"
-                      className="shrink-0 rounded-full text-muted-foreground hover:text-destructive"
-                      aria-label={t.shop.removeItem}
-                      onClick={() => removeLine(l.product.id)}
-                    >
-                      <X />
-                    </Button>
-                  </div>
-                ))}
-              </div>
-
-              <div className="flex items-center justify-between gap-3 border-t pt-2">
-                <span className="text-sm text-muted-foreground">
-                  {t.shop.selectedCount(summary.count)}
-                </span>
-                <div className="flex items-center gap-3">
-                  <span className="text-lg font-semibold tabular-nums">
-                    {formatBaht(summary.total)}
-                  </span>
-                  <Button variant="outline" size="sm" onClick={() => setQty({})}>
-                    {t.shop.clearSelection}
-                  </Button>
-                  <Button size="sm" onClick={() => setBillOpen(true)}>
-                    <ReceiptText /> {t.shop.openBill}
-                  </Button>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+      {/* ซ้าย = เมนูอาหาร, ขวา = รายการสั่งซื้อ (จอเล็กวางต่อท้าย) */}
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <div ref={menuTop} className="min-w-0 scroll-mt-4">
+          {header}
+          <Tabs value={tab} onValueChange={(v) => setTab(v === "pet" ? "pet" : "human")}>
+            {/* เลือกหมวดใหญ่ (คน/สัตว์เลี้ยง) เป็นแคปซูลกว้าง กดง่ายบนแท็บเล็ต */}
+            <div className="relative mb-5 max-w-[52rem]">
+              <TabsList className="relative grid h-auto w-full grid-cols-2 gap-1 rounded-full bg-card p-1.5 shadow-[0_6px_24px_-12px_rgb(236_72_153/0.35)] group-data-horizontal/tabs:h-auto">
+                <TabsTrigger value="human" className={SEGMENT_TAB}>
+                  <User className="size-5" />
+                  {t.shop.forHuman}
+                </TabsTrigger>
+                <TabsTrigger value="pet" className={SEGMENT_TAB}>
+                  <PawPrint className="size-5" />
+                  {t.shop.forPet}
+                </TabsTrigger>
+              </TabsList>
+            </div>
+            <TabsContent value="human" className="mt-4">
+              <MenuSection
+                products={humanProducts}
+                qty={qty}
+                showStock={false}
+                onStep={step}
+                t={t}
+                locale={locale}
+              />
+            </TabsContent>
+            <TabsContent value="pet" className="mt-4">
+              <MenuSection
+                products={petProducts}
+                qty={qty}
+                showStock
+                onStep={step}
+                t={t}
+                locale={locale}
+              />
+            </TabsContent>
+          </Tabs>
         </div>
-      )}
+
+        <OrderPanel
+          mode={tab}
+          lines={selectedLines}
+          total={summary.total}
+          locale={locale}
+          t={t}
+          stockTracked={stockTracked}
+          onStep={step}
+          onRemove={removeLine}
+          onClear={() => setQty({})}
+          onCheckout={() => setBillOpen(true)}
+          onAddMore={() => menuTop.current?.scrollIntoView({ behavior: "smooth" })}
+        />
+      </div>
 
       {/* เปิดบิล — สรุปรายการแล้วเลือกวิธีรับเงิน */}
       <Dialog open={billOpen} onOpenChange={setBillOpen}>

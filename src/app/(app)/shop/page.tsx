@@ -1,3 +1,4 @@
+import { Utensils } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/page-header";
 import { ShopMenu } from "@/components/shop-menu";
@@ -26,9 +27,15 @@ export default async function ShopPage(props: PageProps<"/shop">) {
   });
 
   return (
-    <div className="mx-auto max-w-5xl">
-      <PageHeader title={t.shop.title} />
+    <div className="mx-auto max-w-7xl">
       <ShopMenu
+        header={
+          <PageHeader
+            title={t.shop.title}
+            description={t.shop.subtitle}
+            icon={<Utensils className="h-full w-full" />}
+          />
+        }
         defaultTab={tab === "pet" ? "pet" : "human"}
         humanProducts={products.filter((p) => p.target === "HUMAN").map(toMenuItem)}
         petProducts={products.filter((p) => p.target === "PET").map(toMenuItem)}

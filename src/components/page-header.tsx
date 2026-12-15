@@ -2,33 +2,45 @@ export function PageHeader({
   title,
   description,
   action,
+  icon,
 }: {
   title: string;
   description?: string;
   action?: React.ReactNode;
+  /** ไอคอนใหญ่สีชมพูหน้าหัวข้อ (ไม่ใส่ = ไม่แสดง) */
+  icon?: React.ReactNode;
 }) {
   return (
     <div className="mb-7 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-      <div>
-        <h1 className="relative inline-block pr-7 text-[2rem] leading-tight font-extrabold tracking-tight text-balance sm:text-[2.6rem]">
-          {title}
-          {/* ขีดประกายสีชมพูมุมขวาบนของหัวข้อ */}
-          <svg
-            viewBox="0 0 20 20"
-            className="absolute top-1 right-0 h-6 w-6 text-primary"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.6"
-            strokeLinecap="round"
-            aria-hidden
-          >
-            <path d="M4 11 L8.5 3.5" />
-            <path d="M9.5 15 L17 13.5" />
-          </svg>
-        </h1>
-        {description && <p className="mt-1 text-base text-foreground/80">{description}</p>}
+      <div className="flex items-start gap-4">
+        {icon && (
+          <div className="mt-1 h-12 w-12 shrink-0 text-primary">{icon}</div>
+        )}
+        <div>
+          <h1 className="relative inline-block pr-7 text-[2rem] leading-tight font-extrabold tracking-tight text-balance sm:text-[2.6rem]">
+            {title}
+            {/* ขีดประกายสีชมพูมุมขวาบนของหัวข้อ */}
+            <svg
+              viewBox="0 0 20 20"
+              className="absolute top-1 right-0 h-6 w-6 text-primary"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.6"
+              strokeLinecap="round"
+              aria-hidden
+            >
+              <path d="M4 11 L8.5 3.5" />
+              <path d="M9.5 15 L17 13.5" />
+            </svg>
+          </h1>
+          {description && (
+            <p className="mt-1 text-base text-foreground/80">{description}</p>
+          )}
+        </div>
       </div>
-      {action && <div className="flex shrink-0 flex-wrap gap-2 sm:pt-2">{action}</div>}
+      {action && (
+        <div className="flex shrink-0 flex-wrap gap-2 sm:pt-2">{action}</div>
+      )}
     </div>
   );
 }
