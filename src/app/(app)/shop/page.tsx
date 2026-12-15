@@ -5,8 +5,9 @@ import { getDictionary } from "@/i18n/get-dictionary";
 import { getLocale } from "@/i18n/get-locale";
 import { requireStaffUser } from "@/lib/auth-helpers";
 
-export default async function ShopPage() {
+export default async function ShopPage(props: PageProps<"/shop">) {
   await requireStaffUser();
+  const { tab } = await props.searchParams;
   const products = await prisma.product.findMany({
     where: { active: true },
     orderBy: { name: "asc" },
@@ -28,6 +29,7 @@ export default async function ShopPage() {
     <div className="mx-auto max-w-5xl">
       <PageHeader title={t.shop.title} />
       <ShopMenu
+        defaultTab={tab === "pet" ? "pet" : "human"}
         humanProducts={products.filter((p) => p.target === "HUMAN").map(toMenuItem)}
         petProducts={products.filter((p) => p.target === "PET").map(toMenuItem)}
       />

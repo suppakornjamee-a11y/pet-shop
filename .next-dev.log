@@ -1,0 +1,1074 @@
+
+> petcare-app@0.1.0 dev
+> next dev
+
+▲ Next.js 16.3.0 (Turbopack)
+- Local:         http://localhost:3000
+- Network:       http://100.91.131.90:3000
+- Environments: .env
+✓ Ready in 1935ms
+✓ Running next.config.ts took 302ms
+- Experiments (use with caution):
+  · serverActions
+
+ GET /login 200 in 3.0s (next.js: 1571ms, proxy.ts: 756ms, application-code: 649ms)
+ GET / 307 in 266ms (next.js: 142ms, proxy.ts: 9ms, application-code: 115ms)
+ GET / 307 in 128ms (next.js: 28ms, proxy.ts: 14ms, application-code: 85ms)
+ GET /login 200 in 89ms (next.js: 16ms, proxy.ts: 14ms, application-code: 60ms)
+ GET / 307 in 155ms (next.js: 15ms, proxy.ts: 17ms, application-code: 123ms)
+ GET /login 200 in 80ms (next.js: 6ms, proxy.ts: 7ms, application-code: 67ms)
+ GET /api/auth/providers 200 in 1624ms (next.js: 1544ms, application-code: 81ms)
+ GET /api/auth/csrf 200 in 26ms (next.js: 12ms, application-code: 13ms)
+ POST /api/auth/callback/credentials? 200 in 321ms (next.js: 9ms, application-code: 313ms)
+ GET / 200 in 489ms (next.js: 15ms, proxy.ts: 23ms, application-code: 450ms)
+ GET / 200 in 607ms (next.js: 41ms, proxy.ts: 162ms, application-code: 404ms)
+ POST / 200 in 212ms (next.js: 19ms, proxy.ts: 63ms, application-code: 130ms)
+  └─ ƒ getStaffAlerts() in 53ms src/app/actions/notifications.ts
+ GET /reports 200 in 1909ms (next.js: 1678ms, proxy.ts: 9ms, application-code: 222ms)
+ POST /reports 200 in 100ms (next.js: 23ms, proxy.ts: 16ms, application-code: 60ms)
+  └─ ƒ getStaffAlerts() in 39ms src/app/actions/notifications.ts
+ POST /reports 200 in 66ms (next.js: 7ms, proxy.ts: 12ms, application-code: 47ms)
+  └─ ƒ getStaffAlerts() in 33ms src/app/actions/notifications.ts
+ POST /reports 200 in 61ms (next.js: 8ms, proxy.ts: 15ms, application-code: 37ms)
+  └─ ƒ getStaffAlerts() in 24ms src/app/actions/notifications.ts
+ POST /reports 200 in 92ms (next.js: 22ms, proxy.ts: 12ms, application-code: 58ms)
+  └─ ƒ getStaffAlerts() in 37ms src/app/actions/notifications.ts
+ POST /reports 200 in 79ms (next.js: 16ms, proxy.ts: 16ms, application-code: 47ms)
+  └─ ƒ getStaffAlerts() in 31ms src/app/actions/notifications.ts
+ GET / 200 in 136ms (next.js: 13ms, proxy.ts: 13ms, application-code: 110ms)
+ POST / 200 in 107ms (next.js: 18ms, proxy.ts: 28ms, application-code: 61ms)
+  └─ ƒ getStaffAlerts() in 44ms src/app/actions/notifications.ts
+ POST / 200 in 57ms (next.js: 7ms, proxy.ts: 11ms, application-code: 40ms)
+  └─ ƒ getStaffAlerts() in 28ms src/app/actions/notifications.ts
+ POST / 200 in 47ms (next.js: 7ms, proxy.ts: 9ms, application-code: 31ms)
+  └─ ƒ getStaffAlerts() in 22ms src/app/actions/notifications.ts
+ GET /register 200 in 203ms (next.js: 93ms, proxy.ts: 10ms, application-code: 100ms)
+ POST /register 200 in 100ms (next.js: 14ms, proxy.ts: 11ms, application-code: 75ms)
+  └─ ƒ getFleaTickCatalog() in 11ms src/app/actions/liff.ts
+ POST /register 200 in 37ms (next.js: 9ms, proxy.ts: 12ms, application-code: 16ms)
+  └─ ƒ getFleaTickCatalog() in 4ms src/app/actions/liff.ts
+ POST /register 200 in 41ms (next.js: 6ms, proxy.ts: 8ms, application-code: 26ms)
+  └─ ƒ getStaffAlerts() in 17ms src/app/actions/notifications.ts
+ POST /register 200 in 48ms (next.js: 6ms, proxy.ts: 9ms, application-code: 33ms)
+  └─ ƒ getStaffAlerts() in 24ms src/app/actions/notifications.ts
+ POST /register 200 in 45ms (next.js: 6ms, proxy.ts: 10ms, application-code: 29ms)
+  └─ ƒ getStaffAlerts() in 19ms src/app/actions/notifications.ts
+ POST /register 200 in 42ms (next.js: 6ms, proxy.ts: 9ms, application-code: 27ms)
+  └─ ƒ getStaffAlerts() in 17ms src/app/actions/notifications.ts
+ POST /register 200 in 65ms (next.js: 9ms, proxy.ts: 10ms, application-code: 46ms)
+  └─ ƒ getStaffAlerts() in 36ms src/app/actions/notifications.ts
+ POST /register 200 in 58ms (next.js: 7ms, proxy.ts: 9ms, application-code: 42ms)
+  └─ ƒ getStaffAlerts() in 33ms src/app/actions/notifications.ts
+ POST /register 200 in 46ms (next.js: 7ms, proxy.ts: 9ms, application-code: 30ms)
+  └─ ƒ getStaffAlerts() in 21ms src/app/actions/notifications.ts
+ POST /register 200 in 45ms (next.js: 7ms, proxy.ts: 9ms, application-code: 29ms)
+  └─ ƒ getStaffAlerts() in 20ms src/app/actions/notifications.ts
+ POST /register 200 in 47ms (next.js: 7ms, proxy.ts: 9ms, application-code: 31ms)
+  └─ ƒ getStaffAlerts() in 22ms src/app/actions/notifications.ts
+ POST /register 200 in 46ms (next.js: 7ms, proxy.ts: 10ms, application-code: 30ms)
+  └─ ƒ getStaffAlerts() in 21ms src/app/actions/notifications.ts
+ POST /register 200 in 65ms (next.js: 8ms, proxy.ts: 11ms, application-code: 46ms)
+  └─ ƒ getStaffAlerts() in 36ms src/app/actions/notifications.ts
+✓ Compiled in 957ms
+⚠ Fast Refresh had to perform a full reload when ./src/i18n/dictionaries/th.ts changed. Read more: https://nextjs.org/docs/messages/fast-refresh-reload
+ GET /register 200 in 661ms (next.js: 57ms, proxy.ts: 34ms, application-code: 570ms)
+ GET /register 200 in 671ms (next.js: 37ms, proxy.ts: 40ms, application-code: 594ms)
+ POST /register 200 in 117ms (next.js: 15ms, proxy.ts: 21ms, application-code: 81ms)
+  └─ ƒ getFleaTickCatalog() in 8ms src/app/actions/liff.ts
+ POST /register 200 in 61ms (next.js: 12ms, proxy.ts: 14ms, application-code: 34ms)
+  └─ ƒ getFleaTickCatalog() in 3ms src/app/actions/liff.ts
+ POST /register 200 in 57ms (next.js: 8ms, proxy.ts: 11ms, application-code: 38ms)
+  └─ ƒ getStaffAlerts() in 28ms src/app/actions/notifications.ts
+✓ Compiled in 233ms
+⚠ Fast Refresh had to perform a full reload when ./src/i18n/dictionaries/en.ts changed. Read more: https://nextjs.org/docs/messages/fast-refresh-reload
+ GET /register 200 in 353ms (next.js: 29ms, proxy.ts: 15ms, application-code: 309ms)
+ GET /register 200 in 485ms (next.js: 19ms, proxy.ts: 70ms, application-code: 395ms)
+ POST /register 200 in 41ms (next.js: 11ms, proxy.ts: 12ms, application-code: 18ms)
+  └─ ƒ getFleaTickCatalog() in 3ms src/app/actions/liff.ts
+ POST /register 200 in 54ms (next.js: 13ms, proxy.ts: 20ms, application-code: 20ms)
+  └─ ƒ getFleaTickCatalog() in 3ms src/app/actions/liff.ts
+ POST /register 200 in 81ms (next.js: 10ms, proxy.ts: 15ms, application-code: 56ms)
+  └─ ƒ getStaffAlerts() in 39ms src/app/actions/notifications.ts
+✓ Compiled in 354ms
+ GET /register 200 in 108ms (next.js: 7ms, proxy.ts: 12ms, application-code: 88ms)
+ GET / 307 in 133ms (next.js: 40ms, proxy.ts: 7ms, application-code: 86ms)
+ GET /login 200 in 81ms (next.js: 15ms, proxy.ts: 6ms, application-code: 59ms)
+ GET /login 200 in 117ms (next.js: 8ms, proxy.ts: 12ms, application-code: 96ms)
+ GET /api/auth/providers 200 in 56ms (next.js: 22ms, application-code: 34ms)
+ GET /api/auth/csrf 200 in 18ms (next.js: 5ms, application-code: 13ms)
+ POST /api/auth/callback/credentials? 200 in 136ms (next.js: 4ms, application-code: 132ms)
+ GET / 200 in 562ms (next.js: 15ms, proxy.ts: 31ms, application-code: 516ms)
+ GET / 200 in 734ms (next.js: 77ms, proxy.ts: 204ms, application-code: 452ms)
+ POST / 200 in 207ms (next.js: 17ms, proxy.ts: 127ms, application-code: 64ms)
+  └─ ƒ getStaffAlerts() in 36ms src/app/actions/notifications.ts
+ GET /login 200 in 94ms (next.js: 8ms, proxy.ts: 8ms, application-code: 78ms)
+ GET /api/auth/providers 200 in 31ms (next.js: 20ms, application-code: 11ms)
+ GET /api/auth/csrf 200 in 15ms (next.js: 5ms, application-code: 10ms)
+ POST /api/auth/callback/credentials? 200 in 118ms (next.js: 5ms, application-code: 113ms)
+ GET / 200 in 452ms (next.js: 11ms, proxy.ts: 14ms, application-code: 426ms)
+ GET / 200 in 554ms (next.js: 24ms, proxy.ts: 113ms, application-code: 417ms)
+ POST / 200 in 229ms (next.js: 69ms, proxy.ts: 104ms, application-code: 56ms)
+  └─ ƒ getStaffAlerts() in 35ms src/app/actions/notifications.ts
+ GET /login 200 in 107ms (next.js: 11ms, proxy.ts: 7ms, application-code: 88ms)
+ GET /api/auth/providers 200 in 34ms (next.js: 19ms, application-code: 15ms)
+ GET /api/auth/csrf 200 in 24ms (next.js: 7ms, application-code: 17ms)
+ POST /api/auth/callback/credentials? 200 in 179ms (next.js: 10ms, application-code: 170ms)
+ GET / 200 in 861ms (next.js: 13ms, proxy.ts: 16ms, application-code: 832ms)
+ GET / 200 in 1021ms (next.js: 57ms, proxy.ts: 144ms, application-code: 821ms)
+ POST / 200 in 294ms (next.js: 59ms, proxy.ts: 134ms, application-code: 101ms)
+  └─ ƒ getStaffAlerts() in 73ms src/app/actions/notifications.ts
+ GET /register 200 in 131ms (next.js: 20ms, proxy.ts: 12ms, application-code: 99ms)
+ GET /login 200 in 83ms (next.js: 14ms, proxy.ts: 8ms, application-code: 62ms)
+ GET /api/auth/providers 200 in 27ms (next.js: 16ms, application-code: 11ms)
+ GET /api/auth/csrf 200 in 13ms (next.js: 5ms, application-code: 8ms)
+ POST /api/auth/callback/credentials? 200 in 99ms (next.js: 3ms, application-code: 96ms)
+ GET / 200 in 411ms (next.js: 22ms, proxy.ts: 12ms, application-code: 377ms)
+ GET / 200 in 454ms (next.js: 16ms, proxy.ts: 86ms, application-code: 352ms)
+ POST / 200 in 124ms (next.js: 17ms, proxy.ts: 59ms, application-code: 48ms)
+  └─ ƒ getStaffAlerts() in 34ms src/app/actions/notifications.ts
+ GET /login 200 in 73ms (next.js: 8ms, proxy.ts: 7ms, application-code: 59ms)
+ GET /api/auth/providers 200 in 24ms (next.js: 14ms, application-code: 10ms)
+ GET /api/auth/csrf 200 in 12ms (next.js: 4ms, application-code: 8ms)
+ POST /api/auth/callback/credentials? 200 in 104ms (next.js: 4ms, application-code: 100ms)
+ GET / 200 in 505ms (next.js: 7ms, proxy.ts: 63ms, application-code: 434ms)
+ GET / 200 in 495ms (next.js: 22ms, proxy.ts: 90ms, application-code: 383ms)
+ POST / 200 in 167ms (next.js: 24ms, proxy.ts: 73ms, application-code: 70ms)
+  └─ ƒ getStaffAlerts() in 54ms src/app/actions/notifications.ts
+ GET /login 200 in 77ms (next.js: 11ms, proxy.ts: 6ms, application-code: 60ms)
+ GET /api/auth/providers 200 in 26ms (next.js: 15ms, application-code: 11ms)
+ GET /api/auth/csrf 200 in 11ms (next.js: 4ms, application-code: 7ms)
+ POST /api/auth/callback/credentials? 200 in 103ms (next.js: 4ms, application-code: 99ms)
+ GET / 200 in 444ms (next.js: 9ms, proxy.ts: 13ms, application-code: 422ms)
+ GET / 200 in 549ms (next.js: 26ms, proxy.ts: 93ms, application-code: 430ms)
+ POST / 200 in 126ms (next.js: 15ms, proxy.ts: 63ms, application-code: 48ms)
+  └─ ƒ getStaffAlerts() in 34ms src/app/actions/notifications.ts
+ POST / 200 in 40ms (next.js: 7ms, proxy.ts: 9ms, application-code: 25ms)
+  └─ ƒ getStaffAlerts() in 16ms src/app/actions/notifications.ts
+ GET /login 200 in 71ms (next.js: 7ms, proxy.ts: 7ms, application-code: 56ms)
+ GET /api/auth/providers 200 in 28ms (next.js: 18ms, application-code: 10ms)
+ GET /api/auth/csrf 200 in 12ms (next.js: 3ms, application-code: 8ms)
+ POST /api/auth/callback/credentials? 200 in 97ms (next.js: 3ms, application-code: 94ms)
+ GET / 200 in 449ms (next.js: 10ms, proxy.ts: 11ms, application-code: 428ms)
+ GET / 200 in 462ms (next.js: 17ms, proxy.ts: 83ms, application-code: 362ms)
+ POST / 200 in 234ms (next.js: 80ms, proxy.ts: 66ms, application-code: 88ms)
+  └─ ƒ getStaffAlerts() in 70ms src/app/actions/notifications.ts
+ GET /login 200 in 68ms (next.js: 8ms, proxy.ts: 7ms, application-code: 53ms)
+ GET /api/auth/providers 200 in 24ms (next.js: 15ms, application-code: 9ms)
+ GET /api/auth/csrf 200 in 12ms (next.js: 4ms, application-code: 7ms)
+ POST /api/auth/callback/credentials? 200 in 97ms (next.js: 4ms, application-code: 94ms)
+ GET / 200 in 427ms (next.js: 7ms, proxy.ts: 11ms, application-code: 409ms)
+ GET / 200 in 436ms (next.js: 14ms, proxy.ts: 83ms, application-code: 339ms)
+ POST / 200 in 181ms (next.js: 29ms, proxy.ts: 93ms, application-code: 59ms)
+  └─ ƒ getStaffAlerts() in 43ms src/app/actions/notifications.ts
+ POST /register 200 in 331ms (next.js: 61ms, proxy.ts: 63ms, application-code: 207ms)
+  └─ ƒ getStaffAlerts() in 100ms src/app/actions/notifications.ts
+ POST /register 200 in 276ms (next.js: 32ms, proxy.ts: 111ms, application-code: 133ms)
+  └─ ƒ getStaffAlerts() in 65ms src/app/actions/notifications.ts
+ POST /register 200 in 154ms (next.js: 43ms, proxy.ts: 68ms, application-code: 44ms)
+  └─ ƒ getStaffAlerts() in 34ms src/app/actions/notifications.ts
+ POST /register 200 in 66ms (next.js: 16ms, proxy.ts: 10ms, application-code: 40ms)
+  └─ ƒ getStaffAlerts() in 29ms src/app/actions/notifications.ts
+ POST /register 200 in 226ms (next.js: 6ms, proxy.ts: 156ms, application-code: 65ms)
+  └─ ƒ getStaffAlerts() in 38ms src/app/actions/notifications.ts
+ GET /register 200 in 251ms (next.js: 15ms, proxy.ts: 15ms, application-code: 220ms)
+ POST /register 200 in 80ms (next.js: 13ms, proxy.ts: 44ms, application-code: 23ms)
+  └─ ƒ getFleaTickCatalog() in 7ms src/app/actions/liff.ts
+ POST /register 200 in 91ms (next.js: 20ms, proxy.ts: 23ms, application-code: 48ms)
+  └─ ƒ getFleaTickCatalog() in 4ms src/app/actions/liff.ts
+ POST /register 200 in 80ms (next.js: 11ms, proxy.ts: 15ms, application-code: 54ms)
+  └─ ƒ getStaffAlerts() in 37ms src/app/actions/notifications.ts
+ GET /register 200 in 269ms (next.js: 8ms, proxy.ts: 21ms, application-code: 240ms)
+ POST /register 200 in 66ms (next.js: 15ms, proxy.ts: 28ms, application-code: 23ms)
+  └─ ƒ getFleaTickCatalog() in 3ms src/app/actions/liff.ts
+ POST /register 200 in 36ms (next.js: 8ms, proxy.ts: 12ms, application-code: 16ms)
+  └─ ƒ getFleaTickCatalog() in 3ms src/app/actions/liff.ts
+ POST /register 200 in 70ms (next.js: 12ms, proxy.ts: 15ms, application-code: 43ms)
+  └─ ƒ getStaffAlerts() in 24ms src/app/actions/notifications.ts
+ POST /register 200 in 732ms (next.js: 428ms, proxy.ts: 256ms, application-code: 47ms)
+  └─ ƒ getStaffAlerts() in 29ms src/app/actions/notifications.ts
+ POST /register 200 in 105ms (next.js: 19ms, proxy.ts: 24ms, application-code: 62ms)
+  └─ ƒ getStaffAlerts() in 44ms src/app/actions/notifications.ts
+ GET /register 200 in 183ms (next.js: 8ms, proxy.ts: 10ms, application-code: 166ms)
+ POST /register 200 in 52ms (next.js: 12ms, proxy.ts: 19ms, application-code: 22ms)
+  └─ ƒ getFleaTickCatalog() in 5ms src/app/actions/liff.ts
+ POST /register 200 in 33ms (next.js: 8ms, proxy.ts: 11ms, application-code: 14ms)
+  └─ ƒ getFleaTickCatalog() in 3ms src/app/actions/liff.ts
+ POST /register 200 in 76ms (next.js: 9ms, proxy.ts: 21ms, application-code: 45ms)
+  └─ ƒ getStaffAlerts() in 27ms src/app/actions/notifications.ts
+ GET / 200 in 132ms (next.js: 8ms, proxy.ts: 9ms, application-code: 115ms)
+ POST / 200 in 81ms (next.js: 13ms, proxy.ts: 27ms, application-code: 41ms)
+  └─ ƒ getStaffAlerts() in 26ms src/app/actions/notifications.ts
+ POST / 200 in 89ms (next.js: 15ms, proxy.ts: 23ms, application-code: 51ms)
+  └─ ƒ getStaffAlerts() in 36ms src/app/actions/notifications.ts
+ POST / 200 in 75ms (next.js: 6ms, proxy.ts: 10ms, application-code: 59ms)
+  └─ ƒ getStaffAlerts() in 46ms src/app/actions/notifications.ts
+ POST / 200 in 89ms (next.js: 18ms, proxy.ts: 24ms, application-code: 47ms)
+  └─ ƒ getStaffAlerts() in 28ms src/app/actions/notifications.ts
+ POST / 200 in 108ms (next.js: 16ms, proxy.ts: 34ms, application-code: 58ms)
+  └─ ƒ getStaffAlerts() in 38ms src/app/actions/notifications.ts
+ POST / 200 in 50ms (next.js: 7ms, proxy.ts: 9ms, application-code: 33ms)
+  └─ ƒ getStaffAlerts() in 24ms src/app/actions/notifications.ts
+ POST / 200 in 48ms (next.js: 7ms, proxy.ts: 9ms, application-code: 32ms)
+  └─ ƒ getStaffAlerts() in 23ms src/app/actions/notifications.ts
+ POST / 200 in 47ms (next.js: 6ms, proxy.ts: 9ms, application-code: 32ms)
+  └─ ƒ getStaffAlerts() in 22ms src/app/actions/notifications.ts
+ POST / 200 in 80ms (next.js: 12ms, proxy.ts: 24ms, application-code: 44ms)
+  └─ ƒ getStaffAlerts() in 28ms src/app/actions/notifications.ts
+✓ Compiled in 419ms
+⚠ Fast Refresh had to perform a full reload when ./src/i18n/dictionaries/th.ts changed. Read more: https://nextjs.org/docs/messages/fast-refresh-reload
+ GET / 200 in 423ms (next.js: 26ms, proxy.ts: 14ms, application-code: 382ms)
+ GET / 200 in 565ms (next.js: 38ms, proxy.ts: 149ms, application-code: 378ms)
+ POST / 200 in 64ms (next.js: 8ms, proxy.ts: 11ms, application-code: 46ms)
+  └─ ƒ getStaffAlerts() in 31ms src/app/actions/notifications.ts
+✓ Compiled in 212ms
+⚠ Fast Refresh had to perform a full reload when ./src/i18n/dictionaries/en.ts changed. Read more: https://nextjs.org/docs/messages/fast-refresh-reload
+ GET / 200 in 453ms (next.js: 26ms, proxy.ts: 22ms, application-code: 404ms)
+ GET / 200 in 442ms (next.js: 15ms, proxy.ts: 82ms, application-code: 345ms)
+ POST / 200 in 65ms (next.js: 7ms, proxy.ts: 11ms, application-code: 47ms)
+  └─ ƒ getStaffAlerts() in 34ms src/app/actions/notifications.ts
+ GET / 200 in 195ms (next.js: 17ms, proxy.ts: 8ms, application-code: 170ms)
+ GET / 200 in 164ms (next.js: 14ms, proxy.ts: 13ms, application-code: 137ms)
+ GET / 200 in 155ms (next.js: 15ms, proxy.ts: 10ms, application-code: 131ms)
+ GET / 200 in 212ms (next.js: 21ms, proxy.ts: 20ms, application-code: 171ms)
+ GET /login 200 in 91ms (next.js: 19ms, proxy.ts: 8ms, application-code: 64ms)
+ GET /api/auth/providers 200 in 31ms (next.js: 19ms, application-code: 11ms)
+ GET /api/auth/csrf 200 in 13ms (next.js: 4ms, application-code: 9ms)
+ POST /api/auth/callback/credentials? 200 in 103ms (next.js: 3ms, application-code: 100ms)
+ GET / 200 in 344ms (next.js: 11ms, proxy.ts: 13ms, application-code: 321ms)
+ GET / 200 in 419ms (next.js: 12ms, proxy.ts: 87ms, application-code: 320ms)
+ POST / 200 in 146ms (next.js: 25ms, proxy.ts: 52ms, application-code: 68ms)
+  └─ ƒ getStaffAlerts() in 52ms src/app/actions/notifications.ts
+ GET /login 200 in 82ms (next.js: 9ms, proxy.ts: 15ms, application-code: 58ms)
+ GET /api/auth/providers 200 in 20ms (next.js: 11ms, application-code: 9ms)
+ GET /api/auth/csrf 200 in 14ms (next.js: 5ms, application-code: 8ms)
+ POST /api/auth/callback/credentials? 200 in 98ms (next.js: 4ms, application-code: 94ms)
+ GET / 200 in 342ms (next.js: 9ms, proxy.ts: 9ms, application-code: 324ms)
+ GET / 200 in 407ms (next.js: 19ms, proxy.ts: 81ms, application-code: 308ms)
+ POST / 200 in 157ms (next.js: 49ms, proxy.ts: 82ms, application-code: 27ms)
+  └─ ƒ getStaffAlerts() in 15ms src/app/actions/notifications.ts
+ POST / 200 in 144ms (next.js: 24ms, proxy.ts: 40ms, application-code: 79ms)
+  └─ ƒ getStaffAlerts() in 45ms src/app/actions/notifications.ts
+ POST / 200 in 67ms (next.js: 10ms, proxy.ts: 24ms, application-code: 33ms)
+  └─ ƒ getStaffAlerts() in 17ms src/app/actions/notifications.ts
+ GET / 200 in 362ms (next.js: 8ms, proxy.ts: 11ms, application-code: 343ms)
+ POST / 200 in 88ms (next.js: 14ms, proxy.ts: 13ms, application-code: 60ms)
+  └─ ƒ getStaffAlerts() in 43ms src/app/actions/notifications.ts
+ POST / 200 in 88ms (next.js: 17ms, proxy.ts: 27ms, application-code: 44ms)
+  └─ ƒ getStaffAlerts() in 30ms src/app/actions/notifications.ts
+ POST / 200 in 81ms (next.js: 12ms, proxy.ts: 24ms, application-code: 45ms)
+  └─ ƒ getStaffAlerts() in 28ms src/app/actions/notifications.ts
+ POST / 200 in 52ms (next.js: 6ms, proxy.ts: 9ms, application-code: 38ms)
+  └─ ƒ getStaffAlerts() in 29ms src/app/actions/notifications.ts
+ POST / 200 in 49ms (next.js: 6ms, proxy.ts: 8ms, application-code: 34ms)
+  └─ ƒ getStaffAlerts() in 25ms src/app/actions/notifications.ts
+ POST / 200 in 47ms (next.js: 6ms, proxy.ts: 9ms, application-code: 32ms)
+  └─ ƒ getStaffAlerts() in 23ms src/app/actions/notifications.ts
+✓ Compiled in 1018ms
+ POST / 200 in 43ms (next.js: 7ms, proxy.ts: 10ms, application-code: 26ms)
+  └─ ƒ getStaffAlerts() in 17ms src/app/actions/notifications.ts
+✓ Compiled in 244ms
+⚠ Fast Refresh had to perform a full reload when ./src/i18n/dictionaries/th.ts changed. Read more: https://nextjs.org/docs/messages/fast-refresh-reload
+ GET / 200 in 637ms (next.js: 44ms, proxy.ts: 17ms, application-code: 576ms)
+ GET / 200 in 615ms (next.js: 16ms, proxy.ts: 146ms, application-code: 453ms)
+ POST / 200 in 67ms (next.js: 10ms, proxy.ts: 21ms, application-code: 36ms)
+  └─ ƒ getStaffAlerts() in 22ms src/app/actions/notifications.ts
+✓ Compiled in 176ms
+⚠ Fast Refresh had to perform a full reload when ./src/i18n/dictionaries/en.ts changed. Read more: https://nextjs.org/docs/messages/fast-refresh-reload
+ GET / 200 in 405ms (next.js: 20ms, proxy.ts: 12ms, application-code: 373ms)
+ GET / 200 in 520ms (next.js: 15ms, proxy.ts: 88ms, application-code: 416ms)
+ POST / 200 in 83ms (next.js: 7ms, proxy.ts: 30ms, application-code: 46ms)
+  └─ ƒ getStaffAlerts() in 32ms src/app/actions/notifications.ts
+⚠ Fast Refresh had to perform a full reload when ./src/i18n/dictionaries/th.ts changed. Read more: https://nextjs.org/docs/messages/fast-refresh-reload
+✓ Compiled in 219ms
+ GET / 200 in 490ms (next.js: 15ms, proxy.ts: 16ms, application-code: 459ms)
+ GET / 200 in 488ms (next.js: 56ms, proxy.ts: 14ms, application-code: 419ms)
+ POST / 200 in 73ms (next.js: 13ms, proxy.ts: 23ms, application-code: 38ms)
+  └─ ƒ getStaffAlerts() in 26ms src/app/actions/notifications.ts
+✓ Compiled in 198ms
+⚠ Fast Refresh had to perform a full reload when ./src/i18n/dictionaries/en.ts changed. Read more: https://nextjs.org/docs/messages/fast-refresh-reload
+ GET / 200 in 624ms (next.js: 20ms, proxy.ts: 9ms, application-code: 594ms)
+ GET / 200 in 619ms (next.js: 79ms, proxy.ts: 157ms, application-code: 382ms)
+ POST / 200 in 79ms (next.js: 11ms, proxy.ts: 24ms, application-code: 43ms)
+  └─ ƒ getStaffAlerts() in 27ms src/app/actions/notifications.ts
+✓ Compiled in 416ms
+ GET / 200 in 189ms (next.js: 20ms, proxy.ts: 13ms, application-code: 156ms)
+✓ Compiled in 318ms
+ GET / 200 in 162ms (next.js: 16ms, proxy.ts: 8ms, application-code: 138ms)
+ GET /login 200 in 112ms (next.js: 20ms, proxy.ts: 8ms, application-code: 84ms)
+ GET /api/auth/providers 200 in 30ms (next.js: 19ms, application-code: 11ms)
+ GET /api/auth/csrf 200 in 13ms (next.js: 5ms, application-code: 8ms)
+ POST /api/auth/callback/credentials? 200 in 106ms (next.js: 4ms, application-code: 102ms)
+ GET / 200 in 403ms (next.js: 8ms, proxy.ts: 14ms, application-code: 381ms)
+ GET / 200 in 517ms (next.js: 22ms, proxy.ts: 103ms, application-code: 391ms)
+ POST / 200 in 116ms (next.js: 25ms, proxy.ts: 51ms, application-code: 39ms)
+  └─ ƒ getStaffAlerts() in 28ms src/app/actions/notifications.ts
+ POST / 200 in 100ms (next.js: 17ms, proxy.ts: 27ms, application-code: 56ms)
+  └─ ƒ getStaffAlerts() in 34ms src/app/actions/notifications.ts
+ POST / 200 in 40ms (next.js: 6ms, proxy.ts: 8ms, application-code: 25ms)
+  └─ ƒ getStaffAlerts() in 16ms src/app/actions/notifications.ts
+ GET /login 200 in 74ms (next.js: 6ms, proxy.ts: 5ms, application-code: 63ms)
+ GET /api/auth/providers 200 in 25ms (next.js: 15ms, application-code: 10ms)
+ GET /api/auth/csrf 200 in 12ms (next.js: 4ms, application-code: 8ms)
+ POST /api/auth/callback/credentials? 200 in 97ms (next.js: 4ms, application-code: 94ms)
+ GET / 200 in 350ms (next.js: 7ms, proxy.ts: 11ms, application-code: 333ms)
+ GET / 200 in 414ms (next.js: 11ms, proxy.ts: 80ms, application-code: 323ms)
+ POST / 200 in 131ms (next.js: 16ms, proxy.ts: 61ms, application-code: 53ms)
+  └─ ƒ getStaffAlerts() in 43ms src/app/actions/notifications.ts
+ POST / 200 in 60ms (next.js: 10ms, proxy.ts: 9ms, application-code: 42ms)
+  └─ ƒ getStaffAlerts() in 33ms src/app/actions/notifications.ts
+✓ Compiled in 276ms
+ GET / 200 in 240ms (next.js: 24ms, proxy.ts: 20ms, application-code: 196ms)
+ POST / 200 in 53ms (next.js: 6ms, proxy.ts: 9ms, application-code: 38ms)
+  └─ ƒ getStaffAlerts() in 19ms src/app/actions/notifications.ts
+ POST / 200 in 102ms (next.js: 15ms, proxy.ts: 23ms, application-code: 65ms)
+  └─ ƒ getStaffAlerts() in 48ms src/app/actions/notifications.ts
+ GET / 200 in 513ms (next.js: 7ms, proxy.ts: 13ms, application-code: 493ms)
+ POST / 200 in 69ms (next.js: 11ms, proxy.ts: 14ms, application-code: 43ms)
+  └─ ƒ getStaffAlerts() in 31ms src/app/actions/notifications.ts
+ GET /register 200 in 117ms (next.js: 39ms, proxy.ts: 9ms, application-code: 69ms)
+ POST /register 200 in 67ms (next.js: 16ms, proxy.ts: 22ms, application-code: 28ms)
+  └─ ƒ getFleaTickCatalog() in 3ms src/app/actions/liff.ts
+ POST /register 200 in 50ms (next.js: 8ms, proxy.ts: 11ms, application-code: 32ms)
+  └─ ƒ getFleaTickCatalog() in 4ms src/app/actions/liff.ts
+✓ Compiled in 2ms
+ GET / 200 in 303ms (next.js: 30ms, proxy.ts: 25ms, application-code: 248ms)
+ GET / 200 in 284ms (next.js: 7ms, proxy.ts: 108ms, application-code: 168ms)
+(node:27248) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 drain listeners added to [Gzip]. MaxListeners is 10. Use emitter.setMaxListeners() to increase limit
+(Use `node --trace-warnings ...` to show where the warning was created)
+ GET /boarding 200 in 1604ms (next.js: 74ms, proxy.ts: 15ms, application-code: 1515ms)
+✓ Compiled in 201ms
+ GET / 200 in 178ms (next.js: 21ms, proxy.ts: 14ms, application-code: 142ms)
+ GET /login 200 in 99ms (next.js: 25ms, proxy.ts: 7ms, application-code: 67ms)
+ GET /api/auth/providers 200 in 32ms (next.js: 21ms, application-code: 11ms)
+ GET /api/auth/csrf 200 in 19ms (next.js: 6ms, application-code: 14ms)
+ POST /api/auth/callback/credentials? 200 in 111ms (next.js: 5ms, application-code: 106ms)
+ GET / 200 in 456ms (next.js: 17ms, proxy.ts: 15ms, application-code: 424ms)
+ GET / 200 in 536ms (next.js: 42ms, proxy.ts: 92ms, application-code: 402ms)
+ POST / 200 in 254ms (next.js: 18ms, proxy.ts: 159ms, application-code: 77ms)
+  └─ ƒ getStaffAlerts() in 63ms src/app/actions/notifications.ts
+ GET / 200 in 248ms (next.js: 21ms, proxy.ts: 15ms, application-code: 212ms)
+ POST / 200 in 96ms (next.js: 18ms, proxy.ts: 20ms, application-code: 58ms)
+  └─ ƒ getStaffAlerts() in 32ms src/app/actions/notifications.ts
+ GET / 200 in 299ms (next.js: 23ms, proxy.ts: 23ms, application-code: 254ms)
+ GET /login 200 in 75ms (next.js: 13ms, proxy.ts: 5ms, application-code: 57ms)
+ GET /api/auth/providers 200 in 24ms (next.js: 16ms, application-code: 8ms)
+ GET /api/auth/csrf 200 in 10ms (next.js: 3ms, application-code: 7ms)
+ POST /api/auth/callback/credentials? 200 in 94ms (next.js: 3ms, application-code: 91ms)
+ GET / 200 in 366ms (next.js: 11ms, proxy.ts: 9ms, application-code: 346ms)
+ GET / 200 in 399ms (next.js: 13ms, proxy.ts: 74ms, application-code: 312ms)
+ POST / 200 in 115ms (next.js: 15ms, proxy.ts: 48ms, application-code: 52ms)
+  └─ ƒ getStaffAlerts() in 41ms src/app/actions/notifications.ts
+ GET /login 200 in 69ms (next.js: 6ms, proxy.ts: 6ms, application-code: 58ms)
+ GET /api/auth/providers 200 in 24ms (next.js: 16ms, application-code: 8ms)
+ GET /api/auth/csrf 200 in 11ms (next.js: 3ms, application-code: 8ms)
+ POST /api/auth/callback/credentials? 200 in 94ms (next.js: 3ms, application-code: 90ms)
+ GET / 200 in 320ms (next.js: 7ms, proxy.ts: 11ms, application-code: 301ms)
+ GET / 200 in 352ms (next.js: 11ms, proxy.ts: 70ms, application-code: 271ms)
+ POST / 200 in 117ms (next.js: 13ms, proxy.ts: 51ms, application-code: 53ms)
+  └─ ƒ getStaffAlerts() in 43ms src/app/actions/notifications.ts
+ GET /login 200 in 67ms (next.js: 6ms, proxy.ts: 5ms, application-code: 56ms)
+ GET /api/auth/providers 200 in 21ms (next.js: 12ms, application-code: 9ms)
+ GET /api/auth/csrf 200 in 12ms (next.js: 4ms, application-code: 8ms)
+ POST /api/auth/callback/credentials? 200 in 94ms (next.js: 4ms, application-code: 90ms)
+ GET / 200 in 369ms (next.js: 7ms, proxy.ts: 9ms, application-code: 353ms)
+ GET / 200 in 423ms (next.js: 85ms, proxy.ts: 77ms, application-code: 260ms)
+ POST / 200 in 136ms (next.js: 18ms, proxy.ts: 47ms, application-code: 71ms)
+  └─ ƒ getStaffAlerts() in 57ms src/app/actions/notifications.ts
+ POST / 200 in 136ms (next.js: 29ms, proxy.ts: 58ms, application-code: 49ms)
+  └─ ƒ getStaffAlerts() in 27ms src/app/actions/notifications.ts
+ POST / 200 in 126ms (next.js: 35ms, proxy.ts: 58ms, application-code: 33ms)
+  └─ ƒ getStaffAlerts() in 19ms src/app/actions/notifications.ts
+ GET / 200 in 441ms (next.js: 9ms, proxy.ts: 12ms, application-code: 420ms)
+ POST / 200 in 50ms (next.js: 8ms, proxy.ts: 10ms, application-code: 31ms)
+  └─ ƒ getStaffAlerts() in 19ms src/app/actions/notifications.ts
+ POST / 200 in 131ms (next.js: 26ms, proxy.ts: 24ms, application-code: 81ms)
+  └─ ƒ getStaffAlerts() in 53ms src/app/actions/notifications.ts
+ POST / 200 in 141ms (next.js: 41ms, proxy.ts: 56ms, application-code: 44ms)
+  └─ ƒ getStaffAlerts() in 18ms src/app/actions/notifications.ts
+ POST / 200 in 41ms (next.js: 6ms, proxy.ts: 8ms, application-code: 26ms)
+  └─ ƒ getStaffAlerts() in 17ms src/app/actions/notifications.ts
+ POST / 200 in 153ms (next.js: 52ms, proxy.ts: 50ms, application-code: 51ms)
+  └─ ƒ getStaffAlerts() in 33ms src/app/actions/notifications.ts
+ POST / 200 in 162ms (next.js: 34ms, proxy.ts: 56ms, application-code: 73ms)
+  └─ ƒ getStaffAlerts() in 29ms src/app/actions/notifications.ts
+ POST / 200 in 89ms (next.js: 16ms, proxy.ts: 14ms, application-code: 59ms)
+  └─ ƒ getStaffAlerts() in 41ms src/app/actions/notifications.ts
+ POST / 200 in 135ms (next.js: 32ms, proxy.ts: 40ms, application-code: 63ms)
+  └─ ƒ getStaffAlerts() in 44ms src/app/actions/notifications.ts
+ POST / 200 in 70ms (next.js: 8ms, proxy.ts: 15ms, application-code: 47ms)
+  └─ ƒ getStaffAlerts() in 34ms src/app/actions/notifications.ts
+ POST / 200 in 90ms (next.js: 21ms, proxy.ts: 29ms, application-code: 40ms)
+  └─ ƒ getStaffAlerts() in 30ms src/app/actions/notifications.ts
+ GET / 200 in 370ms (next.js: 7ms, proxy.ts: 15ms, application-code: 349ms)
+ POST / 200 in 54ms (next.js: 9ms, proxy.ts: 11ms, application-code: 34ms)
+  └─ ƒ getStaffAlerts() in 24ms src/app/actions/notifications.ts
+ POST / 200 in 89ms (next.js: 7ms, proxy.ts: 45ms, application-code: 38ms)
+  └─ ƒ getStaffAlerts() in 25ms src/app/actions/notifications.ts
+ POST / 200 in 45ms (next.js: 9ms, proxy.ts: 8ms, application-code: 28ms)
+  └─ ƒ getStaffAlerts() in 19ms src/app/actions/notifications.ts
+ POST / 200 in 46ms (next.js: 8ms, proxy.ts: 10ms, application-code: 28ms)
+  └─ ƒ getStaffAlerts() in 19ms src/app/actions/notifications.ts
+ POST / 200 in 45ms (next.js: 6ms, proxy.ts: 9ms, application-code: 29ms)
+  └─ ƒ getStaffAlerts() in 18ms src/app/actions/notifications.ts
+ POST / 200 in 141ms (next.js: 34ms, proxy.ts: 35ms, application-code: 72ms)
+  └─ ƒ getStaffAlerts() in 32ms src/app/actions/notifications.ts
+✓ Compiled in 3.3s
+ POST / 200 in 2.9s (next.js: 2.4s, proxy.ts: 34ms, application-code: 460ms)
+  └─ ƒ getStaffAlerts() in 433ms src/app/actions/notifications.ts
+ GET / 200 in 3.0s (next.js: 2.5s, proxy.ts: 32ms, application-code: 432ms)
+ POST / 200 in 68ms (next.js: 18ms, proxy.ts: 14ms, application-code: 37ms)
+  └─ ƒ getStaffAlerts() in 21ms src/app/actions/notifications.ts
+ POST / 200 in 78ms (next.js: 21ms, proxy.ts: 12ms, application-code: 45ms)
+  └─ ƒ getStaffAlerts() in 33ms src/app/actions/notifications.ts
+⚠ Fast Refresh had to perform a full reload when ./src/i18n/dictionaries/th.ts changed. Read more: https://nextjs.org/docs/messages/fast-refresh-reload
+✓ Compiled in 734ms
+ GET / 200 in 952ms (next.js: 37ms, proxy.ts: 47ms, application-code: 868ms)
+ GET / 200 in 945ms (next.js: 105ms, proxy.ts: 40ms, application-code: 800ms)
+ POST / 200 in 98ms (next.js: 15ms, proxy.ts: 24ms, application-code: 59ms)
+  └─ ƒ getStaffAlerts() in 39ms src/app/actions/notifications.ts
+ POST / 200 in 46ms (next.js: 6ms, proxy.ts: 8ms, application-code: 32ms)
+  └─ ƒ getStaffAlerts() in 23ms src/app/actions/notifications.ts
+ POST / 200 in 103ms (next.js: 8ms, proxy.ts: 54ms, application-code: 41ms)
+  └─ ƒ getStaffAlerts() in 30ms src/app/actions/notifications.ts
+✓ Compiled in 2s
+ POST / 200 in 502ms (next.js: 86ms, proxy.ts: 97ms, application-code: 318ms)
+ GET / 200 in 2.5s (next.js: 1862ms, proxy.ts: 28ms, application-code: 582ms)
+ POST / 200 in 87ms (next.js: 19ms, proxy.ts: 21ms, application-code: 47ms)
+  └─ ƒ getStaffAlerts() in 32ms src/app/actions/notifications.ts
+ GET / 200 in 231ms (next.js: 13ms, proxy.ts: 8ms, application-code: 210ms)
+ GET / 200 in 188ms (next.js: 16ms, proxy.ts: 11ms, application-code: 161ms)
+✓ Compiled in 341ms
+⚠ Fast Refresh had to perform a full reload when ./src/i18n/dictionaries/th.ts changed. Read more: https://nextjs.org/docs/messages/fast-refresh-reload
+⚠ Fast Refresh had to perform a full reload when ./src/i18n/dictionaries/th.ts changed. Read more: https://nextjs.org/docs/messages/fast-refresh-reload
+ GET / 200 in 513ms (next.js: 145ms, proxy.ts: 98ms, application-code: 269ms)
+⨯ Error: The destination stream closed early.
+    at ignore-listed frames {
+  digest: '1232708424'
+}
+ GET / 200 in 1427ms (next.js: 298ms, proxy.ts: 33ms, application-code: 1096ms)
+ GET / 200 in 1474ms (next.js: 192ms, proxy.ts: 38ms, application-code: 1244ms)
+ POST / 200 in 134ms (next.js: 29ms, proxy.ts: 67ms, application-code: 39ms)
+  └─ ƒ getStaffAlerts() in 17ms src/app/actions/notifications.ts
+⚠ Fast Refresh had to perform a full reload when ./src/i18n/dictionaries/th.ts changed. Read more: https://nextjs.org/docs/messages/fast-refresh-reload
+✓ Compiled in 256ms
+⚠ Fast Refresh had to perform a full reload when ./src/i18n/dictionaries/th.ts changed. Read more: https://nextjs.org/docs/messages/fast-refresh-reload
+✓ Compiled in 482ms
+⚠ Fast Refresh had to perform a full reload when ./src/i18n/dictionaries/th.ts changed. Read more: https://nextjs.org/docs/messages/fast-refresh-reload
+ GET / 200 in 438ms (next.js: 122ms, proxy.ts: 65ms, application-code: 251ms)
+⨯ Error: The destination stream closed early.
+    at ignore-listed frames {
+  digest: '1232708424'
+}
+ GET / 200 in 988ms (next.js: 248ms, proxy.ts: 66ms, application-code: 673ms)
+ GET / 200 in 1059ms (next.js: 186ms, proxy.ts: 81ms, application-code: 793ms)
+ POST / 200 in 70ms (next.js: 8ms, proxy.ts: 22ms, application-code: 40ms)
+  └─ ƒ getStaffAlerts() in 30ms src/app/actions/notifications.ts
+✓ Compiled in 207ms
+[browser] Encountered a script tag while rendering React component. Scripts inside React components are never executed when rendering on the client. Consider using template tag instead (https://developer.mozilla.org/en-US/docs/Web/HTML/Element/template). 
+[browser] Uncaught Error: Hydration failed because the server rendered text didn't match the client. As a result this tree will be regenerated on the client. This can happen if a SSR-ed Client Component used:
+
+- A server/client branch `if (typeof window !== 'undefined')`.
+- Variable input such as `Date.now()` or `Math.random()` which changes each time it's called.
+- Date formatting in a user's locale which doesn't match the server.
+- External changing data without sending a snapshot of it along with the HTML.
+- Invalid HTML tag nesting.
+
+It can also happen if the client has a browser extension installed which messes with the HTML before React loaded.
+
+https://react.dev/link/hydration-mismatch
+
+  ...
+    <HTTPAccessFallbackBoundary notFound={<SegmentViewNode>} forbidden={undefined} unauthorized={undefined}>
+      <HTTPAccessFallbackErrorBoundary pathname="/" notFound={<SegmentViewNode>} forbidden={undefined} ...>
+        <RedirectBoundary>
+          <RedirectErrorBoundary router={{...}}>
+            <InnerLayoutRouter url="/" tree={[...]} params={{}} cacheNode={{rsc:{...}, ...}} segmentPath={[...]} ...>
+              <SegmentViewNode type="page" pagePath="(app)/page...">
+                <SegmentTrieNode>
+                <DashboardPage>
+                  <div>
+                    <PageHeader>
+                      <div className="mb-7 flex ...">
+                        <div>
+                        <div className="flex shrin...">
+                          <DashboardDatePicker value="2026-12-07">
+                            <div className="flex items...">
+                              <div className="relative">
+                                <button type="button" onClick={function onClick} className="flex items...">
+                                  <CalendarDays>
++                                 จันทร์ 7 ธ.ค. 2569
+-                                 จ. 7 ธ.ค. 2569
+                                  ...
+                                ...
+                    ...
+              ...
+            ...
+
+    at <unknown> (https://react.dev/link/hydration-mismatch)
+    at button (<anonymous>)
+    at DashboardDatePicker (src/components/dashboard-date-picker.tsx:32:9)
+    at DashboardPage (src\app\(app)\page.tsx:327:17)
+  30 |       )}
+  31 |       <div className="relative">
+> 32 |         <button
+     |         ^
+  33 |           type="button"
+  34 |           onClick={() => inputRef.current?.showPicker()}
+  35 |           className="flex items-center gap-3 rounded-2xl border bg-card px-4 py-2.5 text-[15px] font-medium shadow-sm transition-colors hover:bg-accent/30"
+ POST / 200 in 235ms (next.js: 51ms, proxy.ts: 98ms, application-code: 85ms)
+  └─ ƒ getStaffAlerts() in 59ms src/app/actions/notifications.ts
+ POST / 200 in 82ms (next.js: 12ms, proxy.ts: 20ms, application-code: 50ms)
+  └─ ƒ getStaffAlerts() in 28ms src/app/actions/notifications.ts
+ GET / 200 in 441ms (next.js: 65ms, proxy.ts: 14ms, application-code: 362ms)
+ POST / 200 in 73ms (next.js: 9ms, proxy.ts: 21ms, application-code: 42ms)
+  └─ ƒ getStaffAlerts() in 28ms src/app/actions/notifications.ts
+✓ Compiled in 285ms
+⚠ Fast Refresh had to perform a full reload when ./src/i18n/dictionaries/th.ts changed. Read more: https://nextjs.org/docs/messages/fast-refresh-reload
+ GET / 200 in 995ms (next.js: 109ms, proxy.ts: 61ms, application-code: 825ms)
+ GET / 200 in 1053ms (next.js: 36ms, proxy.ts: 77ms, application-code: 940ms)
+[browser] Encountered a script tag while rendering React component. Scripts inside React components are never executed when rendering on the client. Consider using template tag instead (https://developer.mozilla.org/en-US/docs/Web/HTML/Element/template). 
+[browser] Uncaught Error: Hydration failed because the server rendered text didn't match the client. As a result this tree will be regenerated on the client. This can happen if a SSR-ed Client Component used:
+
+- A server/client branch `if (typeof window !== 'undefined')`.
+- Variable input such as `Date.now()` or `Math.random()` which changes each time it's called.
+- Date formatting in a user's locale which doesn't match the server.
+- External changing data without sending a snapshot of it along with the HTML.
+- Invalid HTML tag nesting.
+
+It can also happen if the client has a browser extension installed which messes with the HTML before React loaded.
+
+https://react.dev/link/hydration-mismatch
+
+  ...
+    <HTTPAccessFallbackBoundary notFound={<SegmentViewNode>} forbidden={undefined} unauthorized={undefined}>
+      <HTTPAccessFallbackErrorBoundary pathname="/" notFound={<SegmentViewNode>} forbidden={undefined} ...>
+        <RedirectBoundary>
+          <RedirectErrorBoundary router={{...}}>
+            <InnerLayoutRouter url="/" tree={[...]} params={{}} cacheNode={{rsc:{...}, ...}} segmentPath={[...]} ...>
+              <SegmentViewNode type="page" pagePath="(app)/page...">
+                <SegmentTrieNode>
+                <DashboardPage>
+                  <div>
+                    <PageHeader>
+                      <div className="mb-7 flex ...">
+                        <div>
+                        <div className="flex shrin...">
+                          <DashboardDatePicker value="2026-12-07">
+                            <div className="flex items...">
+                              <div className="relative">
+                                <button type="button" onClick={function onClick} className="flex items...">
+                                  <CalendarDays>
++                                 จันทร์ 7 ธ.ค. 2569
+-                                 จ. 7 ธ.ค. 2569
+                                  ...
+                                ...
+                    ...
+              ...
+            ...
+
+    at <unknown> (https://react.dev/link/hydration-mismatch)
+    at button (<anonymous>)
+    at DashboardDatePicker (src/components/dashboard-date-picker.tsx:32:9)
+    at DashboardPage (src\app\(app)\page.tsx:283:17)
+  30 |       )}
+  31 |       <div className="relative">
+> 32 |         <button
+     |         ^
+  33 |           type="button"
+  34 |           onClick={() => inputRef.current?.showPicker()}
+  35 |           className="flex items-center gap-3 rounded-2xl border bg-card px-4 py-2.5 text-[15px] font-medium shadow-sm transition-colors hover:bg-accent/30"
+ POST / 200 in 78ms (next.js: 21ms, proxy.ts: 14ms, application-code: 43ms)
+  └─ ƒ getStaffAlerts() in 26ms src/app/actions/notifications.ts
+ POST / 200 in 45ms (next.js: 6ms, proxy.ts: 10ms, application-code: 29ms)
+  └─ ƒ getStaffAlerts() in 19ms src/app/actions/notifications.ts
+ GET /login 200 in 98ms (next.js: 24ms, proxy.ts: 9ms, application-code: 64ms)
+ GET /api/auth/providers 200 in 34ms (next.js: 21ms, application-code: 14ms)
+ GET /api/auth/csrf 200 in 13ms (next.js: 3ms, application-code: 10ms)
+ POST /api/auth/callback/credentials? 200 in 111ms (next.js: 4ms, application-code: 107ms)
+ GET / 200 in 671ms (next.js: 10ms, proxy.ts: 12ms, application-code: 648ms)
+ GET / 200 in 606ms (next.js: 29ms, proxy.ts: 90ms, application-code: 488ms)
+ POST / 200 in 54ms (next.js: 7ms, proxy.ts: 13ms, application-code: 34ms)
+  └─ ƒ getStaffAlerts() in 23ms src/app/actions/notifications.ts
+ POST / 200 in 48ms (next.js: 6ms, proxy.ts: 9ms, application-code: 33ms)
+  └─ ƒ getStaffAlerts() in 21ms src/app/actions/notifications.ts
+ POST / 200 in 233ms (next.js: 51ms, proxy.ts: 100ms, application-code: 82ms)
+  └─ ƒ getStaffAlerts() in 56ms src/app/actions/notifications.ts
+✓ Compiled in 432ms
+ GET / 200 in 795ms (next.js: 13ms, proxy.ts: 32ms, application-code: 750ms)
+ GET / 200 in 299ms (next.js: 17ms, proxy.ts: 33ms, application-code: 249ms)
+ GET /login 200 in 84ms (next.js: 8ms, proxy.ts: 7ms, application-code: 69ms)
+ GET /api/auth/providers 200 in 25ms (next.js: 15ms, application-code: 11ms)
+ GET /api/auth/csrf 200 in 14ms (next.js: 5ms, application-code: 9ms)
+ POST /api/auth/callback/credentials? 200 in 101ms (next.js: 4ms, application-code: 96ms)
+ GET / 200 in 531ms (next.js: 10ms, proxy.ts: 13ms, application-code: 507ms)
+ GET / 200 in 458ms (next.js: 21ms, proxy.ts: 86ms, application-code: 351ms)
+ POST / 200 in 63ms (next.js: 6ms, proxy.ts: 16ms, application-code: 41ms)
+  └─ ƒ getStaffAlerts() in 25ms src/app/actions/notifications.ts
+ GET /orders/bath 200 in 404ms (next.js: 69ms, proxy.ts: 9ms, application-code: 326ms)
+ POST /orders/bath 200 in 61ms (next.js: 11ms, proxy.ts: 13ms, application-code: 37ms)
+  └─ ƒ getStaffAlerts() in 24ms src/app/actions/notifications.ts
+ GET /customers 200 in 1758ms (next.js: 1229ms, proxy.ts: 10ms, application-code: 518ms)
+ POST /customers 200 in 57ms (next.js: 7ms, proxy.ts: 11ms, application-code: 39ms)
+  └─ ƒ getStaffAlerts() in 26ms src/app/actions/notifications.ts
+ POST /customers 200 in 58ms (next.js: 7ms, proxy.ts: 9ms, application-code: 42ms)
+  └─ ƒ listCustomers({"createdVia":"ALL","query":"","species":"ALL"}) in 13ms src/app/actions/customers.ts
+○ Compiling /settings/services ...
+ GET /settings/services 200 in 4.0s (next.js: 3.5s, proxy.ts: 10ms, application-code: 484ms)
+ POST /settings/services 200 in 257ms (next.js: 10ms, proxy.ts: 12ms, application-code: 235ms)
+  └─ ƒ getStaffAlerts() in 41ms src/app/actions/notifications.ts
+ POST / 200 in 58ms (next.js: 8ms, proxy.ts: 12ms, application-code: 39ms)
+  └─ ƒ getStaffAlerts() in 25ms src/app/actions/notifications.ts
+ GET /shop?tab=pet 200 in 1515ms (next.js: 889ms, proxy.ts: 11ms, application-code: 615ms)
+ POST /shop?tab=pet 200 in 81ms (next.js: 14ms, proxy.ts: 12ms, application-code: 56ms)
+  └─ ƒ getStaffAlerts() in 31ms src/app/actions/notifications.ts
+ GET / 200 in 543ms (next.js: 7ms, proxy.ts: 9ms, application-code: 527ms)
+[browser] Encountered a script tag while rendering React component. Scripts inside React components are never executed when rendering on the client. Consider using template tag instead (https://developer.mozilla.org/en-US/docs/Web/HTML/Element/template). 
+[browser] Uncaught Error: Hydration failed because the server rendered text didn't match the client. As a result this tree will be regenerated on the client. This can happen if a SSR-ed Client Component used:
+
+- A server/client branch `if (typeof window !== 'undefined')`.
+- Variable input such as `Date.now()` or `Math.random()` which changes each time it's called.
+- Date formatting in a user's locale which doesn't match the server.
+- External changing data without sending a snapshot of it along with the HTML.
+- Invalid HTML tag nesting.
+
+It can also happen if the client has a browser extension installed which messes with the HTML before React loaded.
+
+https://react.dev/link/hydration-mismatch
+
+  ...
+    <HTTPAccessFallbackBoundary notFound={<SegmentViewNode>} forbidden={undefined} unauthorized={undefined}>
+      <HTTPAccessFallbackErrorBoundary pathname="/" notFound={<SegmentViewNode>} forbidden={undefined} ...>
+        <RedirectBoundary>
+          <RedirectErrorBoundary router={{...}}>
+            <InnerLayoutRouter url="/" tree={[...]} params={{}} cacheNode={{rsc:{...}, ...}} segmentPath={[...]} ...>
+              <SegmentViewNode type="page" pagePath="(app)/page...">
+                <SegmentTrieNode>
+                <DashboardPage>
+                  <div>
+                    <PageHeader>
+                      <div className="mb-7 flex ...">
+                        <div>
+                        <div className="flex shrin...">
+                          <DashboardDatePicker value="2026-12-07">
+                            <div className="flex items...">
+                              <div className="relative">
+                                <button type="button" onClick={function onClick} className="flex items...">
+                                  <CalendarDays>
++                                 จันทร์ 7 ธ.ค. 2569
+-                                 จ. 7 ธ.ค. 2569
+                                  ...
+                                ...
+                    ...
+              ...
+            ...
+
+    at <unknown> (https://react.dev/link/hydration-mismatch)
+    at button (<anonymous>)
+    at DashboardDatePicker (src/components/dashboard-date-picker.tsx:32:9)
+    at DashboardPage (src\app\(app)\page.tsx:283:17)
+  30 |       )}
+  31 |       <div className="relative">
+> 32 |         <button
+     |         ^
+  33 |           type="button"
+  34 |           onClick={() => inputRef.current?.showPicker()}
+  35 |           className="flex items-center gap-3 rounded-2xl border bg-card px-4 py-2.5 text-[15px] font-medium shadow-sm transition-colors hover:bg-accent/30"
+ POST / 200 in 121ms (next.js: 8ms, proxy.ts: 10ms, application-code: 103ms)
+  └─ ƒ getStaffAlerts() in 83ms src/app/actions/notifications.ts
+ GET /login 200 in 180ms (next.js: 24ms, proxy.ts: 9ms, application-code: 147ms)
+ GET /api/auth/providers 200 in 35ms (next.js: 20ms, application-code: 16ms)
+ GET /api/auth/csrf 200 in 26ms (next.js: 10ms, application-code: 15ms)
+ POST /api/auth/callback/credentials? 200 in 154ms (next.js: 20ms, application-code: 134ms)
+ GET / 200 in 723ms (next.js: 17ms, proxy.ts: 13ms, application-code: 692ms)
+ GET / 200 in 651ms (next.js: 26ms, proxy.ts: 98ms, application-code: 527ms)
+ POST / 200 in 143ms (next.js: 21ms, proxy.ts: 50ms, application-code: 72ms)
+  └─ ƒ getStaffAlerts() in 40ms src/app/actions/notifications.ts
+ POST / 200 in 65ms (next.js: 8ms, proxy.ts: 12ms, application-code: 46ms)
+  └─ ƒ getStaffAlerts() in 35ms src/app/actions/notifications.ts
+ GET /login 200 in 93ms (next.js: 12ms, proxy.ts: 10ms, application-code: 72ms)
+ GET /api/auth/providers 200 in 28ms (next.js: 15ms, application-code: 13ms)
+ GET /api/auth/csrf 200 in 15ms (next.js: 5ms, application-code: 10ms)
+ POST /api/auth/callback/credentials? 200 in 100ms (next.js: 4ms, application-code: 97ms)
+ GET / 200 in 574ms (next.js: 10ms, proxy.ts: 12ms, application-code: 552ms)
+ GET / 200 in 495ms (next.js: 36ms, proxy.ts: 74ms, application-code: 384ms)
+ POST / 200 in 66ms (next.js: 6ms, proxy.ts: 16ms, application-code: 44ms)
+  └─ ƒ getStaffAlerts() in 33ms src/app/actions/notifications.ts
+ POST / 200 in 137ms (next.js: 10ms, proxy.ts: 73ms, application-code: 55ms)
+  └─ ƒ getStaffAlerts() in 37ms src/app/actions/notifications.ts
+ POST / 200 in 47ms (next.js: 7ms, proxy.ts: 10ms, application-code: 30ms)
+  └─ ƒ getStaffAlerts() in 20ms src/app/actions/notifications.ts
+ GET / 200 in 267ms (next.js: 27ms, proxy.ts: 19ms, application-code: 221ms)
+✓ Compiled in 988ms
+ GET / 200 in 916ms (next.js: 313ms, proxy.ts: 18ms, application-code: 584ms)
+ GET / 200 in 533ms (next.js: 57ms, proxy.ts: 40ms, application-code: 436ms)
+ POST / 200 in 464ms (next.js: 140ms, proxy.ts: 210ms, application-code: 114ms)
+  └─ ƒ getStaffAlerts() in 88ms src/app/actions/notifications.ts
+ GET /shop?tab=human 200 in 104ms (next.js: 28ms, proxy.ts: 10ms, application-code: 66ms)
+ GET /login 200 in 76ms (next.js: 11ms, proxy.ts: 5ms, application-code: 60ms)
+ GET /api/auth/providers 200 in 28ms (next.js: 18ms, application-code: 10ms)
+ GET /api/auth/csrf 200 in 11ms (next.js: 4ms, application-code: 7ms)
+ POST /api/auth/callback/credentials? 200 in 96ms (next.js: 4ms, application-code: 92ms)
+ GET / 200 in 503ms (next.js: 12ms, proxy.ts: 11ms, application-code: 481ms)
+ GET / 200 in 437ms (next.js: 25ms, proxy.ts: 85ms, application-code: 328ms)
+ POST / 200 in 54ms (next.js: 6ms, proxy.ts: 16ms, application-code: 32ms)
+  └─ ƒ getStaffAlerts() in 21ms src/app/actions/notifications.ts
+ GET /login 200 in 75ms (next.js: 7ms, proxy.ts: 8ms, application-code: 60ms)
+ GET /api/auth/providers 200 in 23ms (next.js: 14ms, application-code: 9ms)
+ GET /api/auth/csrf 200 in 13ms (next.js: 3ms, application-code: 9ms)
+ POST /api/auth/callback/credentials? 200 in 95ms (next.js: 4ms, application-code: 91ms)
+ GET / 200 in 779ms (next.js: 8ms, proxy.ts: 9ms, application-code: 761ms)
+ GET / 200 in 717ms (next.js: 32ms, proxy.ts: 76ms, application-code: 609ms)
+ POST / 200 in 61ms (next.js: 6ms, proxy.ts: 20ms, application-code: 35ms)
+  └─ ƒ getStaffAlerts() in 23ms src/app/actions/notifications.ts
+ POST / 200 in 151ms (next.js: 26ms, proxy.ts: 46ms, application-code: 79ms)
+  └─ ƒ getStaffAlerts() in 35ms src/app/actions/notifications.ts
+ GET /orders/bath 200 in 243ms (next.js: 20ms, proxy.ts: 8ms, application-code: 215ms)
+ POST /orders/bath 200 in 41ms (next.js: 7ms, proxy.ts: 10ms, application-code: 25ms)
+  └─ ƒ getStaffAlerts() in 15ms src/app/actions/notifications.ts
+ GET /customers 200 in 227ms (next.js: 20ms, proxy.ts: 8ms, application-code: 199ms)
+ POST /customers 200 in 48ms (next.js: 7ms, proxy.ts: 9ms, application-code: 33ms)
+  └─ ƒ getStaffAlerts() in 21ms src/app/actions/notifications.ts
+ POST /customers 200 in 44ms (next.js: 7ms, proxy.ts: 10ms, application-code: 27ms)
+  └─ ƒ listCustomers({"createdVia":"ALL","query":"","species":"ALL"}) in 16ms src/app/actions/customers.ts
+ GET /settings/services 200 in 292ms (next.js: 19ms, proxy.ts: 8ms, application-code: 265ms)
+ POST /settings/services 200 in 47ms (next.js: 7ms, proxy.ts: 11ms, application-code: 29ms)
+  └─ ƒ getStaffAlerts() in 18ms src/app/actions/notifications.ts
+ GET /shop?tab=pet 200 in 181ms (next.js: 7ms, proxy.ts: 9ms, application-code: 165ms)
+ POST /shop?tab=pet 200 in 39ms (next.js: 6ms, proxy.ts: 10ms, application-code: 24ms)
+  └─ ƒ getStaffAlerts() in 15ms src/app/actions/notifications.ts
+ GET / 200 in 581ms (next.js: 6ms, proxy.ts: 14ms, application-code: 561ms)
+ POST / 200 in 281ms (next.js: 117ms, proxy.ts: 59ms, application-code: 105ms)
+  └─ ƒ getStaffAlerts() in 86ms src/app/actions/notifications.ts
+ POST / 200 in 214ms (next.js: 13ms, proxy.ts: 64ms, application-code: 137ms)
+  └─ ƒ getStaffAlerts() in 120ms src/app/actions/notifications.ts
+ GET /login 200 in 90ms (next.js: 8ms, proxy.ts: 6ms, application-code: 77ms)
+ GET /api/auth/providers 200 in 24ms (next.js: 14ms, application-code: 10ms)
+ GET /api/auth/csrf 200 in 12ms (next.js: 3ms, application-code: 9ms)
+ POST /api/auth/callback/credentials? 200 in 99ms (next.js: 4ms, application-code: 95ms)
+ GET / 200 in 513ms (next.js: 8ms, proxy.ts: 11ms, application-code: 493ms)
+ GET / 200 in 443ms (next.js: 42ms, proxy.ts: 73ms, application-code: 329ms)
+ POST / 200 in 49ms (next.js: 7ms, proxy.ts: 16ms, application-code: 27ms)
+  └─ ƒ getStaffAlerts() in 17ms src/app/actions/notifications.ts
+ GET /login 200 in 70ms (next.js: 8ms, proxy.ts: 7ms, application-code: 56ms)
+ GET /api/auth/providers 200 in 22ms (next.js: 13ms, application-code: 9ms)
+ GET /api/auth/csrf 200 in 14ms (next.js: 4ms, application-code: 10ms)
+ POST /api/auth/callback/credentials? 200 in 93ms (next.js: 5ms, application-code: 88ms)
+ GET / 200 in 448ms (next.js: 7ms, proxy.ts: 12ms, application-code: 429ms)
+ GET / 200 in 389ms (next.js: 58ms, proxy.ts: 79ms, application-code: 252ms)
+ POST / 200 in 69ms (next.js: 8ms, proxy.ts: 23ms, application-code: 39ms)
+  └─ ƒ getStaffAlerts() in 28ms src/app/actions/notifications.ts
+ POST / 200 in 58ms (next.js: 10ms, proxy.ts: 13ms, application-code: 35ms)
+  └─ ƒ getStaffAlerts() in 22ms src/app/actions/notifications.ts
+ POST / 200 in 169ms (next.js: 23ms, proxy.ts: 91ms, application-code: 55ms)
+  └─ ƒ getStaffAlerts() in 25ms src/app/actions/notifications.ts
+ POST / 200 in 90ms (next.js: 15ms, proxy.ts: 24ms, application-code: 51ms)
+  └─ ƒ getStaffAlerts() in 35ms src/app/actions/notifications.ts
+ POST / 200 in 189ms (next.js: 66ms, proxy.ts: 33ms, application-code: 91ms)
+  └─ ƒ getStaffAlerts() in 43ms src/app/actions/notifications.ts
+ POST / 200 in 89ms (next.js: 13ms, proxy.ts: 19ms, application-code: 57ms)
+  └─ ƒ getStaffAlerts() in 33ms src/app/actions/notifications.ts
+ GET / 200 in 496ms (next.js: 7ms, proxy.ts: 13ms, application-code: 477ms)
+ POST / 200 in 95ms (next.js: 11ms, proxy.ts: 11ms, application-code: 73ms)
+  └─ ƒ getStaffAlerts() in 44ms src/app/actions/notifications.ts
+ POST / 200 in 148ms (next.js: 25ms, proxy.ts: 54ms, application-code: 70ms)
+  └─ ƒ getStaffAlerts() in 50ms src/app/actions/notifications.ts
+ POST / 200 in 144ms (next.js: 60ms, proxy.ts: 25ms, application-code: 58ms)
+  └─ ƒ getStaffAlerts() in 41ms src/app/actions/notifications.ts
+ GET /?date=2026-12-07&f=checkin 200 in 152ms (next.js: 7ms, proxy.ts: 11ms, application-code: 134ms)
+ GET /?date=2026-12-07&f=checkout 200 in 157ms (next.js: 7ms, proxy.ts: 9ms, application-code: 141ms)
+(node:27248) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 drain listeners added to [Gzip]. MaxListeners is 10. Use emitter.setMaxListeners() to increase limit
+ GET /boarding 200 in 764ms (next.js: 27ms, proxy.ts: 9ms, application-code: 728ms)
+ GET / 200 in 194ms (next.js: 9ms, proxy.ts: 14ms, application-code: 171ms)
+ POST / 200 in 93ms (next.js: 37ms, proxy.ts: 27ms, application-code: 30ms)
+  └─ ƒ getStaffAlerts() in 19ms src/app/actions/notifications.ts
+ POST / 200 in 92ms (next.js: 14ms, proxy.ts: 19ms, application-code: 60ms)
+  └─ ƒ getStaffAlerts() in 34ms src/app/actions/notifications.ts
+ POST / 200 in 69ms (next.js: 12ms, proxy.ts: 12ms, application-code: 45ms)
+  └─ ƒ getStaffAlerts() in 34ms src/app/actions/notifications.ts
+ GET / 200 in 495ms (next.js: 8ms, proxy.ts: 9ms, application-code: 479ms)
+ POST / 200 in 49ms (next.js: 7ms, proxy.ts: 12ms, application-code: 30ms)
+  └─ ƒ getStaffAlerts() in 17ms src/app/actions/notifications.ts
+ POST / 200 in 72ms (next.js: 9ms, proxy.ts: 17ms, application-code: 45ms)
+  └─ ƒ getStaffAlerts() in 29ms src/app/actions/notifications.ts
+ POST / 200 in 41ms (next.js: 6ms, proxy.ts: 8ms, application-code: 26ms)
+  └─ ƒ getStaffAlerts() in 18ms src/app/actions/notifications.ts
+ POST / 200 in 66ms (next.js: 7ms, proxy.ts: 15ms, application-code: 44ms)
+  └─ ƒ getStaffAlerts() in 32ms src/app/actions/notifications.ts
+ POST / 200 in 51ms (next.js: 8ms, proxy.ts: 11ms, application-code: 32ms)
+  └─ ƒ getStaffAlerts() in 21ms src/app/actions/notifications.ts
+ POST / 200 in 98ms (next.js: 17ms, proxy.ts: 18ms, application-code: 63ms)
+  └─ ƒ getStaffAlerts() in 41ms src/app/actions/notifications.ts
+ POST / 200 in 63ms (next.js: 8ms, proxy.ts: 10ms, application-code: 45ms)
+  └─ ƒ getStaffAlerts() in 35ms src/app/actions/notifications.ts
+ POST / 200 in 47ms (next.js: 7ms, proxy.ts: 9ms, application-code: 31ms)
+  └─ ƒ getStaffAlerts() in 22ms src/app/actions/notifications.ts
+ POST / 200 in 49ms (next.js: 7ms, proxy.ts: 10ms, application-code: 33ms)
+  └─ ƒ getStaffAlerts() in 24ms src/app/actions/notifications.ts
+ POST / 200 in 48ms (next.js: 7ms, proxy.ts: 10ms, application-code: 31ms)
+  └─ ƒ getStaffAlerts() in 23ms src/app/actions/notifications.ts
+ POST / 200 in 49ms (next.js: 8ms, proxy.ts: 9ms, application-code: 32ms)
+  └─ ƒ getStaffAlerts() in 22ms src/app/actions/notifications.ts
+ POST / 200 in 51ms (next.js: 7ms, proxy.ts: 9ms, application-code: 34ms)
+  └─ ƒ getStaffAlerts() in 25ms src/app/actions/notifications.ts
+ POST / 200 in 47ms (next.js: 7ms, proxy.ts: 10ms, application-code: 30ms)
+  └─ ƒ getStaffAlerts() in 21ms src/app/actions/notifications.ts
+ POST / 200 in 153ms (next.js: 50ms, proxy.ts: 33ms, application-code: 70ms)
+  └─ ƒ getStaffAlerts() in 49ms src/app/actions/notifications.ts
+○ Compiling /settings/holidays ...
+ GET /settings/holidays 200 in 3.1s (next.js: 2.9s, proxy.ts: 11ms, application-code: 222ms)
+ GET /settings/rooms 200 in 2.6s (next.js: 2.4s, proxy.ts: 12ms, application-code: 173ms)
+ GET / 200 in 382ms (next.js: 78ms, proxy.ts: 15ms, application-code: 289ms)
+ GET /register 200 in 115ms (next.js: 32ms, proxy.ts: 9ms, application-code: 74ms)
+ POST /register 200 in 96ms (next.js: 46ms, proxy.ts: 22ms, application-code: 28ms)
+  └─ ƒ getFleaTickCatalog() in 6ms src/app/actions/liff.ts
+ POST /register 200 in 50ms (next.js: 8ms, proxy.ts: 17ms, application-code: 24ms)
+  └─ ƒ getFleaTickCatalog() in 5ms src/app/actions/liff.ts
+(node:27248) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 drain listeners added to [Gzip]. MaxListeners is 10. Use emitter.setMaxListeners() to increase limit
+ GET /boarding 200 in 691ms (next.js: 14ms, proxy.ts: 16ms, application-code: 661ms)
+ GET /orders/boarding 200 in 170ms (next.js: 71ms, proxy.ts: 9ms, application-code: 90ms)
+(node:27248) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 drain listeners added to [Gzip]. MaxListeners is 10. Use emitter.setMaxListeners() to increase limit
+ GET /boarding 200 in 690ms (next.js: 8ms, proxy.ts: 9ms, application-code: 672ms)
+ GET /register 200 in 82ms (next.js: 8ms, proxy.ts: 15ms, application-code: 59ms)
+ POST /register 200 in 34ms (next.js: 7ms, proxy.ts: 8ms, application-code: 19ms)
+  └─ ƒ getFleaTickCatalog() in 4ms src/app/actions/liff.ts
+ POST /register 200 in 50ms (next.js: 15ms, proxy.ts: 13ms, application-code: 21ms)
+  └─ ƒ getFleaTickCatalog() in 2ms src/app/actions/liff.ts
+ POST /register 200 in 53ms (next.js: 7ms, proxy.ts: 10ms, application-code: 36ms)
+  └─ ƒ getStaffAlerts() in 22ms src/app/actions/notifications.ts
+ POST /register 200 in 123ms (next.js: 21ms, proxy.ts: 50ms, application-code: 52ms)
+  └─ ƒ getStaffAlerts() in 35ms src/app/actions/notifications.ts
+ POST /register 200 in 44ms (next.js: 8ms, proxy.ts: 12ms, application-code: 25ms)
+  └─ ƒ getStaffAlerts() in 15ms src/app/actions/notifications.ts
+ GET /register 200 in 253ms (next.js: 8ms, proxy.ts: 14ms, application-code: 230ms)
+ POST /register 200 in 42ms (next.js: 9ms, proxy.ts: 15ms, application-code: 18ms)
+  └─ ƒ getFleaTickCatalog() in 3ms src/app/actions/liff.ts
+ POST /register 200 in 38ms (next.js: 10ms, proxy.ts: 11ms, application-code: 17ms)
+  └─ ƒ getFleaTickCatalog() in 3ms src/app/actions/liff.ts
+ POST /register 200 in 53ms (next.js: 11ms, proxy.ts: 12ms, application-code: 31ms)
+  └─ ƒ getStaffAlerts() in 19ms src/app/actions/notifications.ts
+ POST /register 200 in 125ms (next.js: 21ms, proxy.ts: 21ms, application-code: 83ms)
+  └─ ƒ getStaffAlerts() in 56ms src/app/actions/notifications.ts
+ GET /register 200 in 284ms (next.js: 8ms, proxy.ts: 19ms, application-code: 256ms)
+ POST /register 200 in 61ms (next.js: 12ms, proxy.ts: 21ms, application-code: 28ms)
+  └─ ƒ getFleaTickCatalog() in 5ms src/app/actions/liff.ts
+ POST /register 200 in 39ms (next.js: 10ms, proxy.ts: 12ms, application-code: 17ms)
+  └─ ƒ getFleaTickCatalog() in 3ms src/app/actions/liff.ts
+ POST /register 200 in 56ms (next.js: 8ms, proxy.ts: 9ms, application-code: 39ms)
+  └─ ƒ getStaffAlerts() in 29ms src/app/actions/notifications.ts
+ GET / 200 in 203ms (next.js: 8ms, proxy.ts: 9ms, application-code: 186ms)
+✓ Compiled in 2s
+ GET / 200 in 276ms (next.js: 23ms, proxy.ts: 15ms, application-code: 238ms)
+ GET / 200 in 671ms (next.js: 35ms, proxy.ts: 25ms, application-code: 611ms)
+ POST / 200 in 60ms (next.js: 12ms, proxy.ts: 12ms, application-code: 37ms)
+  └─ ƒ getStaffAlerts() in 22ms src/app/actions/notifications.ts
+ GET / 200 in 423ms (next.js: 32ms, proxy.ts: 20ms, application-code: 370ms)
+ POST / 200 in 64ms (next.js: 9ms, proxy.ts: 11ms, application-code: 44ms)
+  └─ ƒ getStaffAlerts() in 28ms src/app/actions/notifications.ts
+ POST / 200 in 512ms (next.js: 8ms, proxy.ts: 12ms, application-code: 492ms)
+  └─ ƒ setLocale("en") in 43ms src/app/actions/locale.ts
+ GET / 200 in 423ms (next.js: 79ms, proxy.ts: 112ms, application-code: 233ms)
+ POST / 200 in 71ms (next.js: 8ms, proxy.ts: 25ms, application-code: 38ms)
+  └─ ƒ getStaffAlerts() in 22ms src/app/actions/notifications.ts
+ GET /login 200 in 94ms (next.js: 15ms, proxy.ts: 6ms, application-code: 73ms)
+ GET /api/auth/providers 200 in 48ms (next.js: 28ms, application-code: 19ms)
+ GET /api/auth/csrf 200 in 19ms (next.js: 5ms, application-code: 14ms)
+ POST /api/auth/callback/credentials? 200 in 118ms (next.js: 5ms, application-code: 112ms)
+ GET / 200 in 767ms (next.js: 12ms, proxy.ts: 11ms, application-code: 745ms)
+ GET / 200 in 707ms (next.js: 103ms, proxy.ts: 139ms, application-code: 466ms)
+ POST / 200 in 111ms (next.js: 20ms, proxy.ts: 29ms, application-code: 62ms)
+  └─ ƒ getStaffAlerts() in 26ms src/app/actions/notifications.ts
+ GET /login 200 in 78ms (next.js: 7ms, proxy.ts: 6ms, application-code: 66ms)
+ GET /api/auth/providers 200 in 26ms (next.js: 14ms, application-code: 11ms)
+ GET /api/auth/csrf 200 in 15ms (next.js: 5ms, application-code: 10ms)
+ POST /api/auth/callback/credentials? 200 in 102ms (next.js: 5ms, application-code: 97ms)
+ GET / 200 in 523ms (next.js: 11ms, proxy.ts: 18ms, application-code: 495ms)
+ GET / 200 in 591ms (next.js: 209ms, proxy.ts: 149ms, application-code: 232ms)
+ POST / 200 in 81ms (next.js: 10ms, proxy.ts: 21ms, application-code: 51ms)
+  └─ ƒ getStaffAlerts() in 36ms src/app/actions/notifications.ts
+ GET /login 200 in 84ms (next.js: 10ms, proxy.ts: 7ms, application-code: 67ms)
+ GET /api/auth/providers 200 in 41ms (next.js: 26ms, application-code: 15ms)
+ GET /api/auth/csrf 200 in 13ms (next.js: 5ms, application-code: 8ms)
+ POST /api/auth/callback/credentials? 200 in 104ms (next.js: 4ms, application-code: 100ms)
+ GET / 200 in 839ms (next.js: 7ms, proxy.ts: 11ms, application-code: 821ms)
+ GET / 200 in 817ms (next.js: 230ms, proxy.ts: 106ms, application-code: 481ms)
+ POST / 200 in 84ms (next.js: 15ms, proxy.ts: 25ms, application-code: 44ms)
+  └─ ƒ getStaffAlerts() in 26ms src/app/actions/notifications.ts
+ POST / 200 in 154ms (next.js: 25ms, proxy.ts: 63ms, application-code: 66ms)
+  └─ ƒ getStaffAlerts() in 40ms src/app/actions/notifications.ts
+ GET /login 200 in 94ms (next.js: 9ms, proxy.ts: 8ms, application-code: 77ms)
+ GET /api/auth/providers 200 in 24ms (next.js: 11ms, application-code: 13ms)
+ GET /api/auth/csrf 200 in 14ms (next.js: 4ms, application-code: 9ms)
+ POST /api/auth/callback/credentials? 200 in 140ms (next.js: 5ms, application-code: 135ms)
+ GET / 200 in 700ms (next.js: 15ms, proxy.ts: 20ms, application-code: 665ms)
+ GET / 200 in 610ms (next.js: 48ms, proxy.ts: 119ms, application-code: 444ms)
+ POST / 200 in 74ms (next.js: 11ms, proxy.ts: 17ms, application-code: 46ms)
+  └─ ƒ getStaffAlerts() in 29ms src/app/actions/notifications.ts
+ GET / 200 in 687ms (next.js: 10ms, proxy.ts: 17ms, application-code: 660ms)
+ POST / 200 in 72ms (next.js: 10ms, proxy.ts: 17ms, application-code: 44ms)
+  └─ ƒ getStaffAlerts() in 28ms src/app/actions/notifications.ts
+ POST / 200 in 76ms (next.js: 14ms, proxy.ts: 25ms, application-code: 37ms)
+  └─ ƒ getStaffAlerts() in 24ms src/app/actions/notifications.ts
+✓ Compiled in 322ms
+ GET / 200 in 502ms (next.js: 39ms, proxy.ts: 24ms, application-code: 440ms)
+ GET /login 200 in 166ms (next.js: 21ms, proxy.ts: 11ms, application-code: 133ms)
+ GET /api/auth/providers 200 in 30ms (next.js: 19ms, application-code: 11ms)
+ GET /api/auth/csrf 200 in 15ms (next.js: 5ms, application-code: 10ms)
+ POST /api/auth/callback/credentials? 200 in 123ms (next.js: 3ms, application-code: 119ms)
+ GET / 200 in 663ms (next.js: 45ms, proxy.ts: 15ms, application-code: 603ms)
+ GET / 200 in 546ms (next.js: 65ms, proxy.ts: 165ms, application-code: 316ms)
+ POST / 200 in 75ms (next.js: 10ms, proxy.ts: 25ms, application-code: 40ms)
+  └─ ƒ getStaffAlerts() in 23ms src/app/actions/notifications.ts
+ GET /login 200 in 116ms (next.js: 11ms, proxy.ts: 10ms, application-code: 95ms)
+ GET /api/auth/providers 200 in 41ms (next.js: 24ms, application-code: 16ms)
+ GET /api/auth/csrf 200 in 26ms (next.js: 10ms, application-code: 16ms)
+ POST /api/auth/callback/credentials? 200 in 163ms (next.js: 8ms, application-code: 155ms)
+ GET / 200 in 1147ms (next.js: 19ms, proxy.ts: 23ms, application-code: 1105ms)
+ GET / 200 in 1051ms (next.js: 120ms, proxy.ts: 251ms, application-code: 680ms)
+ POST / 200 in 109ms (next.js: 20ms, proxy.ts: 33ms, application-code: 57ms)
+  └─ ƒ getStaffAlerts() in 29ms src/app/actions/notifications.ts
+ POST / 200 in 106ms (next.js: 18ms, proxy.ts: 39ms, application-code: 49ms)
+  └─ ƒ getStaffAlerts() in 30ms src/app/actions/notifications.ts
+ POST / 200 in 160ms (next.js: 51ms, proxy.ts: 22ms, application-code: 87ms)
+  └─ ƒ getStaffAlerts() in 54ms src/app/actions/notifications.ts
+ POST / 200 in 128ms (next.js: 8ms, proxy.ts: 11ms, application-code: 109ms)
+  └─ ƒ getStaffAlerts() in 78ms src/app/actions/notifications.ts
+✓ Compiled in 424ms
+ GET / 200 in 568ms (next.js: 46ms, proxy.ts: 27ms, application-code: 495ms)
+ GET /login 200 in 91ms (next.js: 9ms, proxy.ts: 7ms, application-code: 76ms)
+ GET /api/auth/providers 200 in 27ms (next.js: 16ms, application-code: 12ms)
+ GET /api/auth/csrf 200 in 29ms (next.js: 12ms, application-code: 16ms)
+ POST /api/auth/callback/credentials? 200 in 119ms (next.js: 5ms, application-code: 114ms)
+ GET / 200 in 584ms (next.js: 9ms, proxy.ts: 13ms, application-code: 561ms)
+ GET / 200 in 554ms (next.js: 58ms, proxy.ts: 154ms, application-code: 342ms)
+ POST / 200 in 247ms (next.js: 11ms, proxy.ts: 150ms, application-code: 86ms)
+  └─ ƒ getStaffAlerts() in 64ms src/app/actions/notifications.ts
+ POST / 200 in 96ms (next.js: 14ms, proxy.ts: 25ms, application-code: 58ms)
+  └─ ƒ getStaffAlerts() in 34ms src/app/actions/notifications.ts
+ GET /login 200 in 81ms (next.js: 7ms, proxy.ts: 6ms, application-code: 69ms)
+ GET /api/auth/providers 200 in 28ms (next.js: 15ms, application-code: 14ms)
+ GET /api/auth/csrf 200 in 12ms (next.js: 4ms, application-code: 7ms)
+ POST /api/auth/callback/credentials? 200 in 110ms (next.js: 4ms, application-code: 106ms)
+ GET / 200 in 657ms (next.js: 10ms, proxy.ts: 13ms, application-code: 634ms)
+ GET / 200 in 609ms (next.js: 22ms, proxy.ts: 92ms, application-code: 494ms)
+ POST / 200 in 55ms (next.js: 9ms, proxy.ts: 14ms, application-code: 32ms)
+  └─ ƒ getStaffAlerts() in 18ms src/app/actions/notifications.ts
+ POST / 200 in 63ms (next.js: 13ms, proxy.ts: 8ms, application-code: 42ms)
+  └─ ƒ getStaffAlerts() in 29ms src/app/actions/notifications.ts
+ GET / 200 in 1167ms (next.js: 283ms, proxy.ts: 66ms, application-code: 818ms)
+ GET / 200 in 773ms (next.js: 138ms, proxy.ts: 90ms, application-code: 545ms)
+ POST / 200 in 61ms (next.js: 7ms, proxy.ts: 10ms, application-code: 44ms)
+  └─ ƒ getStaffAlerts() in 34ms src/app/actions/notifications.ts
+ GET /login 200 in 90ms (next.js: 11ms, proxy.ts: 6ms, application-code: 74ms)
+ GET /api/auth/providers 200 in 26ms (next.js: 15ms, application-code: 11ms)
+ GET /api/auth/csrf 200 in 15ms (next.js: 5ms, application-code: 9ms)
+ POST /api/auth/callback/credentials? 200 in 113ms (next.js: 4ms, application-code: 109ms)
+ GET / 200 in 506ms (next.js: 9ms, proxy.ts: 13ms, application-code: 485ms)
+ GET / 200 in 445ms (next.js: 23ms, proxy.ts: 95ms, application-code: 328ms)
+ POST / 200 in 60ms (next.js: 6ms, proxy.ts: 17ms, application-code: 37ms)
+  └─ ƒ getStaffAlerts() in 23ms src/app/actions/notifications.ts
+ GET /login 200 in 77ms (next.js: 8ms, proxy.ts: 5ms, application-code: 64ms)
+ GET /api/auth/providers 200 in 29ms (next.js: 16ms, application-code: 13ms)
+ GET /api/auth/csrf 200 in 18ms (next.js: 7ms, application-code: 11ms)
+ POST /api/auth/callback/credentials? 200 in 114ms (next.js: 5ms, application-code: 109ms)
+ GET / 200 in 869ms (next.js: 10ms, proxy.ts: 12ms, application-code: 847ms)
+ GET / 200 in 799ms (next.js: 79ms, proxy.ts: 449ms, application-code: 271ms)
+ POST / 200 in 70ms (next.js: 9ms, proxy.ts: 15ms, application-code: 46ms)
+  └─ ƒ getStaffAlerts() in 33ms src/app/actions/notifications.ts
+ POST / 200 in 48ms (next.js: 6ms, proxy.ts: 8ms, application-code: 33ms)
+  └─ ƒ getStaffAlerts() in 24ms src/app/actions/notifications.ts
+ GET /shop?tab=pet 200 in 83ms (next.js: 22ms, proxy.ts: 7ms, application-code: 53ms)
+ GET /shop?tab=human 200 in 89ms (next.js: 9ms, proxy.ts: 15ms, application-code: 65ms)
+ GET /shop?tab=pet 200 in 78ms (next.js: 7ms, proxy.ts: 9ms, application-code: 61ms)
+(node:27248) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 drain listeners added to [Gzip]. MaxListeners is 10. Use emitter.setMaxListeners() to increase limit
+ GET /boarding 200 in 622ms (next.js: 17ms, proxy.ts: 8ms, application-code: 597ms)
+ POST / 200 in 67ms (next.js: 10ms, proxy.ts: 15ms, application-code: 43ms)
+  └─ ƒ getStaffAlerts() in 33ms src/app/actions/notifications.ts
+ GET /login 200 in 140ms (next.js: 7ms, proxy.ts: 5ms, application-code: 128ms)
+ POST / 200 in 258ms (next.js: 17ms, proxy.ts: 13ms, application-code: 228ms)
+  └─ ƒ getStaffAlerts() in 12ms src/app/actions/notifications.ts
+ GET /login 200 in 195ms (next.js: 17ms, proxy.ts: 23ms, application-code: 155ms)
+ POST /boarding 200 in 248ms (next.js: 13ms, proxy.ts: 8ms, application-code: 227ms)
+  └─ ƒ getStaffAlerts() in 5ms src/app/actions/notifications.ts
+ POST /login 200 in 310ms (next.js: 17ms, proxy.ts: 18ms, application-code: 275ms)
+ GET /api/auth/providers 200 in 30ms (next.js: 15ms, application-code: 15ms)
+ GET /api/auth/csrf 200 in 20ms (next.js: 6ms, application-code: 14ms)
+ POST /api/auth/callback/credentials? 200 in 116ms (next.js: 13ms, application-code: 103ms)
+ GET / 200 in 471ms (next.js: 8ms, proxy.ts: 11ms, application-code: 452ms)
+ GET / 200 in 407ms (next.js: 29ms, proxy.ts: 91ms, application-code: 287ms)
+ POST / 200 in 137ms (next.js: 30ms, proxy.ts: 45ms, application-code: 62ms)
+  └─ ƒ getStaffAlerts() in 41ms src/app/actions/notifications.ts
+ GET / 200 in 481ms (next.js: 7ms, proxy.ts: 14ms, application-code: 459ms)
+ POST / 200 in 60ms (next.js: 6ms, proxy.ts: 17ms, application-code: 37ms)
+  └─ ƒ getStaffAlerts() in 23ms src/app/actions/notifications.ts
+ POST / 200 in 259ms (next.js: 24ms, proxy.ts: 75ms, application-code: 160ms)
+  └─ ƒ getStaffAlerts() in 135ms src/app/actions/notifications.ts
+✓ Compiled in 683ms
+ GET / 200 in 262ms (next.js: 25ms, proxy.ts: 17ms, application-code: 220ms)
+ GET /login 200 in 98ms (next.js: 12ms, proxy.ts: 9ms, application-code: 77ms)
+ GET /api/auth/providers 200 in 28ms (next.js: 16ms, application-code: 12ms)
+ GET /api/auth/csrf 200 in 14ms (next.js: 5ms, application-code: 9ms)
+ POST /api/auth/callback/credentials? 200 in 101ms (next.js: 5ms, application-code: 96ms)
+ GET / 200 in 496ms (next.js: 9ms, proxy.ts: 13ms, application-code: 474ms)
+ GET / 200 in 434ms (next.js: 13ms, proxy.ts: 94ms, application-code: 327ms)
+ POST / 200 in 71ms (next.js: 7ms, proxy.ts: 21ms, application-code: 43ms)
+  └─ ƒ getStaffAlerts() in 28ms src/app/actions/notifications.ts
+ POST / 200 in 136ms (next.js: 58ms, proxy.ts: 28ms, application-code: 50ms)
+  └─ ƒ getStaffAlerts() in 33ms src/app/actions/notifications.ts
+ GET / 200 in 450ms (next.js: 7ms, proxy.ts: 11ms, application-code: 432ms)
+ POST / 200 in 57ms (next.js: 8ms, proxy.ts: 14ms, application-code: 35ms)
+  └─ ƒ getStaffAlerts() in 20ms src/app/actions/notifications.ts
+ GET /register 200 in 92ms (next.js: 20ms, proxy.ts: 9ms, application-code: 63ms)
+ POST /register 200 in 61ms (next.js: 20ms, proxy.ts: 16ms, application-code: 25ms)
+  └─ ƒ getFleaTickCatalog() in 3ms src/app/actions/liff.ts
+ POST /register 200 in 56ms (next.js: 9ms, proxy.ts: 26ms, application-code: 21ms)
+  └─ ƒ getFleaTickCatalog() in 2ms src/app/actions/liff.ts
+(node:27248) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 drain listeners added to [Gzip]. MaxListeners is 10. Use emitter.setMaxListeners() to increase limit
+ GET /boarding 200 in 847ms (next.js: 20ms, proxy.ts: 9ms, application-code: 817ms)
+ GET /orders/boarding 200 in 158ms (next.js: 45ms, proxy.ts: 11ms, application-code: 102ms)
+ GET /register 200 in 73ms (next.js: 10ms, proxy.ts: 9ms, application-code: 53ms)
+ POST /register 200 in 61ms (next.js: 14ms, proxy.ts: 22ms, application-code: 25ms)
+  └─ ƒ getFleaTickCatalog() in 4ms src/app/actions/liff.ts
+ POST /register 200 in 35ms (next.js: 7ms, proxy.ts: 13ms, application-code: 15ms)
+  └─ ƒ getFleaTickCatalog() in 2ms src/app/actions/liff.ts
+ GET / 200 in 157ms (next.js: 9ms, proxy.ts: 11ms, application-code: 136ms)
+✓ Compiled in 1958ms
+ GET / 200 in 234ms (next.js: 22ms, proxy.ts: 12ms, application-code: 201ms)
+ POST / 200 in 78ms (next.js: 21ms, proxy.ts: 18ms, application-code: 39ms)
+  └─ ƒ getStaffAlerts() in 26ms src/app/actions/notifications.ts
+ GET / 200 in 443ms (next.js: 8ms, proxy.ts: 12ms, application-code: 422ms)
+ POST / 200 in 53ms (next.js: 9ms, proxy.ts: 11ms, application-code: 33ms)
+  └─ ƒ getStaffAlerts() in 20ms src/app/actions/notifications.ts
+ GET /settings/services 200 in 90ms (next.js: 23ms, proxy.ts: 9ms, application-code: 58ms)
+ POST /settings/services 200 in 128ms (next.js: 6ms, proxy.ts: 10ms, application-code: 111ms)
+  └─ ƒ setLocale("th") in 10ms src/app/actions/locale.ts
+ GET /settings/services 200 in 140ms (next.js: 14ms, proxy.ts: 41ms, application-code: 86ms)
+ POST /settings/services 200 in 113ms (next.js: 14ms, proxy.ts: 62ms, application-code: 36ms)
+  └─ ƒ getStaffAlerts() in 18ms src/app/actions/notifications.ts
+ GET / 200 in 144ms (next.js: 7ms, proxy.ts: 8ms, application-code: 129ms)
+ GET /register 200 in 108ms (next.js: 22ms, proxy.ts: 16ms, application-code: 70ms)
+ POST /register 200 in 109ms (next.js: 24ms, proxy.ts: 40ms, application-code: 45ms)
+  └─ ƒ getFleaTickCatalog() in 4ms src/app/actions/liff.ts
+ POST /register 200 in 65ms (next.js: 13ms, proxy.ts: 23ms, application-code: 28ms)
+  └─ ƒ getFleaTickCatalog() in 6ms src/app/actions/liff.ts
+(node:27248) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 drain listeners added to [Gzip]. MaxListeners is 10. Use emitter.setMaxListeners() to increase limit
+ GET /boarding 200 in 671ms (next.js: 19ms, proxy.ts: 8ms, application-code: 645ms)
+ POST /boarding 200 in 105ms (next.js: 18ms, proxy.ts: 20ms, application-code: 66ms)
+  └─ ƒ getStaffAlerts() in 41ms src/app/actions/notifications.ts
+ POST /boarding 200 in 203ms (next.js: 13ms, proxy.ts: 135ms, application-code: 56ms)
+  └─ ƒ getStaffAlerts() in 38ms src/app/actions/notifications.ts
+ GET /boarding 200 in 3.7s (next.js: 8ms, proxy.ts: 13ms, application-code: 3.7s)
+ POST /boarding 200 in 61ms (next.js: 10ms, proxy.ts: 17ms, application-code: 34ms)
+  └─ ƒ getStaffAlerts() in 22ms src/app/actions/notifications.ts
+ POST /boarding 200 in 69ms (next.js: 11ms, proxy.ts: 11ms, application-code: 47ms)
+  └─ ƒ getStaffAlerts() in 33ms src/app/actions/notifications.ts
+ POST /boarding 200 in 113ms (next.js: 19ms, proxy.ts: 36ms, application-code: 59ms)
+  └─ ƒ getStaffAlerts() in 34ms src/app/actions/notifications.ts
+ POST /boarding 200 in 97ms (next.js: 19ms, proxy.ts: 32ms, application-code: 46ms)
+  └─ ƒ getStaffAlerts() in 29ms src/app/actions/notifications.ts
+ POST /boarding 200 in 97ms (next.js: 11ms, proxy.ts: 24ms, application-code: 62ms)
+  └─ ƒ getStaffAlerts() in 23ms src/app/actions/notifications.ts
+ POST /boarding 200 in 90ms (next.js: 12ms, proxy.ts: 32ms, application-code: 45ms)
+  └─ ƒ getStaffAlerts() in 32ms src/app/actions/notifications.ts
+ GET / 200 in 160ms (next.js: 7ms, proxy.ts: 10ms, application-code: 144ms)
+ POST / 200 in 44ms (next.js: 7ms, proxy.ts: 10ms, application-code: 28ms)
+  └─ ƒ getStaffAlerts() in 18ms src/app/actions/notifications.ts

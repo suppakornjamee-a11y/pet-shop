@@ -301,9 +301,11 @@ function MenuSection({
 /** เมนูสั่งของหน้าร้าน — การ์ดสินค้าพร้อมปุ่มเพิ่ม/ลดจำนวน
  *  จำนวนที่เลือกเก็บไว้ที่ระดับนี้ (ไม่ใช่ในแต่ละแท็บ) จะได้สลับหมวดแล้วของที่เลือกไว้ไม่หาย */
 export function ShopMenu({
+  defaultTab = "human",
   humanProducts,
   petProducts,
 }: {
+  defaultTab?: "human" | "pet";
   humanProducts: ShopProduct[];
   petProducts: ShopProduct[];
 }) {
@@ -366,7 +368,7 @@ export function ShopMenu({
   return (
     <>
       {/* 2 หมวด: คาเฟ่คน (สินค้าสำหรับคน) และคาเฟ่สัตว์ (สินค้าสำหรับสัตว์เลี้ยง) */}
-      <Tabs defaultValue="human">
+      <Tabs defaultValue={defaultTab}>
         {/* เลือกหมวดใหญ่เป็นการ์ด — พนักงานกดบ่อยที่สุดและกดบนแท็บเล็ต ปุ่มเล็กๆ กดพลาดง่าย
             การ์ดใหญ่พร้อมรูปแยกคน/สัตว์ได้ในแวบเดียวโดยไม่ต้องอ่าน */}
         <TabsList className="mb-4 grid w-full grid-cols-2 gap-3 bg-transparent p-0 group-data-horizontal/tabs:h-auto">

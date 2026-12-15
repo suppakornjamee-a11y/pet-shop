@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Prompt } from "next/font/google";
+import { Fredoka, Prompt, Sriracha } from "next/font/google";
 import "./globals.css";
 import { Toaster } from "@/components/ui/sonner";
 import { ThemeProvider } from "@/components/theme-provider";
@@ -13,6 +13,20 @@ const fontSans = Prompt({
   weight: ["300", "400", "500", "600", "700"],
 });
 
+// ตัวโลโก้ "Pawsome Space" ตัวกลมหนา
+const fontBrand = Fredoka({
+  variable: "--font-fredoka",
+  subsets: ["latin"],
+  weight: ["600", "700"],
+});
+
+// ลายมือ — ใช้กับคำทักทายบนการ์ดน้องหมา (รองรับภาษาไทย)
+const fontScript = Sriracha({
+  variable: "--font-sriracha",
+  subsets: ["thai", "latin"],
+  weight: "400",
+});
+
 export const metadata: Metadata = {
   title: "PetCare — ระบบจัดการร้านอาบน้ำ/ฝากเลี้ยงสัตว์",
   description: "ระบบจัดการร้านอาบน้ำ ตัดขน ฝากเลี้ยงสัตว์เลี้ยง และคลังสินค้า",
@@ -24,7 +38,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang={locale}
-      className={`${fontSans.variable} h-full antialiased`}
+      className={`${fontSans.variable} ${fontBrand.variable} ${fontScript.variable} h-full antialiased`}
       suppressHydrationWarning
     >
       <body className="min-h-full flex flex-col bg-muted/40 font-sans">

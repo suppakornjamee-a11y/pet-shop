@@ -1,0 +1,7 @@
+
+> petcare-app@0.1.0 db
+> prisma dev
+
+Loaded Prisma config from prisma.config.ts.
+
+Fetching latest updates for this subcommand...

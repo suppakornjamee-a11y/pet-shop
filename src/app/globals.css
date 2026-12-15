@@ -10,6 +10,8 @@
   --font-sans: var(--font-sans);
   --font-mono: var(--font-geist-mono);
   --font-heading: var(--font-sans);
+  --font-brand: var(--font-fredoka);
+  --font-script: var(--font-sriracha);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -49,41 +51,42 @@
 }
 
 :root {
-  /* ธีมสว่าง = ชมพู (แบรนด์ #F7B6CB) — hue 358
-     สีปุ่ม/ข้อความหลักต้องเข้มกว่า #F7B6CB เพราะชมพูอ่อนขนาดนั้นเป็นพื้นปุ่มแล้วอ่านตัวหนังสือไม่ออก
-     ตัว #F7B6CB เองใช้เป็นสี accent (พื้นตอน hover/ไฮไลต์) ซึ่งเป็นชมพูที่เห็นเด่นสุดในหน้าจอ */
-  --background: oklch(0.992 0.006 358);
-  --foreground: oklch(0.23 0.025 350);
+  /* ธีมสว่าง = ชมพูพาสเทลตามมอคแดชบอร์ด: พื้นหน้าชมพูจาง การ์ดขาวขอบชมพู ปุ่ม/ตัวเลขเด่นเป็นชมพูสด
+     #F7B6CB (สีแบรนด์) ยังใช้เป็น accent ตอน hover/ไฮไลต์ */
+  --background: #fdf7fb;
+  --foreground: oklch(0.24 0.02 350);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.23 0.025 350);
+  --card-foreground: oklch(0.24 0.02 350);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.23 0.025 350);
-  --primary: oklch(0.565 0.155 358);
-  --primary-foreground: oklch(0.99 0.008 358);
-  --secondary: oklch(0.955 0.022 358);
+  --popover-foreground: oklch(0.24 0.02 350);
+  --primary: oklch(0.62 0.19 0);
+  --primary-foreground: oklch(0.995 0.004 358);
+  --secondary: oklch(0.955 0.025 355);
   --secondary-foreground: oklch(0.33 0.05 358);
-  --muted: oklch(0.965 0.014 358);
-  --muted-foreground: oklch(0.53 0.03 355);
+  --muted: oklch(0.962 0.018 355);
+  --muted-foreground: oklch(0.5 0.03 355);
   --accent: oklch(0.842 0.08 358);
   --accent-foreground: oklch(0.33 0.07 358);
   --destructive: oklch(0.585 0.2 25);
-  --border: oklch(0.905 0.016 358);
-  --input: oklch(0.905 0.016 358);
-  --ring: oklch(0.565 0.155 358);
-  --chart-1: oklch(0.6 0.15 358);
+  --border: oklch(0.91 0.03 355);
+  --input: oklch(0.91 0.03 355);
+  --ring: oklch(0.62 0.19 0);
+  --chart-1: oklch(0.62 0.19 0);
   --chart-2: oklch(0.72 0.15 65);
   --chart-3: oklch(0.55 0.16 300);
   --chart-4: oklch(0.63 0.19 20);
   --chart-5: oklch(0.65 0.13 235);
-  --radius: 0.55rem;
-  --sidebar: oklch(0.986 0.01 358);
-  --sidebar-foreground: oklch(0.27 0.026 352);
-  --sidebar-primary: oklch(0.565 0.155 358);
-  --sidebar-primary-foreground: oklch(0.99 0.008 358);
-  --sidebar-accent: oklch(0.842 0.08 358);
-  --sidebar-accent-foreground: oklch(0.33 0.07 358);
-  --sidebar-border: oklch(0.905 0.016 358);
-  --sidebar-ring: oklch(0.565 0.155 358);
+  --radius: 0.75rem;
+  /* แถบเมนูซ้าย = ชมพูอ่อนกว่าพื้นหน้าเล็กน้อย ตัวหนังสือเทาเข้ม ไอคอนเส้น เมนูที่เลือกเป็นแคปซูลชมพูสด ตัวหนังสือขาว
+     สีพื้นต้องเป็น #fde4f0 ตรงตัว — รูปบีเกิ้ลมุมล่าง (sidebar-corner.webp) ตัดมาจากมอคที่พื้นสีนี้ */
+  --sidebar: #fde4f0;
+  --sidebar-foreground: oklch(0.3 0.02 350);
+  --sidebar-primary: oklch(0.66 0.17 360);
+  --sidebar-primary-foreground: oklch(0.995 0.004 358);
+  --sidebar-accent: oklch(0.915 0.045 355);
+  --sidebar-accent-foreground: oklch(0.24 0.02 350);
+  --sidebar-border: oklch(0.895 0.04 355);
+  --sidebar-ring: oklch(0.62 0.19 0);
 }
 
 .dark {

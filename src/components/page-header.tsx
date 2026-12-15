@@ -8,16 +8,27 @@ export function PageHeader({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="mb-7 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <div className="mb-7 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
       <div>
-        <h1 className="text-[1.7rem] font-extrabold leading-tight tracking-tight text-balance">
+        <h1 className="relative inline-block pr-7 text-[2rem] leading-tight font-extrabold tracking-tight text-balance sm:text-[2.6rem]">
           {title}
+          {/* ขีดประกายสีชมพูมุมขวาบนของหัวข้อ */}
+          <svg
+            viewBox="0 0 20 20"
+            className="absolute top-1 right-0 h-6 w-6 text-primary"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.6"
+            strokeLinecap="round"
+            aria-hidden
+          >
+            <path d="M4 11 L8.5 3.5" />
+            <path d="M9.5 15 L17 13.5" />
+          </svg>
         </h1>
-        {description && (
-          <p className="mt-1 text-sm text-muted-foreground">{description}</p>
-        )}
+        {description && <p className="mt-1 text-base text-foreground/80">{description}</p>}
       </div>
-      {action && <div className="flex shrink-0 flex-wrap gap-2">{action}</div>}
+      {action && <div className="flex shrink-0 flex-wrap gap-2 sm:pt-2">{action}</div>}
     </div>
   );
 }

@@ -1,41 +1,78 @@
 import Link from "next/link";
-// import { ClipboardPlus, PawPrint, ReceiptText, Clock, TrendingUp } from "lucide-react";
-import { ReceiptText } from "lucide-react";
+import { ArrowRight, CalendarDays, ChevronRight, Heart, ReceiptText } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { cn } from "@/lib/utils";
-import { formatDate, formatBaht, formatDateTime } from "@/lib/format";
-import { getStatusBadgeInfo } from "@/lib/order-kind";
+import { formatDate, formatBaht, formatDateTime, formatTime } from "@/lib/format";
+import { getStatusBadgeInfo, getOrderKind } from "@/lib/order-kind";
 import { getLocale } from "@/i18n/get-locale";
 import { getDictionary } from "@/i18n/get-dictionary";
+import type { Dictionary } from "@/i18n/dictionaries/th";
 import { PageHeader } from "@/components/page-header";
 import { OrderStatusBadges } from "@/components/order-status-badges";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { DashboardDatePicker } from "@/components/dashboard-date-picker";
+import {
+  AccentStrokes,
+  BedIllustration,
+  DoorDogIllustration,
+  PawPrint,
+  QuickBagIcon,
+  QuickBedIcon,
+  QuickCupIcon,
+  QuickScissorsIcon,
+  Sparkle,
+} from "@/components/dashboard-illustrations";
 import { requireStaffUser } from "@/lib/auth-helpers";
 import { isValidDateStr, thaiDayRange, toThaiDateStr } from "@/lib/slots";
 
-function CheckInStatIcon({ className }: { className?: string }) {
-  // eslint-disable-next-line @next/next/no-img-element
-  return <img src="/images/icons/checkin.png" alt="" className={className} />;
+const SCHEDULE_LIMIT = 4;
+const UPCOMING_LIMIT = 3;
+
+type EventKind = "checkin" | "checkout" | "bath" | "other";
+
+const CATEGORY_STYLE = {
+  hotel: {
+    dot: "bg-pink-400",
+    badge: "bg-pink-100 text-pink-600 dark:bg-pink-950 dark:text-pink-300",
+  },
+  grooming: {
+    dot: "bg-purple-400",
+    badge: "bg-purple-100 text-purple-600 dark:bg-purple-950 dark:text-purple-300",
+  },
+  other: {
+    dot: "bg-orange-300",
+    badge: "bg-orange-100 text-orange-600 dark:bg-orange-950 dark:text-orange-300",
+  },
+};
+
+/** ชื่อเหตุการณ์ (หัวแถว) + หมวด (ป้ายสี) ของแต่ละรายการในตารางงาน/การจองที่จะถึง */
+function eventInfo(t: Dictionary, kind: EventKind) {
+  switch (kind) {
+    case "checkin":
+      return { title: t.dashboard.statCheckInsToday, category: t.dashboard.categoryHotel, ...CATEGORY_STYLE.hotel };
+    case "checkout":
+      return { title: t.dashboard.statCheckOutsToday, category: t.dashboard.categoryHotel, ...CATEGORY_STYLE.hotel };
+    case "bath":
+      return {
+        title: t.dashboard.statGroomingQueueToday,
+        category: t.dashboard.statGroomingQueueToday,
+        ...CATEGORY_STYLE.grooming,
+      };
+    case "other":
+      return { title: t.dashboard.kindOtherService, category: t.dashboard.kindOtherService, ...CATEGORY_STYLE.other };
+  }
 }
-function CheckOutStatIcon({ className }: { className?: string }) {
-  // eslint-disable-next-line @next/next/no-img-element
-  return <img src="/images/icons/checkout.png" alt="" className={className} />;
-}
-function GroomingQueueStatIcon({ className }: { className?: string }) {
-  // eslint-disable-next-line @next/next/no-img-element
-  return <img src="/images/icons/grooming-queue.png" alt="" className={className} />;
-}
-function CafeStatIcon({ className }: { className?: string }) {
-  // eslint-disable-next-line @next/next/no-img-element
-  return <img src="/images/icons/cafe.png" alt="" className={className} />;
+
+function petPhoto(pet: { photoUrl: string | null; photoUrls: string[] } | null) {
+  return pet?.photoUrls[0] ?? pet?.photoUrl ?? null;
 }
 
 export default async function DashboardPage(props: PageProps<"/">) {
   const user = await requireStaffUser();
-  const t = getDictionary(await getLocale());
+  const locale = await getLocale();
+  const t = getDictionary(locale);
   const searchParams = await props.searchParams;
   const dateParam = typeof searchParams.date === "string" ? searchParams.date : undefined;
   // "วันนี้" และขอบวันต้องนับตามเวลาไทย — เดิมใช้เวลาของเครื่อง บน Vercel (UTC) วันใหม่จึงเริ่มตอน 07:00
@@ -44,8 +81,10 @@ export default async function DashboardPage(props: PageProps<"/">) {
   const selectedDateStr = dateParam && isValidDateStr(dateParam) ? dateParam : todayStr;
   const { start: startOfDay, end: endOfDay } = thaiDayRange(selectedDateStr);
   const isToday = selectedDateStr === todayStr;
+  const showAllSchedule = searchParams.schedule === "all";
+  const showAllUpcoming = searchParams.upcoming === "all";
 
-  // กดการ์ดสถิติด้านบนเพื่อกรองรายการออเดอร์ด้านล่าง — เก็บไว้ใน query string จะได้แชร์/รีเฟรชแล้วไม่หาย
+  // กดการ์ด/ชิปสถิติเพื่อกรองรายการออเดอร์ด้านล่าง — เก็บไว้ใน query string จะได้แชร์/รีเฟรชแล้วไม่หาย
   const dayRange = { gte: startOfDay, lt: endOfDay };
   const notCancelled = { not: "CANCELLED" as const };
   const STAT_FILTERS = {
@@ -63,34 +102,34 @@ export default async function DashboardPage(props: PageProps<"/">) {
     rawFilter && rawFilter in STAT_FILTERS ? rawFilter : null
   ) as keyof typeof STAT_FILTERS | null;
 
-  /** ลิงก์ของการ์ดแต่ละใบ — กดใบที่เลือกอยู่ซ้ำเพื่อยกเลิกตัวกรอง */
-  function filterHref(key: keyof typeof STAT_FILTERS) {
+  function buildHref(
+    next: { f?: keyof typeof STAT_FILTERS | null; schedule?: boolean; upcoming?: boolean },
+    hash = ""
+  ) {
     const params = new URLSearchParams({ date: selectedDateStr });
-    if (activeFilter !== key) params.set("f", key);
-    return `/?${params.toString()}`;
+    const f = next.f === undefined ? activeFilter : next.f;
+    if (f) params.set("f", f);
+    if (next.schedule ?? showAllSchedule) params.set("schedule", "all");
+    if (next.upcoming ?? showAllUpcoming) params.set("upcoming", "all");
+    return `/?${params.toString()}${hash}`;
   }
 
+  /** กดตัวกรองที่เลือกอยู่ซ้ำเพื่อยกเลิก แล้วเลื่อนลงไปที่รายการออเดอร์ */
+  function filterHref(key: keyof typeof STAT_FILTERS) {
+    return buildHref({ f: activeFilter === key ? null : key }, "#day-orders");
+  }
+
+  const futureWhere = { status: notCancelled };
   const [
-    // dayOrders,
-    // paidDay,
-    // pendingPayments,
-    // customerCount,
     dayOrderList,
     checkInsToday,
     checkOutsToday,
     groomingQueueToday,
     cafeBillsToday,
+    todayEventOrders,
+    upcomingBoarding,
+    upcomingQueue,
   ] = await Promise.all([
-    // prisma.order.count({ where: { createdAt: { gte: startOfDay, lt: endOfDay } } }),
-    // prisma.order.aggregate({
-    //   _sum: { total: true },
-    //   where: {
-    //     createdAt: { gte: startOfDay, lt: endOfDay },
-    //     status: { in: ["PAID", "IN_PROGRESS", "COMPLETED"] },
-    //   },
-    // }),
-    // prisma.order.count({ where: { status: "PENDING_PAYMENT" } }),
-    // prisma.customer.count(),
     prisma.order.findMany({
       where: activeFilter ? STAT_FILTERS[activeFilter] : { createdAt: dayRange },
       // กรองอยู่แล้วอยากเห็นครบ ไม่ใช่แค่ 10 รายการล่าสุดเหมือนตอนดูรวม
@@ -104,164 +143,386 @@ export default async function DashboardPage(props: PageProps<"/">) {
         activityLogs: { select: { action: true, createdById: true } },
       },
     }),
-    prisma.order.count({
-      where: { checkInAt: { gte: startOfDay, lt: endOfDay }, status: { not: "CANCELLED" } },
-    }),
-    prisma.order.count({
-      where: { checkOutAt: { gte: startOfDay, lt: endOfDay }, status: { not: "CANCELLED" } },
-    }),
-    prisma.order.count({
-      where: {
-        appointmentAt: { gte: startOfDay, lt: endOfDay },
-        queueType: { not: "OTHER" },
-        status: { not: "CANCELLED" },
-      },
-    }),
+    prisma.order.count({ where: STAT_FILTERS.checkin }),
+    prisma.order.count({ where: STAT_FILTERS.checkout }),
+    prisma.order.count({ where: STAT_FILTERS.grooming }),
     // บิลร้านอาหาร/คาเฟ่ที่เปิดในวันนั้น (ไม่นับบิลที่ถูกยกเลิก)
-    prisma.order.count({
+    prisma.order.count({ where: STAT_FILTERS.cafe }),
+    // เหตุการณ์ของวันที่เลือก (เช็คอิน/เช็คเอ้าท์/คิวอาบน้ำ-ตัดขน-บริการอื่น) — ใช้ประกอบ "ตารางงานวันนี้"
+    prisma.order.findMany({
       where: {
-        orderType: "SHOP",
-        createdAt: { gte: startOfDay, lt: endOfDay },
-        status: { not: "CANCELLED" },
+        status: notCancelled,
+        OR: [{ checkInAt: dayRange }, { checkOutAt: dayRange }, { appointmentAt: dayRange }],
       },
+      include: { customer: true, pet: true },
+      take: 100,
+    }),
+    // การจองที่จะถึง: ดึงแยกเช็คอินโรงแรมกับคิว แต่ละฝั่งเรียงจากใกล้สุด แล้วค่อยรวมเรียงอีกที
+    prisma.order.findMany({
+      where: { ...futureWhere, checkInAt: { gte: endOfDay } },
+      include: { customer: true, pet: true },
+      orderBy: { checkInAt: "asc" },
+      take: 20,
+    }),
+    prisma.order.findMany({
+      where: { ...futureWhere, appointmentAt: { gte: endOfDay } },
+      include: { customer: true, pet: true },
+      orderBy: { appointmentAt: "asc" },
+      take: 20,
     }),
   ]);
 
-  // const revenueDay = paidDay._sum.total ?? 0;
   const dateLabel = formatDate(startOfDay);
+  const shortDay = new Intl.DateTimeFormat(locale === "th" ? "th-TH" : "en-US", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    timeZone: "Asia/Bangkok",
+  });
 
-  const stats = [
-    // {
-    //   label: isToday ? t.dashboard.statOrdersToday : t.dashboard.statOrders,
-    //   value: dayOrders.toString(),
-    //   icon: ReceiptText,
-    //   color: "text-sky-600 bg-sky-100 dark:bg-sky-950 dark:text-sky-400",
-    //   tint: "from-sky-50 dark:from-sky-950/30",
-    // },
-    // {
-    //   label: isToday ? t.dashboard.statRevenueToday : t.dashboard.statRevenue,
-    //   value: formatBaht(revenueDay),
-    //   icon: TrendingUp,
-    //   color: "text-emerald-600 bg-emerald-100 dark:bg-emerald-950 dark:text-emerald-400",
-    //   tint: "from-emerald-50 dark:from-emerald-950/30",
-    // },
-    // {
-    //   label: t.dashboard.statPendingPayment,
-    //   value: pendingPayments.toString(),
-    //   icon: Clock,
-    //   color: "text-amber-600 bg-amber-100 dark:bg-amber-950 dark:text-amber-400",
-    //   tint: "from-amber-50 dark:from-amber-950/30",
-    // },
-    // {
-    //   label: t.dashboard.statTotalCustomers,
-    //   value: customerCount.toString(),
-    //   icon: PawPrint,
-    //   color: "text-violet-600 bg-violet-100 dark:bg-violet-950 dark:text-violet-400",
-    //   tint: "from-violet-50 dark:from-violet-950/30",
-    // },
+  const heroStats = [
     {
-      label: t.dashboard.statCheckInsToday,
-      value: checkInsToday.toString(),
       key: "checkin" as const,
-      icon: CheckInStatIcon,
-      chip: "bg-teal-100 dark:bg-teal-950",
+      title: isToday ? t.dashboard.heroCheckInToday : t.dashboard.statCheckInsToday,
+      value: checkInsToday,
+      Illustration: BedIllustration,
     },
     {
-      label: t.dashboard.statCheckOutsToday,
-      value: checkOutsToday.toString(),
       key: "checkout" as const,
-      icon: CheckOutStatIcon,
-      chip: "bg-red-100 dark:bg-red-950",
-    },
-    {
-      label: t.dashboard.statGroomingQueueToday,
-      value: groomingQueueToday.toString(),
-      key: "grooming" as const,
-      icon: GroomingQueueStatIcon,
-      chip: "bg-amber-100 dark:bg-amber-950",
-    },
-    {
-      label: t.dashboard.statCafeToday,
-      value: cafeBillsToday.toString(),
-      key: "cafe" as const,
-      icon: CafeStatIcon,
-      chip: "bg-sky-100 dark:bg-sky-950",
+      title: isToday ? t.dashboard.heroCheckOutToday : t.dashboard.statCheckOutsToday,
+      value: checkOutsToday,
+      Illustration: DoorDogIllustration,
     },
   ];
 
+  const filterChips = [
+    { key: "checkin" as const, label: t.dashboard.statCheckInsToday, value: checkInsToday },
+    { key: "checkout" as const, label: t.dashboard.statCheckOutsToday, value: checkOutsToday },
+    { key: "grooming" as const, label: t.dashboard.statGroomingQueueToday, value: groomingQueueToday },
+    { key: "cafe" as const, label: t.dashboard.statCafeToday, value: cafeBillsToday },
+  ];
+
+  const quickActions = [
+    {
+      href: "/boarding",
+      label: t.nav.boardingCalendar,
+      icon: <QuickBedIcon className="h-16 w-24" />,
+      bg: "from-[#FAD0DF] to-[#F5B0C9]",
+    },
+    {
+      href: "/calendar",
+      label: t.nav.queueCalendar,
+      icon: <QuickScissorsIcon className="h-16 w-24" />,
+      bg: "from-[#F4DAF7] to-[#E8BCEF]",
+    },
+    {
+      href: "/shop?tab=pet",
+      label: t.shop.tabShop,
+      icon: <QuickBagIcon className="h-16 w-16" />,
+      bg: "from-[#FBD8E4] to-[#F7C0D4]",
+    },
+    {
+      href: "/shop?tab=human",
+      label: t.shop.tabCafe,
+      icon: <QuickCupIcon className="h-16 w-16" />,
+      bg: "from-[#FDE7EE] to-[#F9D0DD]",
+    },
+  ];
+
+  // รวมเหตุการณ์ของวันที่เลือกเป็นไทม์ไลน์เดียว เรียงตามเวลา
+  type ScheduleEvent = { id: string; time: Date; kind: EventKind; name: string };
+  const todayEvents: ScheduleEvent[] = [];
+  const inDay = (d: Date | null): d is Date => d !== null && d >= startOfDay && d < endOfDay;
+  for (const o of todayEventOrders) {
+    const name = o.pet?.name ?? o.customer?.name ?? t.common.walkInCustomer;
+    if (inDay(o.checkInAt)) todayEvents.push({ id: `${o.id}-in`, time: o.checkInAt, kind: "checkin", name });
+    if (inDay(o.checkOutAt)) todayEvents.push({ id: `${o.id}-out`, time: o.checkOutAt, kind: "checkout", name });
+    if (inDay(o.appointmentAt)) {
+      todayEvents.push({
+        id: `${o.id}-apt`,
+        time: o.appointmentAt,
+        kind: o.queueType === "OTHER" ? "other" : "bath",
+        name,
+      });
+    }
+  }
+  todayEvents.sort((a, b) => a.time.getTime() - b.time.getTime());
+  const scheduleList = showAllSchedule ? todayEvents : todayEvents.slice(0, SCHEDULE_LIMIT);
+
+  const upcomingAll = [...upcomingBoarding, ...upcomingQueue]
+    .map((o) => {
+      const orderKind = getOrderKind(o);
+      const kind: EventKind =
+        orderKind === "BOARDING" ? "checkin" : orderKind === "OTHER" ? "other" : "bath";
+      return {
+        orderId: o.id,
+        time: (orderKind === "BOARDING" ? o.checkInAt : o.appointmentAt) ?? o.createdAt,
+        kind,
+        name: o.pet?.name ?? o.customer?.name ?? t.common.walkInCustomer,
+        photo: petPhoto(o.pet),
+      };
+    })
+    // ออเดอร์เดียวอาจโผล่ทั้งสองฝั่งได้ถ้ามีทั้งวันเช็คอินและวันคิว — เก็บไว้รายการเดียว
+    .filter((b, i, arr) => arr.findIndex((x) => x.orderId === b.orderId) === i)
+    .sort((a, b) => a.time.getTime() - b.time.getTime());
+  const upcomingList = showAllUpcoming ? upcomingAll : upcomingAll.slice(0, UPCOMING_LIMIT);
+
+  const chipClass = (active: boolean) =>
+    cn(
+      "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors",
+      active
+        ? "border-primary bg-primary text-primary-foreground"
+        : "border-pink-200 bg-card hover:bg-accent/30 dark:border-border"
+    );
+
   return (
     <div>
-      {/* ตัวเลือกวันที่อยู่มุมขวาของหัวข้อ ให้เหมือนหน้าออเดอร์อาบน้ำ
-          (ปุ่มลงทะเบียน/จองคิวเดิมคอมเม้นปิดไว้ ดู git history ถ้าต้องเปิดกลับ) */}
       <PageHeader
         title={t.dashboard.title}
-        action={<DashboardDatePicker value={selectedDateStr} />}
+        description={isToday ? t.dashboard.overviewToday : t.dashboard.overviewOn(dateLabel)}
+        action={
+          <DashboardDatePicker
+            value={selectedDateStr}
+            label={new Intl.DateTimeFormat(locale === "th" ? "th-TH" : "en-US", {
+              weekday: "short",
+              day: "numeric",
+              month: "short",
+              year: "numeric",
+              timeZone: "Asia/Bangkok",
+            }).format(startOfDay)}
+          />
+        }
       />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {stats.map((s) => {
-          const Icon = s.icon;
+      {/* การ์ดหลัก: เช็คอิน / เช็คเอ้าท์ — กดแล้วกรองรายการออเดอร์ด้านล่าง */}
+      <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+        {heroStats.map((s) => {
           const active = activeFilter === s.key;
           return (
-            // ทั้งใบเป็นลิงก์ กดแล้วกรองรายการด้านล่าง กดใบเดิมซ้ำเพื่อยกเลิกตัวกรอง
-            <Link key={s.label} href={filterHref(s.key)} aria-pressed={active} className="block">
-            <Card
+            <Link
+              key={s.key}
+              href={filterHref(s.key)}
+              aria-pressed={active}
               className={cn(
-                "w-full transition-colors hover:bg-accent/40",
-                active && "border-primary bg-primary/5 ring-1 ring-primary"
+                "group relative flex items-center gap-4 overflow-hidden rounded-3xl border border-pink-200/80 bg-gradient-to-br from-[#FDECF3] to-[#FBE1EC] px-6 py-6 shadow-[0_6px_24px_-12px_rgb(236_72_153/0.35)] transition-shadow hover:shadow-[0_10px_28px_-12px_rgb(236_72_153/0.55)] dark:border-border dark:from-card dark:to-card",
+                active && "ring-2 ring-primary"
               )}
             >
-              <CardContent className="flex items-center gap-4 py-3.5">
-                <div
-                  className={cn(
-                    "flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl",
-                    s.chip
-                  )}
-                >
-                  <Icon className="h-9 w-9" />
+              <AccentStrokes className="absolute top-3 left-3 h-6 w-6 text-primary" />
+              <s.Illustration className="h-24 w-28 shrink-0" />
+              <div className="min-w-0 flex-1">
+                {/* ห้ามตัดบรรทัด — คำทับศัพท์อย่าง "เช็คเอ้าท์" ไม่มีในพจนานุกรมตัดคำ เบราว์เซอร์จะตัดกลางคำ */}
+                <div className="text-lg leading-snug font-semibold whitespace-nowrap sm:text-xl">{s.title}</div>
+                <div className="mt-1 flex items-baseline gap-2">
+                  <span className="text-6xl leading-none font-extrabold tracking-tight text-primary tabular-nums">
+                    {s.value}
+                  </span>
+                  <span className="text-xl text-foreground/80">{t.dashboard.unitPets}</span>
                 </div>
-                {/* กล่องข้อความชิดขวา แต่ตัวกล่องกว้างเท่าป้ายพอดี ตัวเลขจึงอยู่กึ่งกลางใต้คำ */}
-                <div className="flex min-w-0 flex-1 justify-end pr-3">
-                  <div className="min-w-0 text-center">
-                    <div className="truncate text-sm text-muted-foreground">{s.label}</div>
-                    <div className="truncate text-2xl font-semibold tracking-tight tabular-nums">
-                      {s.value}
-                    </div>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
+              </div>
+              <div className="hidden h-16 w-px shrink-0 bg-pink-200 2xl:block dark:bg-border" />
+              <span className="hidden shrink-0 items-center gap-2 rounded-full border border-pink-200 bg-card px-3.5 py-2 text-sm font-medium shadow-sm transition-colors group-hover:bg-accent/30 2xl:inline-flex dark:border-border">
+                {t.dashboard.viewDetails}
+                <ArrowRight className="h-4 w-4" />
+              </span>
             </Link>
           );
         })}
       </div>
 
-      <Card className="mt-6">
-        <CardHeader className="flex-row items-center justify-between gap-3">
-          <CardTitle className="text-base">
-            {isToday ? t.dashboard.ordersToday(dateLabel) : t.dashboard.ordersOn(dateLabel)}
-          </CardTitle>
-          {/* บอกว่ากรองอะไรอยู่ + ทางออกให้กลับไปดูรวม โดยไม่ต้องเดาว่าต้องกดการ์ดเดิมซ้ำ */}
-          {activeFilter && (
-            <div className="flex items-center gap-2">
-              <Badge variant="outline" className="border-primary text-primary">
-                {stats.find((x) => x.key === activeFilter)?.label}
-              </Badge>
-              <Button
-                render={<Link href={`/?date=${selectedDateStr}`} />}
-                nativeButton={false}
-                variant="ghost"
-                size="sm"
+      {/* ทางลัด: จองโรงแรม / จองอาบน้ำ / คาเฟ่สัตว์ / คาเฟ่คน */}
+      <div className="mt-5 grid grid-cols-2 gap-4 xl:grid-cols-4">
+        {quickActions.map((a) => (
+          <Link
+            key={a.href}
+            href={a.href}
+            className={cn(
+              "group relative flex min-h-40 flex-col justify-between gap-4 overflow-hidden rounded-3xl bg-gradient-to-br p-5 shadow-[0_8px_24px_-12px_rgb(236_72_153/0.5)] transition-transform hover:-translate-y-0.5 dark:border dark:from-card dark:to-card",
+              a.bg
+            )}
+          >
+            <PawPrint className="pointer-events-none absolute top-5 right-6 h-8 w-8 rotate-12 text-white/50" />
+            <PawPrint className="pointer-events-none absolute top-[52%] right-[30%] h-6 w-6 -rotate-12 text-white/40" />
+            <Sparkle className="pointer-events-none absolute top-8 right-[34%] h-3.5 w-3.5 text-white/80" />
+            {a.icon}
+            <div className="flex items-end justify-between gap-3">
+              <span className="text-lg leading-tight font-bold text-[#3B1F2E] sm:text-xl dark:text-foreground">
+                {a.label}
+              </span>
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white shadow-md transition-transform group-hover:translate-x-0.5 dark:bg-background">
+                <ChevronRight className="h-5 w-5" />
+              </span>
+            </div>
+          </Link>
+        ))}
+      </div>
+
+      {/* การ์ดทักทายจำกัดความกว้าง ภาพจะได้คงสัดส่วนตามมอค ไม่ถูกยืดจนตัดหัวน้องหมาบนจอกว้าง */}
+      <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-2 2xl:grid-cols-[1fr_1.2fr_20rem]">
+        {/* ตารางงานของวัน — ไทม์ไลน์เรียงตามเวลา */}
+        <Card className="rounded-3xl">
+          <CardHeader className="flex items-center gap-3">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-pink-100 text-primary dark:bg-pink-950">
+              <CalendarDays className="h-5 w-5" />
+            </span>
+            <CardTitle className="text-lg font-bold">
+              {isToday ? t.dashboard.todaySchedule : t.dashboard.todayScheduleOn(dateLabel)}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="flex-1">
+            {scheduleList.length === 0 ? (
+              <p className="py-6 text-center text-sm text-muted-foreground">
+                {isToday ? t.dashboard.noScheduleToday : t.dashboard.noScheduleOn(dateLabel)}
+              </p>
+            ) : (
+              <ul>
+                {scheduleList.map((ev, i) => {
+                  const info = eventInfo(t, ev.kind);
+                  const last = i === scheduleList.length - 1;
+                  return (
+                    <li key={ev.id} className="flex gap-3">
+                      <span className="w-12 shrink-0 pt-0.5 text-sm font-medium tabular-nums">
+                        {formatTime(ev.time)}
+                      </span>
+                      <div className="flex flex-col items-center">
+                        <span
+                          className={cn(
+                            "mt-1.5 h-3 w-3 shrink-0 rounded-full ring-4 ring-pink-50 dark:ring-pink-950/40",
+                            info.dot
+                          )}
+                        />
+                        {!last && <span className="w-0.5 flex-1 bg-pink-100 dark:bg-border" />}
+                      </div>
+                      <div
+                        className={cn(
+                          "flex min-w-0 flex-1 items-start justify-between gap-2",
+                          !last && "mb-3 border-b border-pink-100 pb-3 dark:border-border"
+                        )}
+                      >
+                        <div className="min-w-0">
+                          <div className="truncate text-[15px] font-semibold">{info.title}</div>
+                          <div className="truncate text-sm text-muted-foreground">{ev.name}</div>
+                        </div>
+                        <span className={cn("shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium", info.badge)}>
+                          {info.category}
+                        </span>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </CardContent>
+          {(showAllSchedule || todayEvents.length > SCHEDULE_LIMIT) && (
+            <div className="flex justify-center px-4">
+              <Link
+                href={buildHref({ schedule: !showAllSchedule })}
+                scroll={false}
+                className="inline-flex items-center gap-2 rounded-full border border-pink-200 px-4 py-1.5 text-sm font-medium transition-colors hover:bg-accent/30 dark:border-border"
               >
-                {t.dashboard.clearFilter}
-              </Button>
+                {showAllSchedule ? t.dashboard.showLess : t.dashboard.viewAllSchedule}
+                <ArrowRight className="h-4 w-4" />
+              </Link>
             </div>
           )}
+        </Card>
+
+        {/* การจองที่จะถึง */}
+        <Card className="rounded-3xl">
+          <CardHeader className="flex items-center justify-between gap-3 border-b border-pink-100 dark:border-border">
+            <div className="flex items-center gap-3">
+              <PawPrint className="h-7 w-7 text-primary" />
+              <CardTitle className="text-lg font-bold">{t.dashboard.upcomingBookings}</CardTitle>
+            </div>
+            {(showAllUpcoming || upcomingAll.length > UPCOMING_LIMIT) && (
+              <Link
+                href={buildHref({ upcoming: !showAllUpcoming })}
+                scroll={false}
+                className="inline-flex shrink-0 items-center gap-1.5 text-sm font-medium text-foreground/80 transition-colors hover:text-primary"
+              >
+                {showAllUpcoming ? t.dashboard.showLess : t.dashboard.viewAll}
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+            )}
+          </CardHeader>
+          <CardContent>
+            {upcomingList.length === 0 ? (
+              <p className="py-6 text-center text-sm text-muted-foreground">{t.dashboard.noUpcomingBookings}</p>
+            ) : (
+              <ul className="divide-y divide-pink-100 dark:divide-border">
+                {upcomingList.map((b) => {
+                  const info = eventInfo(t, b.kind);
+                  return (
+                    <li key={b.orderId}>
+                      <Link
+                        href={`/orders/${b.orderId}`}
+                        className="-mx-2 flex items-center gap-4 rounded-xl px-2 py-3 transition-colors hover:bg-accent/20"
+                      >
+                        <Avatar className="h-14 w-14 shrink-0 ring-2 ring-pink-100 dark:ring-border">
+                          {b.photo && <AvatarImage src={b.photo} alt="" className="object-cover" />}
+                          <AvatarFallback className="bg-pink-100 text-lg font-semibold text-primary dark:bg-pink-950">
+                            {b.name.slice(0, 1).toUpperCase()}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate text-sm text-foreground/70">
+                            {shortDay.format(b.time)} • {formatTime(b.time)}
+                          </div>
+                          <div className="truncate text-[15px] font-semibold">
+                            {info.category} – {b.name}
+                          </div>
+                        </div>
+                        <span className={cn("shrink-0 rounded-full px-3 py-1 text-xs font-medium", info.badge)}>
+                          {info.title}
+                        </span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* การ์ดทักทาย — พื้นหลังคือการ์ดจากมอค (ลบข้อความภาษาอังกฤษออกแล้ว) วางข้อความตามภาษาที่เลือกทับตำแหน่งเดิม */}
+        <div className="relative aspect-[363/357] overflow-hidden rounded-3xl bg-[#fed1e0] shadow-[0_8px_24px_-12px_rgb(236_72_153/0.5)]">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/images/greeting-card.webp"
+            alt=""
+            className="absolute inset-0 h-full w-full object-cover object-right-bottom"
+          />
+          <div className="relative flex items-start gap-3 px-[7%] pt-[8%]">
+            <p className="-rotate-[9deg] font-script text-[1.95rem] leading-[1.15] whitespace-pre-line text-[#a0275a] [text-shadow:0_2px_6px_rgb(255_255_255/0.85)]">
+              {t.dashboard.greetingTitle}
+            </p>
+            <Heart className="mt-1 h-8 w-8 shrink-0 text-[#e0487f]" strokeWidth={2.4} />
+          </div>
+        </div>
+      </div>
+
+      {/* ออเดอร์ของวัน + ชิปกรองตามสถิติ */}
+      <Card id="day-orders" className="mt-6 scroll-mt-24 rounded-3xl">
+        <CardHeader className="flex flex-wrap items-center justify-between gap-3">
+          <CardTitle className="text-lg font-bold">
+            {isToday ? t.dashboard.ordersToday(dateLabel) : t.dashboard.ordersOn(dateLabel)}
+          </CardTitle>
+          <div className="flex flex-wrap gap-2">
+            <Link href={buildHref({ f: null }, "#day-orders")} className={chipClass(!activeFilter)}>
+              {t.dashboard.clearFilter}
+            </Link>
+            {filterChips.map((c) => (
+              <Link key={c.key} href={filterHref(c.key)} aria-pressed={activeFilter === c.key} className={chipClass(activeFilter === c.key)}>
+                {c.label}
+                <span className="tabular-nums opacity-80">{c.value}</span>
+              </Link>
+            ))}
+          </div>
         </CardHeader>
         <CardContent>
           {dayOrderList.length === 0 ? (
             <div className="flex flex-col items-center gap-3 py-10 text-center">
-              <ReceiptText className="h-10 w-10 opacity-40 text-muted-foreground" />
+              <ReceiptText className="h-10 w-10 text-muted-foreground opacity-40" />
               <p className="text-sm text-muted-foreground">
                 {isToday ? t.dashboard.noOrdersToday : t.dashboard.noOrdersOn(dateLabel)}
               </p>
@@ -274,44 +535,44 @@ export default async function DashboardPage(props: PageProps<"/">) {
                   .reduce((sum, p) => sum + p.amount, 0);
                 const isUnderpaid = o.status === "COMPLETED" && paidSum < o.total;
                 return (
-                <Link
-                  key={o.id}
-                  href={`/orders/${o.id}`}
-                  className="flex items-center justify-between gap-3 py-3 transition-colors hover:bg-accent/50 -mx-2 px-2 rounded-lg"
-                >
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="font-medium">{o.code}</span>
-                      <OrderStatusBadges info={getStatusBadgeInfo(o, user)} t={t} size="xs" />
-                      {isUnderpaid && (
-                        <Badge
-                          variant="outline"
-                          className="border-red-300 bg-red-50 text-[10px] font-semibold text-red-600 dark:border-red-900 dark:bg-red-950/40 dark:text-red-400"
-                        >
-                          {t.dashboard.underpaidBadge}
-                        </Badge>
-                      )}
-                    </div>
-                    {/* แบบเดียวกับหน้าประวัติจอง: ลูกค้า · สัตว์เลี้ยง / วันที่จองคิว / วันที่ทำรายการ */}
-                    <div className="truncate text-xs text-muted-foreground">
-                      {[
-                        o.customer ? t.orders.customerLine(o.customer.name) : t.common.walkInCustomer,
-                        o.pet && t.orders.petLine(o.pet.name),
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </div>
-                    {(o.appointmentAt ?? o.checkInAt) && (
-                      <div className="truncate text-xs text-muted-foreground">
-                        {t.orders.serviceDateLabel}: {formatDateTime((o.appointmentAt ?? o.checkInAt)!)}
+                  <Link
+                    key={o.id}
+                    href={`/orders/${o.id}`}
+                    className="-mx-2 flex items-center justify-between gap-3 rounded-lg px-2 py-3 transition-colors hover:bg-accent/50"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="font-medium">{o.code}</span>
+                        <OrderStatusBadges info={getStatusBadgeInfo(o, user)} t={t} size="xs" />
+                        {isUnderpaid && (
+                          <Badge
+                            variant="outline"
+                            className="border-red-300 bg-red-50 text-[10px] font-semibold text-red-600 dark:border-red-900 dark:bg-red-950/40 dark:text-red-400"
+                          >
+                            {t.dashboard.underpaidBadge}
+                          </Badge>
+                        )}
                       </div>
-                    )}
-                    <div className="truncate text-xs text-muted-foreground">
-                      {t.orders.createdDateLabel}: {formatDateTime(o.createdAt)}
+                      {/* แบบเดียวกับหน้าประวัติจอง: ลูกค้า · สัตว์เลี้ยง / วันที่จองคิว / วันที่ทำรายการ */}
+                      <div className="truncate text-xs text-muted-foreground">
+                        {[
+                          o.customer ? t.orders.customerLine(o.customer.name) : t.common.walkInCustomer,
+                          o.pet && t.orders.petLine(o.pet.name),
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </div>
+                      {(o.appointmentAt ?? o.checkInAt) && (
+                        <div className="truncate text-xs text-muted-foreground">
+                          {t.orders.serviceDateLabel}: {formatDateTime((o.appointmentAt ?? o.checkInAt)!)}
+                        </div>
+                      )}
+                      <div className="truncate text-xs text-muted-foreground">
+                        {t.orders.createdDateLabel}: {formatDateTime(o.createdAt)}
+                      </div>
                     </div>
-                  </div>
-                  <div className="shrink-0 font-semibold">{formatBaht(o.total)}</div>
-                </Link>
+                    <div className="shrink-0 font-semibold">{formatBaht(o.total)}</div>
+                  </Link>
                 );
               })}
             </div>
