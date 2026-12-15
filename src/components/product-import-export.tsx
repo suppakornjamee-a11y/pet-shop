@@ -4,7 +4,7 @@ import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Download, Loader2, Upload } from "lucide-react";
-import { exportProductTemplate, importProducts } from "@/app/actions/settings";
+import { exportProducts, exportProductTemplate, importProducts } from "@/app/actions/settings";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/components/i18n-provider";
 
@@ -15,10 +15,10 @@ export function ProductImportExport() {
   const [downloading, setDownloading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  function downloadTemplate() {
+  function download(generate: typeof exportProducts) {
     setDownloading(true);
     startTransition(async () => {
-      const res = await exportProductTemplate();
+      const res = await generate();
       if (!res.ok) {
         toast.error(res.error);
         setDownloading(false);
@@ -56,7 +56,17 @@ export function ProductImportExport() {
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Button type="button" variant="outline" size="sm" onClick={downloadTemplate} disabled={downloading}>
+      <Button type="button" variant="outline" size="sm" onClick={() => download(exportProducts)} disabled={downloading}>
+        {downloading ? <Loader2 className="animate-spin" /> : <Download />}
+        {t.shop.exportAll}
+      </Button>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        onClick={() => download(exportProductTemplate)}
+        disabled={downloading}
+      >
         {downloading ? <Loader2 className="animate-spin" /> : <Download />}
         {t.shop.downloadTemplate}
       </Button>

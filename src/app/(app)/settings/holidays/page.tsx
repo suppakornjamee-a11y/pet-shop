@@ -12,15 +12,17 @@ export default async function HolidaysSettingsPage() {
   const t = getDictionary(await getLocale());
 
   return (
-    <div className="mx-auto max-w-4xl">
+    <div className="mx-auto max-w-7xl">
       <PageHeader
         title={t.settings.holidays.title}
+        description={t.settings.holidays.subtitle}
       />
       <HolidayManager
         holidays={holidays.map((h) => ({
           id: h.id,
           date: toThaiDateStr(h.date),
           title: h.title,
+          kind: h.kind,
           extraCharge: h.extraCharge,
         }))}
       />

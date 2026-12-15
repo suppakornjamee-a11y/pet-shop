@@ -3,6 +3,7 @@
 import { z } from "zod";
 import bcrypt from "bcryptjs";
 import ExcelJS from "exceljs";
+import sharp from "sharp";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireUser, requireAdmin } from "@/lib/auth-helpers";
@@ -52,7 +53,19 @@ const PRODUCT_IMPORT_HEADERS = [
   "ต้นทุน",
   "หน่วย",
   "จำนวนคงเหลือ",
+  "ชื่ออังกฤษ",
+  "รูปภาพ",
 ];
+const IMAGE_COL = PRODUCT_IMPORT_HEADERS.length; // คอลัมน์รูป (เริ่มนับที่ 1)
+const EXPORT_IMAGE_PX = 120; // ขนาดรูปย่อในไฟล์ส่งออก
+const STORED_IMAGE_PX = 480; // ขนาดสูงสุดของรูปที่เก็บลงฐานข้อมูล
+
+function styleProductSheet(sheet: ExcelJS.Worksheet) {
+  sheet.getRow(1).font = { bold: true };
+  sheet.columns.forEach((col, i) => {
+    col.width = i === IMAGE_COL - 1 ? 18 : 22;
+  });
+}
 
 /** สร้างไฟล์ Excel เปล่าพร้อม header + แถวตัวอย่าง ให้ดาวน์โหลดไปกรอกแล้วนำเข้ากลับ */
 export async function exportProductTemplate(): Promise<
@@ -63,11 +76,8 @@ export async function exportProductTemplate(): Promise<
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet("สินค้า");
   sheet.addRow(PRODUCT_IMPORT_HEADERS);
-  sheet.addRow(["ขนมสุนัข Jerky", "ของสัตว์", "ขนม", 50, 30, "ซอง", 100]);
-  sheet.getRow(1).font = { bold: true };
-  sheet.columns.forEach((col) => {
-    col.width = 22;
-  });
+  sheet.addRow(["ขนมสุนัข Jerky", "ของสัตว์", "ขนม", 50, 30, "ซอง", 100, "Dog Jerky"]);
+  styleProductSheet(sheet);
 
   const buffer = await workbook.xlsx.writeBuffer();
   return {
@@ -77,8 +87,70 @@ export async function exportProductTemplate(): Promise<
   };
 }
 
+/** ส่งออกสินค้าที่มีอยู่จริงในระบบ (รวมรูป) เป็นไฟล์ master data — ส่งให้คนอื่นแนบ/เปลี่ยนรูปแล้วนำเข้ากลับได้
+ *  รูปฝังเป็นรูปลอยในคอลัมน์ "รูปภาพ" แถวละรูป ถ้าจะเปลี่ยนรูปให้ลบรูปเดิมแล้ววางรูปใหม่ทับในช่องแถวเดียวกัน */
+export async function exportProducts(): Promise<
+  { ok: true; base64: string; filename: string } | { ok: false; error: string }
+> {
+  await requireUser();
+  const products = await prisma.product.findMany({
+    orderBy: [{ target: "asc" }, { category: "asc" }, { name: "asc" }],
+  });
+
+  const workbook = new ExcelJS.Workbook();
+  const sheet = workbook.addWorksheet("สินค้า");
+  sheet.addRow(PRODUCT_IMPORT_HEADERS);
+  styleProductSheet(sheet);
+
+  for (const [i, p] of products.entries()) {
+    const rowNo = i + 2;
+    sheet.addRow([
+      p.name,
+      p.target === "HUMAN" ? "ของคน" : "ของสัตว์",
+      p.category ?? "",
+      p.price,
+      p.cost ?? "",
+      p.unit,
+      p.stockQty,
+      p.nameEn ?? "",
+    ]);
+
+    const m = p.imageUrl?.match(/^data:image\/[\w+.-]+;base64,(.+)$/);
+    if (!m) continue;
+    try {
+      const jpeg = await sharp(Buffer.from(m[1], "base64"))
+        .rotate()
+        .resize(EXPORT_IMAGE_PX, EXPORT_IMAGE_PX, { fit: "inside" })
+        .flatten({ background: "#ffffff" })
+        .jpeg({ quality: 80 })
+        .toBuffer();
+      const meta = await sharp(jpeg).metadata();
+      const imageId = workbook.addImage({
+        buffer: jpeg as unknown as ExcelJS.Buffer,
+        extension: "jpeg",
+      });
+      sheet.getRow(rowNo).height = 70;
+      sheet.addImage(imageId, {
+        tl: { col: IMAGE_COL - 1 + 0.1, row: rowNo - 1 + 0.1 },
+        ext: { width: (meta.width ?? EXPORT_IMAGE_PX) * 0.5, height: (meta.height ?? EXPORT_IMAGE_PX) * 0.5 },
+      });
+    } catch {
+      // รูปเสียก็ข้าม ให้ส่วนอื่นของไฟล์ยังออกได้
+    }
+  }
+
+  const buffer = await workbook.xlsx.writeBuffer();
+  const date = new Date().toISOString().slice(0, 10);
+  return {
+    ok: true,
+    base64: Buffer.from(buffer).toString("base64"),
+    filename: `master-data-สินค้า-${date}.xlsx`,
+  };
+}
+
 const importRowSchema = z.object({
   name: z.string().min(1),
+  nameEn: z.string().optional(),
   target: z.enum(["PET", "HUMAN"]),
   category: z.string().optional(),
   price: z.coerce.number().int().min(0),
@@ -87,7 +159,8 @@ const importRowSchema = z.object({
   stockQty: z.coerce.number().int().min(0).default(0),
 });
 
-/** นำเข้าสินค้าจำนวนมากจากไฟล์ Excel (แถวไหนชื่อซ้ำของเดิม = อัปเดตราคา/สต็อกทับ) */
+/** นำเข้าสินค้าจำนวนมากจากไฟล์ Excel (แถวไหนชื่อซ้ำของเดิม = อัปเดตทับ)
+ *  รูปที่วางลอยในคอลัมน์ "รูปภาพ" จะถูกย่อแล้วบันทึกเป็นรูปสินค้า; แถวที่ไม่มีรูปจะไม่แตะรูปเดิม */
 export async function importProducts(formData: FormData): Promise<ActionResult> {
   const user = await requireUser();
   const file = formData.get("file");
@@ -103,8 +176,21 @@ export async function importProducts(formData: FormData): Promise<ActionResult> 
   const sheet = workbook.worksheets[0];
   if (!sheet) return { ok: false, error: "ไม่พบข้อมูลในไฟล์" };
 
+  // รูปลอยในชีต → จับคู่กับแถวที่รูปวางอยู่ (nativeRow เริ่มที่ 0 ส่วนแถวใน Excel เริ่มที่ 1)
+  const imageByRow = new Map<number, Buffer>();
+  for (const img of sheet.getImages()) {
+    const media = workbook.getImage(Number(img.imageId));
+    if (!media?.buffer) continue;
+    imageByRow.set(img.range.tl.nativeRow + 1, media.buffer as unknown as Buffer);
+  }
+
+  const existingByName = new Map(
+    (await prisma.product.findMany({ select: { id: true, name: true } })).map((p) => [p.name, p.id])
+  );
+
   let imported = 0;
   let skipped = 0;
+  let withImage = 0;
   for (let i = 2; i <= sheet.rowCount; i++) {
     const row = sheet.getRow(i);
     const name = String(row.getCell(1).text ?? "").trim();
@@ -113,6 +199,7 @@ export async function importProducts(formData: FormData): Promise<ActionResult> 
     const targetRaw = String(row.getCell(2).text ?? "").trim();
     const parsed = importRowSchema.safeParse({
       name,
+      nameEn: String(row.getCell(8).text ?? "").trim() || undefined,
       target: targetRaw === "ของคน" ? "HUMAN" : "PET",
       category: String(row.getCell(3).text ?? "").trim() || undefined,
       price: row.getCell(4).value,
@@ -125,15 +212,32 @@ export async function importProducts(formData: FormData): Promise<ActionResult> 
       continue;
     }
 
-    const existing = await prisma.product.findFirst({ where: { name: parsed.data.name } });
-    if (existing) {
+    let imageUrl: string | undefined;
+    const rawImage = imageByRow.get(i);
+    if (rawImage) {
+      try {
+        const out = await sharp(rawImage)
+          .rotate()
+          .resize(STORED_IMAGE_PX, STORED_IMAGE_PX, { fit: "inside", withoutEnlargement: true })
+          .flatten({ background: "#ffffff" })
+          .jpeg({ quality: 82 })
+          .toBuffer();
+        imageUrl = `data:image/jpeg;base64,${out.toString("base64")}`;
+        withImage++;
+      } catch {
+        // รูปอ่านไม่ได้ก็นำเข้าข้อมูลสินค้าต่อโดยไม่แตะรูป
+      }
+    }
+
+    const existingId = existingByName.get(parsed.data.name);
+    if (existingId) {
       await prisma.product.update({
-        where: { id: existing.id },
-        data: { ...parsed.data, updatedById: user.id },
+        where: { id: existingId },
+        data: { ...parsed.data, ...(imageUrl ? { imageUrl } : {}), updatedById: user.id },
       });
     } else {
       await prisma.product.create({
-        data: { ...parsed.data, createdById: user.id, updatedById: user.id },
+        data: { ...parsed.data, imageUrl, createdById: user.id, updatedById: user.id },
       });
     }
     imported++;
@@ -141,13 +245,10 @@ export async function importProducts(formData: FormData): Promise<ActionResult> 
 
   revalidatePath("/shop");
   revalidatePath("/settings/stock");
-  return {
-    ok: true,
-    message:
-      skipped > 0
-        ? `นำเข้าสำเร็จ ${imported} รายการ (ข้าม ${skipped} แถวที่ข้อมูลไม่ถูกต้อง)`
-        : `นำเข้าสำเร็จ ${imported} รายการ`,
-  };
+  const parts = [`นำเข้าสำเร็จ ${imported} รายการ`];
+  if (withImage > 0) parts.push(`แนบรูป ${withImage} รายการ`);
+  if (skipped > 0) parts.push(`ข้าม ${skipped} แถวที่ข้อมูลไม่ถูกต้อง`);
+  return { ok: true, message: parts.join(" · ") };
 }
 
 export async function adjustStock(input: {
@@ -475,14 +576,17 @@ const holidaySchema = z.object({
   id: z.string().optional(),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "รูปแบบวันที่ไม่ถูกต้อง"),
   title: z.string().min(1, "กรุณากรอกชื่อวันหยุด"),
-  extraCharge: z.coerce.number().int().min(0),
+  kind: z.enum(["NORMAL", "SPECIAL"]).default("SPECIAL"),
+  extraCharge: z.coerce.number().int().min(0).default(0),
 });
 
 export async function upsertHoliday(input: unknown): Promise<ActionResult> {
   await requireAdmin();
   const parsed = holidaySchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
-  const { id, date, ...rest } = parsed.data;
+  const { id, date, ...fields } = parsed.data;
+  // วันหยุดปกติไม่มีค่าธรรมเนียม
+  const rest = { ...fields, extraCharge: fields.kind === "NORMAL" ? 0 : fields.extraCharge };
   const dateValue = new Date(`${date}T00:00:00+07:00`);
 
   try {
@@ -491,8 +595,13 @@ export async function upsertHoliday(input: unknown): Promise<ActionResult> {
     } else {
       await prisma.holiday.create({ data: { ...rest, date: dateValue } });
     }
-  } catch {
-    return { ok: false, error: "มีวันหยุดของวันที่นี้อยู่แล้ว" };
+  } catch (e) {
+    // P2002 = ชนคีย์ไม่ซ้ำ (วันที่ซ้ำ) — error อื่นต้องไม่ถูกแปะป้ายว่า "ซ้ำ" ไม่งั้นหาสาเหตุจริงไม่เจอ
+    if ((e as { code?: string }).code === "P2002") {
+      return { ok: false, error: "มีวันหยุดของวันที่นี้อยู่แล้ว" };
+    }
+    console.error("upsertHoliday failed", e);
+    return { ok: false, error: "บันทึกวันหยุดไม่สำเร็จ กรุณาลองใหม่" };
   }
   revalidatePath("/settings/holidays");
   return { ok: true, message: "บันทึกวันหยุดเรียบร้อย" };

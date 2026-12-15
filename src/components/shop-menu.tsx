@@ -431,14 +431,13 @@ function MenuSection({
         />
       </div>
 
-      <div className="mb-3 flex items-start gap-3">
-        <div className="min-w-0 flex-1">
-          {/* มีหมวดเดียวก็ไม่ต้องโชว์แถบให้เลือก ไม่มีอะไรให้กรอง */}
-          {categories.length > 1 && (
-            <CategoryChips categories={categories} active={active} onChange={setActive} t={t} />
-          )}
-        </div>
-        <div className="flex shrink-0 gap-1 rounded-full bg-card p-1 shadow-[0_4px_14px_-8px_rgb(236_72_153/0.35)]">
+      {/* มีหมวดเดียวก็ไม่ต้องโชว์แถบให้เลือก ไม่มีอะไรให้กรอง */}
+      {categories.length > 1 && (
+        <CategoryChips categories={categories} active={active} onChange={setActive} t={t} />
+      )}
+      {/* ตัวสลับมุมมองอยู่แถวของตัวเอง ชิดขวา ใต้แถบหมวด */}
+      <div className="mb-3 flex justify-end">
+        <div className="flex gap-1 rounded-full bg-card p-1 shadow-[0_4px_14px_-8px_rgb(236_72_153/0.35)]">
           {(["grid", "list"] as const).map((v) => {
             const Icon = v === "grid" ? LayoutGrid : List;
             return (

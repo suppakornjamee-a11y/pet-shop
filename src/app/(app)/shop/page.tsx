@@ -1,4 +1,3 @@
-import { Utensils } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/page-header";
 import { ShopMenu } from "@/components/shop-menu";
@@ -33,7 +32,6 @@ export default async function ShopPage(props: PageProps<"/shop">) {
           <PageHeader
             title={t.shop.title}
             description={t.shop.subtitle}
-            icon={<Utensils className="h-full w-full" />}
           />
         }
         defaultTab={tab === "pet" ? "pet" : "human"}

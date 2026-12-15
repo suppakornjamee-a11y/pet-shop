@@ -562,13 +562,19 @@ model OrderActivityLog {
 }
 
 // วันหยุดประจำปี — ตั้งค่าใหม่ (Settings > วันหยุด) ถ้าออเดอร์ตรงกับวันนี้จะบวกค่าบริการเพิ่มเติมอัตโนมัติ
+enum HolidayKind {
+  NORMAL // วันหยุดปกติ — แสดงบนปฏิทินเฉยๆ ไม่มีผลกับราคา/การจอง
+  SPECIAL // วันหยุดพิเศษ — คิดค่าธรรมเนียมเพิ่มตาม extraCharge
+}
+
 model Holiday {
-  id          String   @id @default(cuid())
-  date        DateTime @unique
+  id          String      @id @default(cuid())
+  date        DateTime    @unique
   title       String // เช่น "วันปีใหม่"
-  extraCharge Int // ค่าบริการเพิ่มเติมวันหยุด (บาท)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  kind        HolidayKind @default(SPECIAL)
+  extraCharge Int // ค่าบริการเพิ่มเติมวันหยุด (บาท) — ใช้เฉพาะวันหยุดพิเศษ
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
 }
 
 // ค่าเสียหายเพิ่มเติม (เช่น อาบน้ำแล้วโดนกัดต้องพาไปทำแผล) — เห็นเฉพาะฝั่งหลังบ้าน

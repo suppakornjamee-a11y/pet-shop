@@ -248,7 +248,8 @@ export async function buildOrderPlan(
     const holiday = await prisma.holiday.findUnique({
       where: { date: thaiDayRange(serviceDateStr).start },
     });
-    if (holiday) {
+    // วันหยุดปกติแสดงบนปฏิทินเฉยๆ ไม่คิดค่าธรรมเนียม
+    if (holiday && holiday.kind === "SPECIAL") {
       holidaySurcharge = holiday.extraCharge;
       holidayLabel = holiday.title;
     }
