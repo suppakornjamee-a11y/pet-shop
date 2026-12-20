@@ -28,7 +28,7 @@ import { createOrder, updateOrder, getBookedRoomUnitIdsAction } from "@/app/acti
 import { formatBaht } from "@/lib/format";
 import { toThaiDateStr, addDaysThai, daysBetween, todayThaiStr } from "@/lib/slots";
 import { cn } from "@/lib/utils";
-import { roomDimensionLabel, roomDisplayName, roomUnitDisplayName } from "@/lib/room-label";
+import { roomUnitDisplayName } from "@/lib/room-label";
 import { SpeciesIcon } from "@/components/species-icon";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -146,6 +146,18 @@ function initialSelectionOrder(
     if (qty > 0) keys.push(`product:${id}`);
   }
   return keys;
+}
+
+function stripRoomPrefix(name: string) {
+  return name.replace(/^(?:ห้อง|Room)\s*[A-G]\s*/i, "").trim() || name;
+}
+
+function shortRoomSummaryName(name: string) {
+  const base = stripRoomPrefix(name)
+    .replace(/\s*คอกกระจก\s*$/i, "")
+    .replace(/\s*\([^)]*\)\s*$/g, "")
+    .trim();
+  return base.startsWith("ห้อง") ? base : `ห้อง ${base}`;
 }
 
 const GROUP_ORDER = ["BATH", "GROOMING", "ADDON", "TREATMENT", "SPA", "OTHER", "BOARDING"];
@@ -936,7 +948,7 @@ export function OrderForm({
               onValueChange={(v) => onRoomChange(v ?? "")}
               items={rooms.map((r) => ({
                 value: r.id,
-                label: r.name.startsWith("ห้อง ") ? r.name : `${r.categoryName} · ${r.name}`,
+                label: r.name.startsWith("ห้อง ") ? stripRoomPrefix(r.name) : `${r.categoryName} · ${stripRoomPrefix(r.name)}`,
               }))}
             >
               <SelectTrigger className="w-full">
@@ -950,23 +962,11 @@ export function OrderForm({
                       <SelectLabel className="mx-0.5 mb-1 rounded-md bg-primary/10 px-2 py-1.5 text-xs font-semibold text-primary">
                         {categoryName}
                       </SelectLabel>
-                      {roomsInCat.map((r) => {
-                        const dimension = roomDimensionLabel(r.equipment);
-                        return (
-                          <SelectItem key={r.id} value={r.id} className="py-1.5">
-                            <span className="flex w-full min-w-0 items-center">
-                              <span className="flex min-w-0 flex-col">
-                                <span className="truncate">{r.name}</span>
-                                {dimension && (
-                                  <span className="text-[11px] leading-tight text-muted-foreground">
-                                    {dimension}
-                                  </span>
-                                )}
-                              </span>
-                            </span>
-                          </SelectItem>
-                        );
-                      })}
+                      {roomsInCat.map((r) => (
+                        <SelectItem key={r.id} value={r.id} className="py-1.5">
+                          <span className="truncate">{stripRoomPrefix(r.name)}</span>
+                        </SelectItem>
+                      ))}
                     </SelectGroup>
                   </Fragment>
                 ))}
@@ -1330,11 +1330,7 @@ export function OrderForm({
                   <div key="room" className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <div className="leading-snug text-muted-foreground">
-                        {roomDisplayName(selectedRoom.categoryName, selectedRoom.name)}
-                        {(() => {
-                          const unit = selectedRoom.units?.find((u) => u.id === roomUnitId);
-                          return unit ? " · " + roomUnitDisplayName(unit.name) : "";
-                        })()}
+                        {shortRoomSummaryName(selectedRoom.name)}
                       </div>
                       <div className="mt-0.5 text-xs text-muted-foreground/80 tabular-nums">
                         {nights > 1

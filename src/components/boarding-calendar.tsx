@@ -110,6 +110,10 @@ function href(start: string, view: BoardingView) {
   return `/boarding?start=${start}&view=${view}`;
 }
 
+function stripRoomPrefix(name: string) {
+  return name.replace(/^(?:ห้อง|Room)\s*[A-G]\s*/i, "").trim() || name;
+}
+
 export function BoardingCalendar(p: Props) {
   const th = p.locale === "th";
   const [category, setCategory] = useState<string>("all");
@@ -431,12 +435,7 @@ function SectionRows({
                     {room.letter}
                   </span>
                   <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-xs font-semibold whitespace-nowrap">{room.name}</span>
-                    </div>
-                    {room.subline && (
-                      <div className="mt-0.5 text-[11px] whitespace-nowrap text-muted-foreground">{room.subline}</div>
-                    )}
+                    <span className="text-xs font-semibold whitespace-nowrap">{stripRoomPrefix(room.name)}</span>
                   </div>
                 </div>
               </td>
@@ -487,10 +486,7 @@ function SectionRows({
                         {room.letter}
                       </span>
                       <div className="min-w-0">
-                        <div className="text-xs font-semibold whitespace-nowrap">{room.name}</div>
-                        {room.subline && (
-                          <div className="mt-0.5 text-[11px] whitespace-nowrap text-muted-foreground">{room.subline}</div>
-                        )}
+                        <div className="text-xs font-semibold whitespace-nowrap">{stripRoomPrefix(room.name)}</div>
                       </div>
                     </div>
                   )}
