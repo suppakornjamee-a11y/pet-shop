@@ -15,7 +15,7 @@ import { Card, CardContent } from "@/components/ui/card";
 type ShopInfo = { name: string; address: string; taxId: string; lineId: string; phone: string; hours: string };
 
 export function ShopInfoForm({ shopInfo }: { shopInfo: ShopInfo }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [form, setForm] = useState(shopInfo);
@@ -72,7 +72,7 @@ export function ShopInfoForm({ shopInfo }: { shopInfo: ShopInfo }) {
           <Input
             value={form.hours}
             onChange={(e) => setForm({ ...form, hours: e.target.value })}
-            placeholder="10:00 - 20:00 ทุกวัน"
+            placeholder={locale === "en" ? "10:00 - 20:00 daily" : "10:00 - 20:00 ทุกวัน"}
           />
         </div>
         <div className="flex justify-end">

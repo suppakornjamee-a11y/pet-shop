@@ -44,6 +44,9 @@ import { OrderExportImageButton, type OrderExportData } from "@/components/order
 import { StyleImagesViewer } from "@/components/style-images-viewer";
 import { FleaCheckPanel } from "@/components/flea-check-panel";
 import { FLEA_STAFF_CHECKED_LOG, parseFleaCheckLog } from "@/lib/order-log";
+import { orderLogDisplayText } from "@/lib/order-log-display";
+import { fleaCheckDisplayText } from "@/lib/flea-tick-check";
+import { orderItemDisplayName } from "@/lib/order-item-label";
 import { getDictionary } from "@/i18n/get-dictionary";
 import { getLocale } from "@/i18n/get-locale";
 
@@ -155,13 +158,13 @@ export default async function OrderDetailPage(props: PageProps<"/orders/[id]">) 
             isCurrent: o.id === order.id,
             petName: o.pet?.name ?? null,
             species: o.pet?.species ?? null,
-            summary: [o.room ? `${o.room.category.name} · ${o.room.name}` + (o.roomUnit ? ` · ${roomUnitDisplayName(o.roomUnit.name)}` : "") : null, ...o.items.map((i) => i.name)]
+            summary: [o.room ? `${o.room.category.name} · ${o.room.name}` + (o.roomUnit ? ` · ${roomUnitDisplayName(o.roomUnit.name, locale)}` : "") : null, ...o.items.map((i) => orderItemDisplayName(i.name, locale))]
               .filter(Boolean)
               .join(" · "),
             when: o.appointmentAt
-              ? formatDateTime(o.appointmentAt)
+              ? formatDateTime(o.appointmentAt, locale)
               : o.checkInAt
-                ? `${formatDateTime(o.checkInAt)}${o.checkOutAt ? ` – ${formatDateTime(o.checkOutAt)}` : ""}`
+                ? `${formatDateTime(o.checkInAt, locale)}${o.checkOutAt ? ` – ${formatDateTime(o.checkOutAt, locale)}` : ""}`
                 : "-",
             total: o.total,
             dueNow: amountDueNow(o),
@@ -216,36 +219,36 @@ export default async function OrderDetailPage(props: PageProps<"/orders/[id]">) 
   const exportBooking: OrderExportData["booking"] = [];
   if (order.appointmentAt) {
     exportBooking.push({
-      label: "คิว",
+      label: locale === "en" ? "Queue" : "คิว",
       value:
-        new Intl.DateTimeFormat("th-TH", {
+        new Intl.DateTimeFormat(intlLocale, {
           dateStyle: "long",
           timeStyle: "short",
           timeZone: "Asia/Bangkok",
-        }).format(order.appointmentAt) + " น.",
+        }).format(order.appointmentAt) + (locale === "en" ? "" : " น."),
     });
   }
   if (order.room && order.checkInAt && order.checkOutAt) {
     exportBooking.push({
-      label: "ห้องพัก",
+      label: locale === "en" ? "Room" : "ห้องพัก",
       value:
         order.room.category.name +
         " · " +
         order.room.name +
-        (order.roomUnit ? " · " + roomUnitDisplayName(order.roomUnit.name) : "") +
+        (order.roomUnit ? " · " + roomUnitDisplayName(order.roomUnit.name, locale) : "") +
         (order.nights > 0 ? " · " + t.orders.nightsLabel(order.nights) : ""),
     });
-    exportBooking.push({ label: t.orders.checkIn, value: formatDateTime(order.checkInAt) });
-    exportBooking.push({ label: t.orders.checkOut, value: formatDateTime(order.checkOutAt) });
+    exportBooking.push({ label: t.orders.checkIn, value: formatDateTime(order.checkInAt, locale) });
+    exportBooking.push({ label: t.orders.checkOut, value: formatDateTime(order.checkOutAt, locale) });
     if (order.nannyType !== "NONE") {
       exportBooking.push({
-        label: "พี่เลี้ยง",
+        label: locale === "en" ? "Nanny" : "พี่เลี้ยง",
         value: order.nannyType === "VIP" ? t.orders.nannyVipBadge : t.orders.nannyBadge,
       });
     }
-    if (order.cctvRequested) exportBooking.push({ label: "กล้องวงจรปิด", value: t.orders.cctvBadge });
+    if (order.cctvRequested) exportBooking.push({ label: locale === "en" ? "CCTV" : "กล้องวงจรปิด", value: t.orders.cctvBadge });
     exportBooking.push({
-      label: "วัคซีน",
+      label: locale === "en" ? "Vaccine" : "วัคซีน",
       value: order.vaccineComplete ? t.orders.vaccineComplete : t.orders.vaccineIncomplete,
     });
   }
@@ -254,14 +257,14 @@ export default async function OrderDetailPage(props: PageProps<"/orders/[id]">) 
         const pet = order.pet;
         const rows: NonNullable<OrderExportData["pet"]> = [
           {
-            label: "ชื่อ",
+            label: locale === "en" ? "Name" : "ชื่อ",
             value: [pet.name, t.labels.species[pet.species], pet.breed].filter(Boolean).join(" · "),
           },
         ];
-        if (pet.gender !== "UNKNOWN") rows.push({ label: "เพศ", value: t.labels.gender[pet.gender] });
+        if (pet.gender !== "UNKNOWN") rows.push({ label: locale === "en" ? "Gender" : "เพศ", value: t.labels.gender[pet.gender] });
         if (pet.weightKg) rows.push({ label: t.orders.petWeightLabel, value: t.orders.petWeightValue(pet.weightKg) });
         const allergies = allergyText(pet.allergies);
-        if (allergies) rows.push({ label: "อาการแพ้/สุขภาพ", value: allergies, alert: true });
+        if (allergies) rows.push({ label: locale === "en" ? "Allergies / Health" : "อาการแพ้/สุขภาพ", value: allergies, alert: true });
         const cautions = allergyText(pet.groomingCautions);
         if (cautions) rows.push({ label: t.liffBook.cautions, value: cautions, alert: true });
         if (pet.hasChronicDisease) {
@@ -272,15 +275,15 @@ export default async function OrderDetailPage(props: PageProps<"/orders/[id]">) 
           return x && !["-", "--"].includes(x) ? x : null;
         };
         const aggressive = meaningful(pet.aggressiveNotes);
-        if (aggressive) rows.push({ label: "ความก้าวร้าว", value: aggressive, alert: true });
+        if (aggressive) rows.push({ label: locale === "en" ? "Aggression" : "ความก้าวร้าว", value: aggressive, alert: true });
         const medication = meaningful(pet.medicationNote);
-        if (medication) rows.push({ label: "การให้ยา", value: medication, alert: true });
+        if (medication) rows.push({ label: locale === "en" ? "Medication" : "การให้ยา", value: medication, alert: true });
         const food = meaningful(pet.foodNote);
-        if (food) rows.push({ label: "การให้อาหาร", value: food });
+        if (food) rows.push({ label: locale === "en" ? "Feeding" : "การให้อาหาร", value: food });
         const personality = meaningful(pet.personality);
-        if (personality) rows.push({ label: "นิสัย", value: personality });
+        if (personality) rows.push({ label: locale === "en" ? "Personality" : "นิสัย", value: personality });
         const petNote = meaningful(pet.note);
-        if (petNote) rows.push({ label: "หมายเหตุสัตว์เลี้ยง", value: petNote });
+        if (petNote) rows.push({ label: locale === "en" ? "Pet notes" : "หมายเหตุสัตว์เลี้ยง", value: petNote });
         return rows;
       })()
     : null;
@@ -296,25 +299,25 @@ export default async function OrderDetailPage(props: PageProps<"/orders/[id]">) 
         petSpecies: pet.species,
         serviceDate: toThaiDateStr(order.appointmentAt ?? order.checkInAt ?? new Date()),
       });
-      rows.push({ label: "สถานะ", value: t.fleaTick.status[st.kind], alert: st.kind !== "COVERED" });
+      rows.push({ label: locale === "en" ? "Status" : "สถานะ", value: t.fleaTick.status[st.kind], alert: st.kind !== "COVERED" });
       if (hasData) {
         rows.push({ label: t.fleaTick.medicineLabel, value: pet.fleaTickProduct?.name ?? pet.fleaTickMedicine ?? "-" });
-        if (pet.lastFleaTickAt) rows.push({ label: t.fleaTick.lastGivenLabel, value: formatDate(pet.lastFleaTickAt) });
+        if (pet.lastFleaTickAt) rows.push({ label: t.fleaTick.lastGivenLabel, value: formatDate(pet.lastFleaTickAt, locale) });
       }
       if (st.nextDueDate) {
-        rows.push({ label: t.fleaTick.nextDueLabel, value: formatDate(thaiDayRange(st.nextDueDate).start) });
+        rows.push({ label: t.fleaTick.nextDueLabel, value: formatDate(thaiDayRange(st.nextDueDate).start, locale) });
       }
       if (hasData && pet.fleaTickSource === "STAFF_CHECKED") {
-        rows.push({ label: "แหล่งข้อมูล", value: t.fleaTick.source.STAFF_CHECKED });
+        rows.push({ label: locale === "en" ? "Source" : "แหล่งข้อมูล", value: t.fleaTick.source.STAFF_CHECKED });
       }
-      if (pet.fleaTickProduct?.bathNote) rows.push({ label: "ข้อจำกัด", value: pet.fleaTickProduct.bathNote, alert: true });
+      if (pet.fleaTickProduct?.bathNote) rows.push({ label: locale === "en" ? "Restrictions" : "ข้อจำกัด", value: pet.fleaTickProduct.bathNote, alert: true });
     }
     if (fleaCheck) {
       rows.push({
-        label: "ผลตรวจตอนจอง",
+        label: locale === "en" ? "Check at booking" : "ผลตรวจตอนจอง",
         value:
           t.fleaTick.check.level[fleaCheck.level] +
-          (fleaCheck.text ? " — " + fleaCheck.text : "") +
+          (fleaCheck.text ? " — " + fleaCheckDisplayText(fleaCheck.text, locale) : "") +
           (fleaStaffChecked ? " (" + t.fleaTick.check.checked + ")" : ""),
         alert: fleaCheck.level !== "GREEN",
       });
@@ -323,7 +326,7 @@ export default async function OrderDetailPage(props: PageProps<"/orders/[id]">) 
   })();
   const exportAdjustments: OrderExportData["adjustments"] = [];
   if (order.discount > 0) {
-    exportAdjustments.push({ label: "ส่วนลด", value: "-" + formatBaht(order.discount) });
+    exportAdjustments.push({ label: locale === "en" ? "Discount" : "ส่วนลด", value: "-" + formatBaht(order.discount) });
   }
   if (order.holidaySurcharge > 0) {
     exportAdjustments.push({
@@ -335,14 +338,14 @@ export default async function OrderDetailPage(props: PageProps<"/orders/[id]">) 
   const exportGrand = order.total + extraChargesTotal;
   const exportRemaining = Math.max(0, exportGrand - verifiedSum);
   const exportPayment: OrderExportData["payment"] = [];
-  if (order.depositAmount > 0) exportPayment.push({ label: "มัดจำ", value: formatBaht(order.depositAmount) });
+  if (order.depositAmount > 0) exportPayment.push({ label: locale === "en" ? "Deposit" : "มัดจำ", value: formatBaht(order.depositAmount) });
   if (order.payments.length > 0 || verifiedSum > 0) {
-    exportPayment.push({ label: "ชำระแล้ว (ยืนยันแล้ว)", value: formatBaht(verifiedSum) });
-    exportPayment.push({ label: "คงเหลือ", value: formatBaht(exportRemaining) });
+    exportPayment.push({ label: locale === "en" ? "Paid (verified)" : "ชำระแล้ว (ยืนยันแล้ว)", value: formatBaht(verifiedSum) });
+    exportPayment.push({ label: locale === "en" ? "Remaining" : "คงเหลือ", value: formatBaht(exportRemaining) });
   }
   const exportData: OrderExportData = {
     code: order.code,
-    createdAt: formatDateTime(order.createdAt),
+    createdAt: formatDateTime(order.createdAt, locale),
     statusLabel: exportStatusLabel,
     booking: exportBooking,
     owner: isShopOrder
@@ -356,7 +359,7 @@ export default async function OrderDetailPage(props: PageProps<"/orders/[id]">) 
     styleNote: order.groomingStyleNote?.trim() || null,
     items: [
       ...order.items.map((it) => ({
-        name: it.name,
+        name: orderItemDisplayName(it.name, locale),
         quantity: it.quantity,
         price: formatBaht(it.unitPrice),
         subtotal: formatBaht(it.subtotal),
@@ -372,13 +375,14 @@ export default async function OrderDetailPage(props: PageProps<"/orders/[id]">) 
     grandTotal: formatBaht(exportGrand),
     payment: exportPayment,
     note: order.note?.trim() || null,
+    locale,
   };
 
   return (
     <div className="mx-auto max-w-5xl">
       <PageHeader
         title={order.code}
-        description={t.orders.detailCreatedAt(formatDateTime(order.createdAt))}
+        description={t.orders.detailCreatedAt(formatDateTime(order.createdAt, locale))}
         action={
           <>
             <Button render={<Link href={backHref} />} nativeButton={false} variant="outline" className="rounded-full border-pink-100 bg-white shadow-xs hover:bg-pink-50 dark:border-pink-900/50 dark:bg-card">
@@ -431,7 +435,7 @@ export default async function OrderDetailPage(props: PageProps<"/orders/[id]">) 
                   role={user.role}
                   orderKind={orderKind}
                   isFullyPaid={isFullyPaid}
-                  roomLabel={order.room ? `${order.room.category.name} · ${order.room.name}` + (order.roomUnit ? ` · ${roomUnitDisplayName(order.roomUnit.name)}` : "") : null}
+                  roomLabel={order.room ? `${order.room.category.name} · ${order.room.name}` + (order.roomUnit ? ` · ${roomUnitDisplayName(order.roomUnit.name, locale)}` : "") : null}
                   iHaveStartedNotFinished={iHaveStartedNotFinished}
                   badgeInfo={badgeInfo}
                   beforeServiceDay={isBeforeServiceDay(order)}
@@ -463,7 +467,7 @@ export default async function OrderDetailPage(props: PageProps<"/orders/[id]">) 
                   <div className="flex items-center gap-2 font-medium">
                     <BedDouble className="h-4 w-4 text-[#E93E8A]" />
                     {order.room.category.name} · {order.room.name}
-                    {order.roomUnit && ` · ${roomUnitDisplayName(order.roomUnit.name)}`}
+                    {order.roomUnit && ` · ${roomUnitDisplayName(order.roomUnit.name, locale)}`}
                     {order.nights > 0 && ` · ${t.orders.nightsLabel(order.nights)}`}
                   </div>
                   <div className="grid gap-1 text-xs text-muted-foreground sm:grid-cols-2">
@@ -574,6 +578,7 @@ export default async function OrderDetailPage(props: PageProps<"/orders/[id]">) 
                             <FleaTickStatusBlock
                               className="mt-0"
                               t={t}
+                              locale={locale}
                               pet={order.pet}
                               serviceDate={toThaiDateStr(order.appointmentAt ?? order.checkInAt ?? new Date())}
                               alwaysShow={fleaAlwaysShow}
@@ -583,7 +588,7 @@ export default async function OrderDetailPage(props: PageProps<"/orders/[id]">) 
                                 className="mt-0"
                                 orderId={order.id}
                                 level={fleaCheck.level}
-                                text={fleaCheck.text}
+                                text={fleaCheckDisplayText(fleaCheck.text, locale)}
                                 evidence={fleaCheck.level === "GREEN" ? [] : (order.pet.fleaTickEvidenceUrls ?? [])}
                                 checked={fleaStaffChecked}
                                 canAct={!isGroomer && order.status !== "CANCELLED" && fleaCheck.level !== "GREEN"}
@@ -707,9 +712,10 @@ export default async function OrderDetailPage(props: PageProps<"/orders/[id]">) 
               </CardHeader>
               <CardContent className="space-y-2">
                 {order.activityLogs.map((log) => {
-                  const parenIndex = log.action.lastIndexOf(" (");
-                  const title = parenIndex >= 0 ? log.action.slice(0, parenIndex) : log.action;
-                  const amountText = parenIndex >= 0 ? log.action.slice(parenIndex) : "";
+                  const displayAction = orderLogDisplayText(log.action, locale);
+                  const parenIndex = displayAction.lastIndexOf(" (");
+                  const title = parenIndex >= 0 ? displayAction.slice(0, parenIndex) : displayAction;
+                  const amountText = parenIndex >= 0 ? displayAction.slice(parenIndex) : "";
                   const titleColor = log.action.startsWith("เพิ่ม")
                     ? "text-emerald-600 dark:text-emerald-400"
                     : log.action.startsWith("ลบ")
@@ -724,7 +730,7 @@ export default async function OrderDetailPage(props: PageProps<"/orders/[id]">) 
                         {amountText}
                       </span>
                       <span className="shrink-0 text-xs text-muted-foreground">
-                        {log.createdBy?.name ?? "-"} · {formatDateTime(log.createdAt)}
+                        {log.createdBy?.name ?? "-"} · {formatDateTime(log.createdAt, locale)}
                       </span>
                     </div>
                   );

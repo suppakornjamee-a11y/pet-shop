@@ -226,7 +226,7 @@ export default async function BoardingPage(props: PageProps<"/boarding">) {
           kind: "unit",
           roomId: r.id,
           roomUnitId: u.id,
-          name: roomUnitDisplayName(u.name),
+          name: roomUnitDisplayName(u.name, locale),
           letter: roomLetter(r.name),
           subline: "",
           unitCount: 0,

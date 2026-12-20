@@ -37,7 +37,7 @@ export function DateFilter({
         onChange={(v) => v && router.push(buildHref(v))}
         clearable={false}
         align="end"
-        className="w-[155px]"
+        className="w-auto min-w-[165px]"
       />
       {value !== todayThaiStr() && (
         <Button variant="outline" size="sm" onClick={() => router.push(buildHref())}>

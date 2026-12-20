@@ -1,5 +1,7 @@
 "use server";
 
+import { localizeActionResult } from "@/lib/server-messages";
+
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
@@ -105,7 +107,7 @@ async function notifyCustomerLine(orderId: string, text: string) {
 
 const PAYMENT_TTL_MS = 15 * 60 * 1000; // 15 นาที
 
-export async function createOrder(input: unknown): Promise<ActionResult> {
+export async function createOrderImpl(input: unknown): Promise<ActionResult> {
   const user = await requireUser();
   const parsed = createOrderSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
@@ -126,7 +128,11 @@ export async function createOrder(input: unknown): Promise<ActionResult> {
   return { ok: true, id: result.id, message: "สร้างออเดอร์เรียบร้อย" };
 }
 
-export async function updateOrder(orderId: string, input: unknown): Promise<ActionResult> {
+export async function createOrder(input: unknown): Promise<ActionResult> {
+  return localizeActionResult(await createOrderImpl(input));
+}
+
+export async function updateOrderImpl(orderId: string, input: unknown): Promise<ActionResult> {
   const user = await requireUser();
   const parsed = createOrderSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
@@ -206,6 +212,10 @@ export async function updateOrder(orderId: string, input: unknown): Promise<Acti
   return { ok: true, id: orderId, message: "แก้ไขออเดอร์เรียบร้อย สร้าง QR ใหม่แล้ว (15 นาที)" };
 }
 
+export async function updateOrder(orderId: string, input: unknown): Promise<ActionResult> {
+  return localizeActionResult(await updateOrderImpl(orderId, input));
+}
+
 async function defaultPromptPayAccount() {
   return (
     (await prisma.bankAccount.findFirst({
@@ -240,7 +250,7 @@ async function insertPayment(
 }
 
 /** สร้าง payment แรกของออเดอร์ — ถ้ามีมัดจำ สร้างแค่ยอดมัดจำก่อน ถ้าไม่มีมัดจำ สร้างเต็มยอด */
-export async function createInitialPayments(
+export async function createInitialPaymentsImpl(
   orderId: string,
   total: number,
   depositAmount: number,
@@ -252,8 +262,12 @@ export async function createInitialPayments(
   return insertPayment(orderId, total, "BALANCE", ttlMs);
 }
 
+export async function createInitialPayments(orderId: string, total: number, depositAmount: number, ttlMs = PAYMENT_TTL_MS) {
+  return localizeActionResult(await createInitialPaymentsImpl(orderId, total, depositAmount, ttlMs));
+}
+
 /** เก็บส่วนที่เหลือ (หลังมัดจำยืนยันแล้ว) */
-export async function createBalancePayment(orderId: string): Promise<ActionResult> {
+export async function createBalancePaymentImpl(orderId: string): Promise<ActionResult> {
   await requireUser();
   const order = await prisma.order.findUnique({
     where: { id: orderId },
@@ -301,7 +315,11 @@ export async function createBalancePayment(orderId: string): Promise<ActionResul
   return { ok: true, message: "สร้าง QR ยอดคงเหลือเรียบร้อย" };
 }
 
-export async function regeneratePayment(paymentId: string): Promise<ActionResult> {
+export async function createBalancePayment(orderId: string): Promise<ActionResult> {
+  return localizeActionResult(await createBalancePaymentImpl(orderId));
+}
+
+export async function regeneratePaymentImpl(paymentId: string): Promise<ActionResult> {
   await requireUser();
   const payment = await prisma.payment.findUnique({
     where: { id: paymentId },
@@ -339,12 +357,16 @@ export async function regeneratePayment(paymentId: string): Promise<ActionResult
   return { ok: true, message: "สร้าง QR ใหม่เรียบร้อย (มีเวลา 15 นาที)" };
 }
 
+export async function regeneratePayment(paymentId: string): Promise<ActionResult> {
+  return localizeActionResult(await regeneratePaymentImpl(paymentId));
+}
+
 /**
  * ส่งยอดชำระเงินของออเดอร์ไปที่ LINE ของลูกค้า — สำหรับลูกค้าที่ให้พนักงานคีย์การจองให้แทนการจองเองผ่าน LINE
  * ส่งได้เฉพาะลูกค้าที่ผูก LINE (lineUserId) ไว้ในระบบแล้ว · ข้อความเป็นแบบข้อความธรรมดาเหมือนการแจ้งเตือน LINE อื่นๆ ของร้าน
  * ถ้า QR ของรายการที่ค้างอยู่หมดอายุ (หรือยังไม่มี QR) จะต่ออายุให้อัตโนมัติ 15 นาที ลูกค้าจะได้เปิดหน้าชำระเงินใน LINE แล้วจ่ายได้ทันที
  */
-export async function sendPaymentToLineAction(orderId: string): Promise<ActionResult> {
+export async function sendPaymentToLineActionImpl(orderId: string): Promise<ActionResult> {
   const user = await requireUser();
   if (user.role === "GROOMER") return { ok: false, error: "ไม่มีสิทธิ์ส่งยอดชำระเงิน" };
 
@@ -483,7 +505,11 @@ export async function sendPaymentToLineAction(orderId: string): Promise<ActionRe
   };
 }
 
-export async function verifyPayment(paymentId: string): Promise<ActionResult> {
+export async function sendPaymentToLineAction(orderId: string): Promise<ActionResult> {
+  return localizeActionResult(await sendPaymentToLineActionImpl(orderId));
+}
+
+export async function verifyPaymentImpl(paymentId: string): Promise<ActionResult> {
   const user = await requireUser();
 
   const lookup = await prisma.payment.findUnique({ where: { id: paymentId }, select: { orderId: true } });
@@ -635,7 +661,11 @@ export async function verifyPayment(paymentId: string): Promise<ActionResult> {
   return { ok: true, message: "ยืนยันการชำระเงินเรียบร้อย" };
 }
 
-export async function rejectPayment(paymentId: string, reason: string): Promise<ActionResult> {
+export async function verifyPayment(paymentId: string): Promise<ActionResult> {
+  return localizeActionResult(await verifyPaymentImpl(paymentId));
+}
+
+export async function rejectPaymentImpl(paymentId: string, reason: string): Promise<ActionResult> {
   await requireUser();
   // เหตุผลนี้ไปขึ้นบนหน้าชำระเงินของลูกค้าตรงๆ — ห้ามว่าง ไม่งั้นลูกค้าไม่รู้ว่าต้องแก้อะไรก่อนแนบใหม่
   const note = reason.trim();
@@ -654,6 +684,10 @@ export async function rejectPayment(paymentId: string, reason: string): Promise<
   return { ok: true, message: "ปฏิเสธสลิปแล้ว" };
 }
 
+export async function rejectPayment(paymentId: string, reason: string): Promise<ActionResult> {
+  return localizeActionResult(await rejectPaymentImpl(paymentId, reason));
+}
+
 const statusSchema = z.enum([
   "PENDING_APPROVAL",
   "PENDING_PAYMENT",
@@ -670,7 +704,7 @@ const statusSchema = z.enum([
  * ต้องมีขั้นนี้เพราะระบบเช็คได้แค่ว่า slot/ห้องว่างตามตาราง แต่หน้างานจริงยังมีเงื่อนไขที่ระบบไม่รู้
  * (ช่างลาไหม สัตว์ตัวนี้เข้ากับตัวอื่นในคอกได้ไหม) พนักงานจึงต้องเป็นคนกดยืนยันเอง
  */
-export async function approveOrderQueue(orderId: string): Promise<ActionResult> {
+export async function approveOrderQueueImpl(orderId: string): Promise<ActionResult> {
   const user = await requireUser();
   if (user.role === "GROOMER") {
     return { ok: false, error: "ยืนยันคิวได้เฉพาะพนักงานหรือผู้จัดการเท่านั้น" };
@@ -713,6 +747,10 @@ export async function approveOrderQueue(orderId: string): Promise<ActionResult> 
 
   revalidateOrderViews(orderId);
   return { ok: true, message: "ยืนยันคิวแล้ว" };
+}
+
+export async function approveOrderQueue(orderId: string): Promise<ActionResult> {
+  return localizeActionResult(await approveOrderQueueImpl(orderId));
 }
 
 /**
@@ -762,7 +800,7 @@ async function rejectQueueInternal(
 }
 
 /** ปฏิเสธคิวที่ลูกค้าจองมา — ยกเลิกออเดอร์ เหตุผลไปขึ้นเป็น popup บนหน้าจองของลูกค้า */
-export async function rejectOrderQueue(orderId: string, reason: string): Promise<ActionResult> {
+export async function rejectOrderQueueImpl(orderId: string, reason: string): Promise<ActionResult> {
   const user = await requireUser();
   if (user.role === "GROOMER") {
     return { ok: false, error: "ยืนยันคิวได้เฉพาะพนักงานหรือผู้จัดการเท่านั้น" };
@@ -781,6 +819,10 @@ export async function rejectOrderQueue(orderId: string, reason: string): Promise
 
   await rejectQueueInternal(order, note, user.id);
   return { ok: true, message: order.bookingRequestId ? "แจ้งลูกค้าให้เลือกวันเวลาใหม่แล้ว" : "ปฏิเสธคิวแล้ว" };
+}
+
+export async function rejectOrderQueue(orderId: string, reason: string): Promise<ActionResult> {
+  return localizeActionResult(await rejectOrderQueueImpl(orderId, reason));
 }
 
 const STALE_QUEUE_HOLD_REASON = "หมดเวลารอพนักงานยืนยันคิว (เกิน 1 ชั่วโมง) ระบบเปิดช่วงเวลานี้ให้ลูกค้าคนอื่นจองแทนแล้ว";
@@ -807,7 +849,7 @@ export async function expireStaleQueueHolds({ dryRun = false }: { dryRun?: boole
 
 export type UpdateOrderStatusResult = ActionResult & { cctvReminder?: boolean };
 
-export async function updateOrderStatus(orderId: string, status: string): Promise<UpdateOrderStatusResult> {
+export async function updateOrderStatusImpl(orderId: string, status: string): Promise<UpdateOrderStatusResult> {
   const user = await requireUser();
   const parsed = statusSchema.safeParse(status);
   if (!parsed.success) return { ok: false, error: "สถานะไม่ถูกต้อง" };
@@ -893,11 +935,15 @@ export async function updateOrderStatus(orderId: string, status: string): Promis
   return { ok: true, message, ...(cctvReminder ? { cctvReminder: true } : {}) };
 }
 
+export async function updateOrderStatus(orderId: string, status: string): Promise<UpdateOrderStatusResult> {
+  return localizeActionResult(await updateOrderStatusImpl(orderId, status));
+}
+
 /**
  * ช่าง (หรือแอดมิน) กดว่าทำส่วนของตัวเองในงานอาบน้ำนี้เสร็จแล้ว — แค่บันทึก log ไม่เปลี่ยนสถานะออเดอร์
  * (สถานะจะเป็น COMPLETED จริงก็ต่อเมื่อพนักงาน/แอดมินกดเช็คเอ้าท์ตอนลูกค้าชำระเงินครบแล้วเท่านั้น)
  */
-export async function markGroomerFinished(orderId: string): Promise<ActionResult> {
+export async function markGroomerFinishedImpl(orderId: string): Promise<ActionResult> {
   const user = await requireUser();
   if (user.role !== "GROOMER" && user.role !== "ADMIN") {
     return { ok: false, error: "เฉพาะช่างอาบน้ำหรือผู้จัดการเท่านั้น" };
@@ -915,6 +961,10 @@ export async function markGroomerFinished(orderId: string): Promise<ActionResult
 
   revalidatePath(`/orders/${orderId}`);
   return { ok: true, message: `บันทึกแล้ว: ${user.name} ทำรายการเสร็จสิ้น` };
+}
+
+export async function markGroomerFinished(orderId: string): Promise<ActionResult> {
+  return localizeActionResult(await markGroomerFinishedImpl(orderId));
 }
 
 /**
@@ -988,7 +1038,7 @@ const extraChargeSchema = z.object({
   customerConfirmed: z.literal(true, { message: "กรุณายืนยันว่าลูกค้ารับทราบและยินยอมรายการนี้แล้ว" }),
 });
 
-export async function addExtraCharge(orderId: string, input: unknown): Promise<ActionResult> {
+export async function addExtraChargeImpl(orderId: string, input: unknown): Promise<ActionResult> {
   const user = await requireUser();
   const parsed = extraChargeSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
@@ -1013,7 +1063,11 @@ export async function addExtraCharge(orderId: string, input: unknown): Promise<A
   return { ok: true, message: "บันทึกค่าเสียหายเพิ่มเติมเรียบร้อย" };
 }
 
-export async function updateExtraCharge(id: string, input: unknown): Promise<ActionResult> {
+export async function addExtraCharge(orderId: string, input: unknown): Promise<ActionResult> {
+  return localizeActionResult(await addExtraChargeImpl(orderId, input));
+}
+
+export async function updateExtraChargeImpl(id: string, input: unknown): Promise<ActionResult> {
   const user = await requireUser();
   const parsed = extraChargeSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
@@ -1039,7 +1093,11 @@ export async function updateExtraCharge(id: string, input: unknown): Promise<Act
   return { ok: true, message: "แก้ไขค่าเสียหายเพิ่มเติมเรียบร้อย" };
 }
 
-export async function deleteExtraCharge(id: string): Promise<ActionResult> {
+export async function updateExtraCharge(id: string, input: unknown): Promise<ActionResult> {
+  return localizeActionResult(await updateExtraChargeImpl(id, input));
+}
+
+export async function deleteExtraChargeImpl(id: string): Promise<ActionResult> {
   const user = await requireUser();
   const existing = await prisma.orderExtraCharge.findUnique({ where: { id } });
   if (!existing) return { ok: false, error: "ไม่พบรายการนี้" };
@@ -1061,12 +1119,16 @@ export async function deleteExtraCharge(id: string): Promise<ActionResult> {
   return { ok: true, message: "ลบรายการเรียบร้อย" };
 }
 
+export async function deleteExtraCharge(id: string): Promise<ActionResult> {
+  return localizeActionResult(await deleteExtraChargeImpl(id));
+}
+
 /**
  * เพิ่มบริการเข้าออเดอร์ที่มีอยู่แล้วระหว่างทำงาน (เช่น ช่างเจอว่าต้องตัดขนพันกันเพิ่ม)
  * ไม่ยุ่งกับ payment ที่มีอยู่แล้ว — ยอดที่เพิ่มจะไปรวมอยู่ในยอดคงเหลือตอนเก็บเงินส่วนที่เหลือ
  * บันทึก log ไว้ทุกครั้งว่าใครเพิ่มอะไร เมื่อไหร่
  */
-export async function addOrderItem(
+export async function addOrderItemImpl(
   orderId: string,
   serviceId: string,
   customerConfirmed: boolean
@@ -1116,8 +1178,12 @@ export async function addOrderItem(
   return { ok: true, message: "เพิ่มบริการเรียบร้อย" };
 }
 
+export async function addOrderItem(orderId: string, serviceId: string, customerConfirmed: boolean): Promise<ActionResult> {
+  return localizeActionResult(await addOrderItemImpl(orderId, serviceId, customerConfirmed));
+}
+
 /** ลบรายการออกจากออเดอร์ — ต้องเหลืออย่างน้อย 1 รายการเสมอ */
-export async function removeOrderItem(itemId: string): Promise<ActionResult> {
+export async function removeOrderItemImpl(itemId: string): Promise<ActionResult> {
   const user = await requireUser();
   const item = await prisma.orderItem.findUnique({ where: { id: itemId }, include: { order: true } });
   if (!item) return { ok: false, error: "ไม่พบรายการนี้" };
@@ -1154,11 +1220,15 @@ export async function removeOrderItem(itemId: string): Promise<ActionResult> {
   return { ok: true, message: "ลบรายการเรียบร้อย" };
 }
 
+export async function removeOrderItem(itemId: string): Promise<ActionResult> {
+  return localizeActionResult(await removeOrderItemImpl(itemId));
+}
+
 /**
  * ห้องย่อยของห้องนี้ที่ถูกจองแล้ว (ทับช่วงเช็คอิน–เช็คเอาท์ที่ระบุ) — ใช้ในฟอร์มสร้าง/แก้ไขออเดอร์
  * เพื่อปิดตัวเลือกห้องที่ไม่ว่าง ตรรกะเดียวกับที่ server ใช้กันจองซ้ำตอนบันทึก
  */
-export async function getBookedRoomUnitIdsAction(
+export async function getBookedRoomUnitIdsActionImpl(
   roomId: string,
   checkInDate: string,
   checkInTime: string,
@@ -1180,4 +1250,8 @@ export async function getBookedRoomUnitIdsAction(
   const checkOutAt = buildSlotDate(checkOutDate, checkOutTime);
   if (checkOutAt.getTime() <= checkInAt.getTime()) return [];
   return getBookedRoomUnitIds(roomId, checkInAt, checkOutAt, excludeOrderId || undefined);
+}
+
+export async function getBookedRoomUnitIdsAction(roomId: string, checkInDate: string, checkInTime: string, checkOutDate: string, checkOutTime: string, excludeOrderId?: string): Promise<string[]> {
+  return localizeActionResult(await getBookedRoomUnitIdsActionImpl(roomId, checkInDate, checkInTime, checkOutDate, checkOutTime, excludeOrderId));
 }

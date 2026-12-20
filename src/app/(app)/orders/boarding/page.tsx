@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
-import type { OrderStatus } from "@/generated/prisma/enums";
+import { OrderStatus } from "@/generated/prisma/enums";
 import { requireUser } from "@/lib/auth-helpers";
 import { formatBaht, formatDate } from "@/lib/format";
 import { getStatusBadgeInfo, type StatusBadgeInfo } from "@/lib/order-kind";
@@ -14,13 +14,14 @@ import { getLocale } from "@/i18n/get-locale";
 import { cn } from "@/lib/utils";
 
 /** ชื่อห้องแบบสั้นสำหรับคอลัมน์บริการ เช่น "ห้อง A Size S คอกกระจก" → "ห้อง Size S" (เหมือนกล่องสรุปออเดอร์) */
-function shortRoomName(name: string) {
+function shortRoomName(name: string, en: boolean) {
   const stripped = name.replace(/^(?:ห้อง|Room)\s*[A-G]\s*/i, "").trim() || name;
   const base = stripped
     .replace(/\s*คอกกระจก\s*$/i, "")
     .replace(/\s*\([^)]*\)\s*$/g, "")
     .trim();
   const label = base || stripped;
+  if (en) return /^Room\b/i.test(label) ? label : `Room ${label}`;
   return label.startsWith("ห้อง") ? label : `ห้อง ${label}`;
 }
 
@@ -53,7 +54,9 @@ function statusTone(info: StatusBadgeInfo): StatusTone {
 
 export default async function BoardingOrdersPage(props: PageProps<"/orders/boarding">) {
   const searchParams = await props.searchParams;
-  const status = typeof searchParams.status === "string" ? searchParams.status : "all";
+  const rawStatus = typeof searchParams.status === "string" ? searchParams.status : "all";
+  const validStatuses = new Set<string>(Object.values(OrderStatus));
+  const status: OrderStatus | "all" = validStatuses.has(rawStatus) ? (rawStatus as OrderStatus) : "all";
   const date = typeof searchParams.date === "string" ? searchParams.date : undefined;
 
   const user = await requireUser();
@@ -86,7 +89,7 @@ export default async function BoardingOrdersPage(props: PageProps<"/orders/board
       ],
       // โรงแรมแยกด้วยการมีห้องพัก ไม่ใช่พูลคิว
       roomId: { not: null },
-      ...(status !== "all" ? { status: status as OrderStatus } : {}),
+      ...(status !== "all" ? { status } : {}),
     },
     include: {
       customer: true,
@@ -128,11 +131,11 @@ export default async function BoardingOrdersPage(props: PageProps<"/orders/board
       customerName: o.customer?.name ?? null,
       customerPhone: o.customer?.phone ?? null,
       petName: o.pet?.name ?? null,
-      roomLabel: o.room ? shortRoomName(o.room.name) : en ? "Room" : "ห้องพัก",
+      roomLabel: o.room ? shortRoomName(o.room.name, en) : en ? "Room" : "ห้องพัก",
       hasBath: serviceNames.some((n) => /อาบน้ำ|bath/i.test(n)),
       hasGrooming: serviceNames.some((n) => /ตัดขน|groom/i.test(n)),
-      checkIn: o.checkInAt ? formatDate(o.checkInAt) : "-",
-      checkOut: o.checkOutAt ? formatDate(o.checkOutAt) : "-",
+      checkIn: o.checkInAt ? formatDate(o.checkInAt, locale) : "-",
+      checkOut: o.checkOutAt ? formatDate(o.checkOutAt, locale) : "-",
       statusLabel: statusLabel(info),
       statusTone: statusTone(info),
       total: o.total,
@@ -153,7 +156,7 @@ export default async function BoardingOrdersPage(props: PageProps<"/orders/board
       {/* แท็บโรงแรม + ตัวเลือกวันที่ (ปฏิทิน พ.ศ.) */}
       <div className="relative mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <HotelTabs active="status" variant="pastel" />
-        <div className="flex shrink-0 flex-wrap items-center gap-2 [&_button.rounded-lg]:h-10 [&_button.rounded-lg]:rounded-full [&_button.rounded-lg]:border-pink-100 [&_button.rounded-lg]:bg-white [&_button.rounded-lg]:px-4 [&_button.rounded-lg]:shadow-[0_2px_10px_rgba(236,72,153,0.06)]">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 [&_button.rounded-lg]:h-10 [&_button.rounded-lg]:rounded-full [&_button.rounded-lg]:border-pink-100 [&_button.rounded-lg]:bg-white [&_button.rounded-lg]:min-w-[210px] [&_button.rounded-lg]:px-5 [&_button.rounded-lg]:shadow-[0_2px_10px_rgba(236,72,153,0.06)]">
           <DateFilter
             value={selectedDate}
             basePath={basePath}
@@ -163,7 +166,7 @@ export default async function BoardingOrdersPage(props: PageProps<"/orders/board
       </div>
 
       {/* ตัวกรองสถานะ */}
-      <div className="mb-8 flex flex-wrap gap-2 md:mb-10">
+      <div className="mb-6 flex flex-wrap gap-2">
         {filters.map((f) => {
           const active = status === f.value;
           return (
@@ -188,35 +191,19 @@ export default async function BoardingOrdersPage(props: PageProps<"/orders/board
         })}
       </div>
 
-      {/* การ์ดตาราง + น้องหมาโกลเด้นและแมวลายสลิดโผล่พิงขอบบนฝั่งขวา */}
+      {/* การ์ดตารางสถานะการจอง */}
       <div className="relative">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src="/images/boarding-status-pets.png"
-          alt=""
-          aria-hidden
-          className="pointer-events-none absolute right-8 bottom-full z-10 hidden w-[17rem] translate-y-[6px] select-none md:block lg:right-12 lg:w-[19rem]"
-        />
-        <PawPrint className="pointer-events-none absolute right-[19rem] bottom-full z-10 mb-8 hidden h-6 w-6 -rotate-12 text-primary/25 lg:block" />
-
         <div className="relative overflow-hidden rounded-3xl border border-pink-100/90 bg-white shadow-[0_4px_20px_rgba(236,72,153,0.06)]">
-          <div className="flex items-center gap-3 bg-gradient-to-r from-[#fff1f6] via-[#fff7fa] to-white px-5 pt-5 pb-4 sm:px-6">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-pink-100/80 text-[#e1307c]">
-              <PawPrint className="h-6 w-6" />
-            </span>
-            <div className="min-w-0">
-              <h1 className="text-xl font-bold text-foreground">
-                {en ? "All Booking Statuses" : "สถานะการจองทั้งหมด"}
-              </h1>
-              <p className="text-sm text-muted-foreground">
-                {en
-                  ? "Check booking statuses and follow up on your bookings here"
-                  : "ตรวจสอบสถานะการจองและติดตามรายการได้ที่นี่"}
-              </p>
-            </div>
-          </div>
-
-          <BoardingStatusTable rows={rows} fileDate={selectedDate} />
+          <BoardingStatusTable
+            rows={rows}
+            fileDate={selectedDate}
+            title={en ? "All Booking Statuses" : "สถานะการจองทั้งหมด"}
+            subtitle={
+              en
+                ? "Check booking statuses and follow up on your bookings here"
+                : "ตรวจสอบสถานะการจองและติดตามรายการได้ที่นี่"
+            }
+          />
         </div>
       </div>
     </div>

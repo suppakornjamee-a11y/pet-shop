@@ -5,6 +5,7 @@ import { ImageDown, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/components/i18n-provider";
+import type { Locale } from "@/i18n/config";
 
 /** ข้อมูลใบงานที่เตรียมไว้แล้ว (จัดรูปแบบวันที่/เงินฝั่งเซิร์ฟเวอร์) — ส่งมาเป็นข้อความล้วน */
 export type OrderExportData = {
@@ -23,6 +24,8 @@ export type OrderExportData = {
   grandTotal: string;
   payment: { label: string; value: string }[];
   note: string | null;
+  /** ภาษาที่ใช้วาดหัวข้อ/ป้ายในภาพ (ไม่ส่ง = ไทย) */
+  locale?: Locale;
 };
 
 const W = 800;
@@ -93,7 +96,43 @@ const LH = 22;
  * วาดใบงานลง canvas — ใช้ทั้งรอบวัดความสูง (paint=false) และรอบวาดจริง
  * คืนค่าความสูงทั้งหมดที่ต้องใช้
  */
+const SHEET_LABELS = {
+  th: {
+    title: "รายละเอียดออเดอร์",
+    createdAt: "สร้างเมื่อ ",
+    booking: "ข้อมูลการจอง",
+    owner: "เจ้าของ",
+    pet: "สัตว์เลี้ยง",
+    flea: "ยาเห็บหมัด",
+    style: "ทรงที่ต้องการ",
+    items: "รายการ",
+    qty: "จำนวน",
+    price: "ราคา",
+    sum: "รวม",
+    grandTotal: "ยอดรวมทั้งสิ้น",
+    payment: "การชำระเงิน",
+    note: "หมายเหตุ",
+  },
+  en: {
+    title: "Order Details",
+    createdAt: "Created ",
+    booking: "Booking Information",
+    owner: "Owner",
+    pet: "Pet",
+    flea: "Flea & Tick Medicine",
+    style: "Requested Style",
+    items: "Item",
+    qty: "Qty",
+    price: "Price",
+    sum: "Total",
+    grandTotal: "Grand Total",
+    payment: "Payment",
+    note: "Note",
+  },
+} as const;
+
 function drawSheet(ctx: CanvasRenderingContext2D, d: OrderExportData, fonts: Fonts, paint: boolean): number {
+  const L = SHEET_LABELS[d.locale === "en" ? "en" : "th"];
   const sans = (weight: number, size: number) => `${weight} ${size}px ${fonts.sans}`;
   const contentW = W - PAD * 2;
   let y = 0;
@@ -122,7 +161,7 @@ function drawSheet(ctx: CanvasRenderingContext2D, d: OrderExportData, fonts: Fon
     ctx.fillText("Pawsome Space", PAD, HEADER_HEIGHT / 2);
     ctx.textAlign = "right";
     ctx.font = sans(500, 18);
-    ctx.fillText("รายละเอียดออเดอร์", W - PAD, HEADER_HEIGHT / 2);
+    ctx.fillText(L.title, W - PAD, HEADER_HEIGHT / 2);
     ctx.textBaseline = "top";
     ctx.textAlign = "left";
   }
@@ -147,7 +186,7 @@ function drawSheet(ctx: CanvasRenderingContext2D, d: OrderExportData, fonts: Fon
   y += 38;
   fill(MUTED);
   ctx.font = sans(400, 14);
-  text(`สร้างเมื่อ ${d.createdAt}`, PAD, y);
+  text(`${L.createdAt}${d.createdAt}`, PAD, y);
   y += 34;
 
   const sectionTitle = (title: string, x: number, yy: number) => {
@@ -206,7 +245,7 @@ function drawSheet(ctx: CanvasRenderingContext2D, d: OrderExportData, fonts: Fon
   };
 
   // ---------- การจอง / คิว ----------
-  if (d.booking.length > 0) block("ข้อมูลการจอง", d.booking, "#FFF8FB");
+  if (d.booking.length > 0) block(L.booking, d.booking, "#FFF8FB");
 
   // ---------- เจ้าของ + สัตว์เลี้ยง (2 คอลัมน์) ----------
   if (d.owner || d.pet) {
@@ -219,25 +258,25 @@ function drawSheet(ctx: CanvasRenderingContext2D, d: OrderExportData, fonts: Fon
     const h = 42 + Math.max(ownerH, petH) + 10;
     if (d.owner) {
       card(PAD, y, colW, h);
-      sectionTitle("เจ้าของ", PAD + 16, y + 14);
+      sectionTitle(L.owner, PAD + 16, y + 14);
       drawKv(d.owner, PAD + 16, y + 42, inner);
     }
     if (d.pet) {
       const x = d.owner ? PAD + colW + gap : PAD;
       card(x, y, colW, h);
-      sectionTitle("สัตว์เลี้ยง", x + 16, y + 14);
+      sectionTitle(L.pet, x + 16, y + 14);
       drawKv(d.pet, x + 16, y + 42, inner);
     }
     y += h + 16;
   }
 
   // ---------- ยาเห็บหมัด / ทรงที่ต้องการ ----------
-  if (d.flea && d.flea.length > 0) block("ยาเห็บหมัด", d.flea);
-  if (d.styleNote) block("ทรงที่ต้องการ", [{ label: "", value: d.styleNote }]);
+  if (d.flea && d.flea.length > 0) block(L.flea, d.flea);
+  if (d.styleNote) block(L.style, [{ label: "", value: d.styleNote }]);
 
   // ---------- ตารางรายการ ----------
   {
-    sectionTitle("รายการ", PAD, y);
+    sectionTitle(L.items, PAD, y);
     y += 30;
     const x0 = PAD;
     const tw = contentW;
@@ -280,10 +319,10 @@ function drawSheet(ctx: CanvasRenderingContext2D, d: OrderExportData, fonts: Fon
     }
     fill("#374151");
     ctx.font = sans(600, 14);
-    text("รายการ", x0 + 16, y + 10);
-    text("จำนวน", cQty, y + 10, "center");
-    text("ราคา", cPrice, y + 10, "right");
-    text("รวม", cSum, y + 10, "right");
+    text(L.items, x0 + 16, y + 10);
+    text(L.qty, cQty, y + 10, "center");
+    text(L.price, cPrice, y + 10, "right");
+    text(L.sum, cSum, y + 10, "right");
 
     let ry = y + headH;
     if (rows.length === 0) {
@@ -333,7 +372,7 @@ function drawSheet(ctx: CanvasRenderingContext2D, d: OrderExportData, fonts: Fon
     }
     fill(TEXT);
     ctx.font = sans(700, 16);
-    text("ยอดรวมทั้งสิ้น", cPrice, ay + 12, "right");
+    text(L.grandTotal, cPrice, ay + 12, "right");
     fill(PINK);
     ctx.font = sans(700, 20);
     text(d.grandTotal, cSum, ay + 9, "right");
@@ -341,8 +380,8 @@ function drawSheet(ctx: CanvasRenderingContext2D, d: OrderExportData, fonts: Fon
   }
 
   // ---------- การชำระเงิน / หมายเหตุ ----------
-  if (d.payment.length > 0) block("การชำระเงิน", d.payment);
-  if (d.note) block("หมายเหตุ", [{ label: "", value: d.note }], "#FFFBEB");
+  if (d.payment.length > 0) block(L.payment, d.payment);
+  if (d.note) block(L.note, [{ label: "", value: d.note }], "#FFFBEB");
 
   // ---------- ท้ายใบงาน ----------
   if (paint) {

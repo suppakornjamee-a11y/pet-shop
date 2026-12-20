@@ -1,3 +1,4 @@
+import type { Locale } from "@/i18n/config";
 /**
  * ตรวจความถูกต้องของข้อมูลยาเห็บหมัดตอนจองอาบน้ำ — ตรรกะล้วน ใช้ร่วมกันทั้งหน้าจองบน LINE และฝั่งเซิร์ฟเวอร์
  * (เซิร์ฟเวอร์ตัดสินซ้ำเสมอ ไม่เชื่อผลจากหน้าจอ)
@@ -202,4 +203,44 @@ export function fleaResultText(result: FleaResult): string {
   if (result.level === "GREEN") return FLEA_GREEN_TEXT;
   if (result.level === "YELLOW") return FLEA_YELLOW_TEXT;
   return result.reasons.map((r) => FLEA_RED_TEXT[r]).join(" / ");
+}
+
+
+const FLEA_RED_TEXT_EN: Record<FleaRed, string> = {
+  NO_DATA: "No flea & tick medicine information yet",
+  INCOMPLETE: "Flea & tick medicine information is incomplete (missing medicine name or date given)",
+  DATE_BEFORE_BIRTH: "The flea & tick medicine date is before the pet's birth date",
+  EXPIRED: "The declared medicine expires before the service date — awaiting staff review",
+  NOT_COVERED: "The newly declared medicine still expires before the service date",
+  NOT_IN_DB: "The medicine name is not in the shop database — awaiting staff review",
+  SPECIES_MISMATCH: "The declared medicine does not match the pet species — awaiting staff review",
+};
+const FLEA_GREEN_TEXT_EN = "Covered through the service date based on the declared information";
+const FLEA_YELLOW_TEXT_EN = "Customer declared new medicine information with evidence";
+
+const THAI_MONTHS_SHORT = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+const EN_MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** "20 ธ.ค. 2569" (จาก formatDateLong แบบ th-TH ที่จดลงประวัติ) → "Dec 20, 2026" — รูปแบบอื่นคืนตามเดิม */
+function thaiLongDateToEnglish(text: string): string {
+  return text.replace(/(\d{1,2}) ([^\s\d]+) (\d{4})/g, (whole, d: string, mon: string, y: string) => {
+    const i = THAI_MONTHS_SHORT.indexOf(mon);
+    if (i < 0) return whole;
+    const year = Number(y) > 2400 ? Number(y) - 543 : Number(y);
+    return EN_MONTHS_SHORT[i] + " " + Number(d) + ", " + year;
+  });
+}
+
+/**
+ * ข้อความผลตรวจยาเห็บหมัดสำหรับแสดงผลตามภาษา — ข้อความที่จดลงประวัติออเดอร์ยังเป็นภาษาไทยเสมอ
+ * (parseFleaCheckLog อ่านกลับจากข้อความไทย) จึงแปลเฉพาะตอนแสดงเมื่อผู้ใช้เลือกภาษาอังกฤษ
+ */
+export function fleaCheckDisplayText(text: string, locale: Locale): string {
+  if (locale !== "en" || !text) return text;
+  let out = text;
+  for (const key of Object.keys(FLEA_RED_TEXT) as FleaRed[]) out = out.split(FLEA_RED_TEXT[key]).join(FLEA_RED_TEXT_EN[key]);
+  out = out.split(FLEA_GREEN_TEXT).join(FLEA_GREEN_TEXT_EN).split(FLEA_YELLOW_TEXT).join(FLEA_YELLOW_TEXT_EN);
+  out = out.split("ยาที่เลือกจากรายการ").join("medicine selected from the list");
+  out = out.replace(/ · ให้เมื่อ /g, " · given on ").replace(/\(ครบกำหนด /g, "(due ");
+  return thaiLongDateToEnglish(out);
 }

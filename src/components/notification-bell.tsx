@@ -39,7 +39,7 @@ function writeLastSeen(userId: string, iso: string) {
 }
 
 export function NotificationBell() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [items, setItems] = useState<StaffAlert[]>([]);
   const [canNotify, setCanNotify] = useState(false);
   const [lastSeenAt, setLastSeenAt] = useState<string | null>(null);
@@ -161,7 +161,7 @@ export function NotificationBell() {
                     <span className="text-sm font-medium">{title}</span>
                     <span className="truncate text-xs text-muted-foreground">
                       {it.customerName}
-                      {isFlea && ` · ${t.notifications.fleaDueOn(formatDate(`${it.dueDate}T00:00:00+07:00`))}`}
+                      {isFlea && ` · ${t.notifications.fleaDueOn(formatDate(`${it.dueDate}T00:00:00+07:00`, locale))}`}
                     </span>
                   </span>
                 </DropdownMenuItem>
@@ -191,7 +191,7 @@ export function NotificationBell() {
                     {it.petName && <span className="text-muted-foreground"> · {it.petName}</span>}
                   </span>
                   <span className="text-xs text-muted-foreground">
-                    {it.code} · {formatDateTime(new Date(it.at))}
+                    {it.code} · {formatDateTime(new Date(it.at), locale)}
                   </span>
                 </span>
               </DropdownMenuItem>

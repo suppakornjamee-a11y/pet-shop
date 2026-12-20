@@ -3,6 +3,7 @@ import { formatDate } from "@/lib/format";
 import { thaiDayRange } from "@/lib/slots";
 import { cn } from "@/lib/utils";
 import type { Dictionary } from "@/i18n/dictionaries/th";
+import type { Locale } from "@/i18n/config";
 
 const TONE = {
   COVERED: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300",
@@ -33,8 +34,10 @@ export function FleaTickStatusBlock({
   serviceDate,
   alwaysShow = false,
   className,
+  locale = "th",
 }: {
   t: Dictionary;
+  locale?: Locale;
   pet: {
     species: Species;
     lastFleaTickAt: Date | null;
@@ -79,10 +82,10 @@ export function FleaTickStatusBlock({
         <FleaLine label={t.fleaTick.medicineLabel}>{pet.fleaTickProduct?.name ?? pet.fleaTickMedicine ?? "-"}</FleaLine>
       )}
       {hasData && pet.lastFleaTickAt && (
-        <FleaLine label={t.fleaTick.lastGivenLabel}>{formatDate(pet.lastFleaTickAt)}</FleaLine>
+        <FleaLine label={t.fleaTick.lastGivenLabel}>{formatDate(pet.lastFleaTickAt, locale)}</FleaLine>
       )}
       {status.nextDueDate && (
-        <FleaLine label={t.fleaTick.nextDueLabel}>{formatDate(thaiDayRange(status.nextDueDate).start)}</FleaLine>
+        <FleaLine label={t.fleaTick.nextDueLabel}>{formatDate(thaiDayRange(status.nextDueDate).start, locale)}</FleaLine>
       )}
       {pet.fleaTickProduct?.bathNote && (
         <div className="text-amber-800 dark:text-amber-300">{pet.fleaTickProduct.bathNote}</div>

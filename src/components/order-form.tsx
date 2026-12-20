@@ -153,11 +153,15 @@ function stripRoomPrefix(name: string) {
   return name.replace(/^(?:ห้อง|Room)\s*[A-G]\s*/i, "").trim() || name;
 }
 
-function shortRoomSummaryName(name: string) {
+function shortRoomSummaryName(name: string, locale: string) {
   const base = stripRoomPrefix(name)
     .replace(/\s*คอกกระจก\s*$/i, "")
     .replace(/\s*\([^)]*\)\s*$/g, "")
     .trim();
+  if (locale === "en") {
+    if (base.startsWith("ห้อง")) return "Room" + base.slice("ห้อง".length);
+    return /^Room\b/i.test(base) ? base : `Room ${base}`;
+  }
   return base.startsWith("ห้อง") ? base : `ห้อง ${base}`;
 }
 
@@ -984,7 +988,7 @@ export function OrderForm({
                 }}
                 items={selectedRoom.units!.map((u) => ({
                   value: u.id,
-                  label: roomUnitDisplayName(u.name),
+                  label: roomUnitDisplayName(u.name, locale),
                 }))}
               >
                 <SelectTrigger className="w-full">
@@ -996,7 +1000,7 @@ export function OrderForm({
                     return (
                       <SelectItem key={u.id} value={u.id} disabled={booked} className="py-1.5">
                         <span className="flex w-full items-center justify-between gap-3">
-                          <span>{roomUnitDisplayName(u.name)}</span>
+                          <span>{roomUnitDisplayName(u.name, locale)}</span>
                           {booked && (
                             <span className="rounded-full bg-red-50 px-2 py-px text-[10px] font-semibold text-red-600 dark:bg-red-950/40 dark:text-red-300">
                               {locale === "en" ? "Booked" : "ไม่ว่าง"}
@@ -1331,7 +1335,7 @@ export function OrderForm({
                   <div key="room" className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <div className="leading-snug text-muted-foreground">
-                        {shortRoomSummaryName(selectedRoom.name)}
+                        {shortRoomSummaryName(selectedRoom.name, locale)}
                       </div>
                       <div className="mt-0.5 text-xs text-muted-foreground/80 tabular-nums">
                         {nights > 1

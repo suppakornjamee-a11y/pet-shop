@@ -14,6 +14,7 @@ import { formatBaht } from "@/lib/format";
 import { fileToDataUrl } from "@/lib/file";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/components/i18n-provider";
+import { catalogLabel } from "@/lib/catalog-label";
 import { useConfirm } from "@/components/confirm-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -84,7 +85,7 @@ const empty = {
 };
 
 export function StockManager({ products }: { products: Product[] }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const confirm = useConfirm();
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -184,7 +185,7 @@ export function StockManager({ products }: { products: Product[] }) {
     try {
       // จำกัด 1MB เพราะรูปถูกเก็บเป็น data URL ลงฐานข้อมูลโดยตรง (แนวเดียวกับรูปสัตว์เลี้ยง)
       setForm((prev) => ({ ...prev, imageUrl: "" }));
-      const dataUrl = await fileToDataUrl(file, 1024 * 1024);
+      const dataUrl = await fileToDataUrl(file, 1024 * 1024, locale);
       setForm((prev) => ({ ...prev, imageUrl: dataUrl }));
     } catch (e) {
       setImageError(e instanceof Error ? e.message : t.settings.stock.uploadFailed);
@@ -326,7 +327,7 @@ export function StockManager({ products }: { products: Product[] }) {
                       </div>
                     </TableCell>
                     <TableCell className="px-4 py-3 text-muted-foreground">
-                      {p.category ?? "-"}
+                      {p.category ? catalogLabel(p.category, locale) : "-"}
                     </TableCell>
                     <TableCell className="px-4 py-3 text-center tabular-nums">
                       {formatBaht(p.price)}
@@ -340,7 +341,7 @@ export function StockManager({ products }: { products: Product[] }) {
                           <span className={cn("font-medium", p.stockQty <= 5 && "text-rose-600")}>
                             {p.stockQty}
                           </span>{" "}
-                          <span className="text-xs text-muted-foreground">{p.unit}</span>
+                          <span className="text-xs text-muted-foreground">{catalogLabel(p.unit, locale)}</span>
                         </>
                       )}
                     </TableCell>
@@ -478,7 +479,7 @@ export function StockManager({ products }: { products: Product[] }) {
                 <Select
                   value={form.category}
                   onValueChange={(v) => setForm({ ...form, category: v ?? "" })}
-                  items={Object.fromEntries(HUMAN_CATEGORIES.map((c) => [c, c]))}
+                  items={Object.fromEntries(HUMAN_CATEGORIES.map((c) => [c, catalogLabel(c, locale)]))}
                 >
                   <SelectTrigger className="w-full">
                     <SelectValue />
@@ -486,7 +487,7 @@ export function StockManager({ products }: { products: Product[] }) {
                   <SelectContent>
                     {HUMAN_CATEGORIES.map((c) => (
                       <SelectItem key={c} value={c}>
-                        {c}
+                        {catalogLabel(c, locale)}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -520,7 +521,7 @@ export function StockManager({ products }: { products: Product[] }) {
                 <Select
                   value={form.unit}
                   onValueChange={(v) => setForm({ ...form, unit: v ?? "" })}
-                  items={Object.fromEntries(HUMAN_UNITS.map((u) => [u, u]))}
+                  items={Object.fromEntries(HUMAN_UNITS.map((u) => [u, catalogLabel(u, locale)]))}
                 >
                   <SelectTrigger className="w-full">
                     <SelectValue />
@@ -528,7 +529,7 @@ export function StockManager({ products }: { products: Product[] }) {
                   <SelectContent>
                     {HUMAN_UNITS.map((u) => (
                       <SelectItem key={u} value={u}>
-                        {u}
+                        {catalogLabel(u, locale)}
                       </SelectItem>
                     ))}
                   </SelectContent>

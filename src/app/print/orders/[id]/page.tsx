@@ -8,6 +8,7 @@ import { PrintButton } from "@/components/print-button";
 import { ReceiptEmailButton } from "@/components/receipt-email-button";
 import { getDictionary } from "@/i18n/get-dictionary";
 import { getLocale } from "@/i18n/get-locale";
+import { orderItemDisplayName } from "@/lib/order-item-label";
 
 export default async function PrintOrderPage(props: PageProps<"/print/orders/[id]">) {
   await requireUser();
@@ -45,7 +46,8 @@ export default async function PrintOrderPage(props: PageProps<"/print/orders/[id
   const extraChargesTotal = order.extraCharges.reduce((sum, c) => sum + c.amount, 0);
   const grandTotal = order.total + extraChargesTotal;
   const shop = await getShopInfo();
-  const t = getDictionary(await getLocale());
+  const locale = await getLocale();
+  const t = getDictionary(locale);
 
   const emailButton = (
     <ReceiptEmailButton orderId={order.id} defaultEmail={order.customer?.email ?? ""} />
@@ -88,14 +90,14 @@ export default async function PrintOrderPage(props: PageProps<"/print/orders/[id
           </div>
           <div className="flex justify-between">
             <span className="text-zinc-500">{t.print.dateLabel}</span>
-            <span>{formatDateTime(order.createdAt)}</span>
+            <span>{formatDateTime(order.createdAt, locale)}</span>
           </div>
 
           <div className="my-2 border-t border-dashed border-zinc-400" />
 
           {order.items.map((it) => (
             <div key={it.id} className="mb-1.5">
-              <div className="font-sans">{it.name}</div>
+              <div className="font-sans">{orderItemDisplayName(it.name, locale)}</div>
               <div className="flex justify-between text-zinc-600">
                 <span>
                   {t.print.quantityLabel} {it.quantity}{" "}
@@ -152,7 +154,7 @@ export default async function PrintOrderPage(props: PageProps<"/print/orders/[id
           <div className="text-right">
             <div className="text-lg font-bold">{t.print.receiptTitle}</div>
             <div className="text-sm text-zinc-500">{order.code}</div>
-            <div className="text-sm text-zinc-500">{formatDateTime(order.createdAt)}</div>
+            <div className="text-sm text-zinc-500">{formatDateTime(order.createdAt, locale)}</div>
           </div>
         </div>
 
@@ -193,7 +195,7 @@ export default async function PrintOrderPage(props: PageProps<"/print/orders/[id
           <tbody>
             {order.items.map((it) => (
               <tr key={it.id} className="border-b break-inside-avoid">
-                <td className="px-2 py-2">{it.name}</td>
+                <td className="px-2 py-2">{orderItemDisplayName(it.name, locale)}</td>
                 <td className="px-2 py-2 text-center">{it.quantity}</td>
                 <td className="px-2 py-2 text-right">{formatBaht(it.unitPrice)}</td>
                 <td className="px-2 py-2 text-right">{formatBaht(it.subtotal)}</td>
@@ -264,7 +266,7 @@ export default async function PrintOrderPage(props: PageProps<"/print/orders/[id
               <span className="text-zinc-400">{t.print.serviceLabel}</span>{" "}
               {order.items
                 .filter((i) => i.itemType !== "PRODUCT")
-                .map((i) => i.name)
+                .map((i) => orderItemDisplayName(i.name, locale))
                 .join(", ") || "-"}
             </div>
             {allergyText(order.pet?.allergies) && (

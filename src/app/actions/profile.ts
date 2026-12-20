@@ -1,5 +1,7 @@
 "use server";
 
+import { localizeActionResult } from "@/lib/server-messages";
+
 import { z } from "zod";
 import bcrypt from "bcryptjs";
 import { revalidatePath } from "next/cache";
@@ -27,7 +29,7 @@ const schema = z
  * ตั้งใจแยกจาก updateUser ในหน้าตั้งค่าผู้ใช้งาน (ซึ่งเป็นของผู้จัดการ) เพราะที่นี่แก้ได้เฉพาะ
  * บัญชีตัวเองเท่านั้น และห้ามแตะสิทธิ์/สถานะเปิด-ปิดบัญชีเด็ดขาด ไม่งั้นพนักงานจะเลื่อนขั้นตัวเองได้
  */
-export async function updateMyProfile(input: unknown): Promise<ActionResult> {
+export async function updateMyProfileImpl(input: unknown): Promise<ActionResult> {
   const user = await requireUser();
   const parsed = schema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
@@ -55,4 +57,8 @@ export async function updateMyProfile(input: unknown): Promise<ActionResult> {
 
   revalidatePath("/");
   return { ok: true, message: "บันทึกโปรไฟล์เรียบร้อย" };
+}
+
+export async function updateMyProfile(input: unknown): Promise<ActionResult> {
+  return localizeActionResult(await updateMyProfileImpl(input));
 }

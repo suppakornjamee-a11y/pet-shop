@@ -1,5 +1,7 @@
 "use server";
 
+import { localizeActionResult } from "@/lib/server-messages";
+
 import { z } from "zod";
 import bcrypt from "bcryptjs";
 import ExcelJS from "exceljs";
@@ -26,7 +28,7 @@ const productSchema = z.object({
   active: z.coerce.boolean().default(true),
 });
 
-export async function upsertProduct(input: unknown): Promise<ActionResult> {
+export async function upsertProductImpl(input: unknown): Promise<ActionResult> {
   const user = await requireUser();
   const parsed = productSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
@@ -41,6 +43,10 @@ export async function upsertProduct(input: unknown): Promise<ActionResult> {
   }
   revalidatePath("/settings/stock");
   return { ok: true, message: "บันทึกสินค้าเรียบร้อย" };
+}
+
+export async function upsertProduct(input: unknown): Promise<ActionResult> {
+  return localizeActionResult(await upsertProductImpl(input));
 }
 
 /* ---------------- นำเข้า/ส่งออกสินค้า (Excel) — ร้านค้า & คาเฟ่ ---------------- */
@@ -68,7 +74,7 @@ function styleProductSheet(sheet: ExcelJS.Worksheet) {
 }
 
 /** สร้างไฟล์ Excel เปล่าพร้อม header + แถวตัวอย่าง ให้ดาวน์โหลดไปกรอกแล้วนำเข้ากลับ */
-export async function exportProductTemplate(): Promise<
+export async function exportProductTemplateImpl(): Promise<
   { ok: true; base64: string; filename: string } | { ok: false; error: string }
 > {
   await requireUser();
@@ -87,9 +93,15 @@ export async function exportProductTemplate(): Promise<
   };
 }
 
+export async function exportProductTemplate(): Promise<
+  { ok: true; base64: string; filename: string } | { ok: false; error: string }
+> {
+  return localizeActionResult(await exportProductTemplateImpl());
+}
+
 /** ส่งออกสินค้าที่มีอยู่จริงในระบบ (รวมรูป) เป็นไฟล์ master data — ส่งให้คนอื่นแนบ/เปลี่ยนรูปแล้วนำเข้ากลับได้
  *  รูปฝังเป็นรูปลอยในคอลัมน์ "รูปภาพ" แถวละรูป ถ้าจะเปลี่ยนรูปให้ลบรูปเดิมแล้ววางรูปใหม่ทับในช่องแถวเดียวกัน */
-export async function exportProducts(): Promise<
+export async function exportProductsImpl(): Promise<
   { ok: true; base64: string; filename: string } | { ok: false; error: string }
 > {
   await requireUser();
@@ -148,6 +160,12 @@ export async function exportProducts(): Promise<
   };
 }
 
+export async function exportProducts(): Promise<
+  { ok: true; base64: string; filename: string } | { ok: false; error: string }
+> {
+  return localizeActionResult(await exportProductsImpl());
+}
+
 const importRowSchema = z.object({
   name: z.string().min(1),
   nameEn: z.string().optional(),
@@ -161,7 +179,7 @@ const importRowSchema = z.object({
 
 /** นำเข้าสินค้าจำนวนมากจากไฟล์ Excel (แถวไหนชื่อซ้ำของเดิม = อัปเดตทับ)
  *  รูปที่วางลอยในคอลัมน์ "รูปภาพ" จะถูกย่อแล้วบันทึกเป็นรูปสินค้า; แถวที่ไม่มีรูปจะไม่แตะรูปเดิม */
-export async function importProducts(formData: FormData): Promise<ActionResult> {
+export async function importProductsImpl(formData: FormData): Promise<ActionResult> {
   const user = await requireUser();
   const file = formData.get("file");
   if (!(file instanceof File)) return { ok: false, error: "กรุณาเลือกไฟล์" };
@@ -251,7 +269,11 @@ export async function importProducts(formData: FormData): Promise<ActionResult> 
   return { ok: true, message: parts.join(" · ") };
 }
 
-export async function adjustStock(input: {
+export async function importProducts(formData: FormData): Promise<ActionResult> {
+  return localizeActionResult(await importProductsImpl(formData));
+}
+
+export async function adjustStockImpl(input: {
   productId: string;
   type: "IN" | "OUT" | "ADJUST";
   quantity: number;
@@ -279,11 +301,24 @@ export async function adjustStock(input: {
   return { ok: true, message: "ปรับสต็อกเรียบร้อย" };
 }
 
-export async function deleteProduct(id: string): Promise<ActionResult> {
+export async function adjustStock(input: {
+  productId: string;
+  type: "IN" | "OUT" | "ADJUST";
+  quantity: number;
+  reason?: string;
+}): Promise<ActionResult> {
+  return localizeActionResult(await adjustStockImpl(input));
+}
+
+export async function deleteProductImpl(id: string): Promise<ActionResult> {
   await requireUser();
   await prisma.product.delete({ where: { id } });
   revalidatePath("/settings/stock");
   return { ok: true, message: "ลบสินค้าเรียบร้อย" };
+}
+
+export async function deleteProduct(id: string): Promise<ActionResult> {
+  return localizeActionResult(await deleteProductImpl(id));
 }
 
 /* ---------------- Room categories ---------------- */
@@ -297,7 +332,7 @@ const roomCategorySchema = z.object({
   active: z.coerce.boolean().default(true),
 });
 
-export async function upsertRoomCategory(input: unknown): Promise<ActionResult> {
+export async function upsertRoomCategoryImpl(input: unknown): Promise<ActionResult> {
   await requireUser();
   const parsed = roomCategorySchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
@@ -319,7 +354,11 @@ export async function upsertRoomCategory(input: unknown): Promise<ActionResult> 
   return { ok: true, message: "บันทึกหมวดหมู่เรียบร้อย" };
 }
 
-export async function deleteRoomCategory(id: string): Promise<ActionResult> {
+export async function upsertRoomCategory(input: unknown): Promise<ActionResult> {
+  return localizeActionResult(await upsertRoomCategoryImpl(input));
+}
+
+export async function deleteRoomCategoryImpl(id: string): Promise<ActionResult> {
   await requireUser();
   const roomCount = await prisma.room.count({ where: { categoryId: id } });
   if (roomCount > 0) {
@@ -328,6 +367,10 @@ export async function deleteRoomCategory(id: string): Promise<ActionResult> {
   await prisma.roomCategory.delete({ where: { id } });
   revalidatePath("/settings/rooms");
   return { ok: true, message: "ลบหมวดหมู่เรียบร้อย" };
+}
+
+export async function deleteRoomCategory(id: string): Promise<ActionResult> {
+  return localizeActionResult(await deleteRoomCategoryImpl(id));
 }
 
 /* ---------------- Rooms ---------------- */
@@ -349,7 +392,7 @@ const roomSchema = z.object({
   active: z.coerce.boolean().default(true),
 });
 
-export async function upsertRoom(input: unknown): Promise<ActionResult> {
+export async function upsertRoomImpl(input: unknown): Promise<ActionResult> {
   await requireUser();
   const parsed = roomSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
@@ -376,11 +419,19 @@ export async function upsertRoom(input: unknown): Promise<ActionResult> {
   return { ok: true, message: "บันทึกห้องพักเรียบร้อย" };
 }
 
-export async function deleteRoom(id: string): Promise<ActionResult> {
+export async function upsertRoom(input: unknown): Promise<ActionResult> {
+  return localizeActionResult(await upsertRoomImpl(input));
+}
+
+export async function deleteRoomImpl(id: string): Promise<ActionResult> {
   await requireUser();
   await prisma.room.delete({ where: { id } });
   revalidatePath("/settings/rooms");
   return { ok: true, message: "ลบห้องพักเรียบร้อย" };
+}
+
+export async function deleteRoom(id: string): Promise<ActionResult> {
+  return localizeActionResult(await deleteRoomImpl(id));
 }
 
 /* ---------------- Services ---------------- */
@@ -400,7 +451,7 @@ const serviceSchema = z.object({
   commissionFlat: z.coerce.number().int().min(0).optional(),
 });
 
-export async function upsertService(input: unknown): Promise<ActionResult> {
+export async function upsertServiceImpl(input: unknown): Promise<ActionResult> {
   await requireUser();
   const parsed = serviceSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
@@ -423,12 +474,20 @@ export async function upsertService(input: unknown): Promise<ActionResult> {
   return { ok: true, message: "บันทึกบริการเรียบร้อย" };
 }
 
-export async function deleteService(id: string): Promise<ActionResult> {
+export async function upsertService(input: unknown): Promise<ActionResult> {
+  return localizeActionResult(await upsertServiceImpl(input));
+}
+
+export async function deleteServiceImpl(id: string): Promise<ActionResult> {
   await requireUser();
   await prisma.service.delete({ where: { id } });
   revalidatePath("/settings/services");
   revalidatePath("/orders/new");
   return { ok: true, message: "ลบบริการเรียบร้อย" };
+}
+
+export async function deleteService(id: string): Promise<ActionResult> {
+  return localizeActionResult(await deleteServiceImpl(id));
 }
 
 /* ---------------- Bank Accounts (ADMIN only) ---------------- */
@@ -466,7 +525,7 @@ const bankSchema = z
     }
   });
 
-export async function upsertBankAccount(input: unknown): Promise<ActionResult> {
+export async function upsertBankAccountImpl(input: unknown): Promise<ActionResult> {
   await requireAdmin();
   const parsed = bankSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
@@ -491,11 +550,19 @@ export async function upsertBankAccount(input: unknown): Promise<ActionResult> {
   return { ok: true, message: "บันทึกบัญชีเรียบร้อย" };
 }
 
-export async function deleteBankAccount(id: string): Promise<ActionResult> {
+export async function upsertBankAccount(input: unknown): Promise<ActionResult> {
+  return localizeActionResult(await upsertBankAccountImpl(input));
+}
+
+export async function deleteBankAccountImpl(id: string): Promise<ActionResult> {
   await requireAdmin();
   await prisma.bankAccount.delete({ where: { id } });
   revalidatePath("/settings/bank-accounts");
   return { ok: true, message: "ลบบัญชีเรียบร้อย" };
+}
+
+export async function deleteBankAccount(id: string): Promise<ActionResult> {
+  return localizeActionResult(await deleteBankAccountImpl(id));
 }
 
 /* ---------------- Users (ADMIN only) ---------------- */
@@ -509,7 +576,7 @@ const userCreateSchema = z.object({
   groomerLevel: z.enum(["JUNIOR", "SENIOR"]).optional(),
 });
 
-export async function createUser(input: unknown): Promise<ActionResult> {
+export async function createUserImpl(input: unknown): Promise<ActionResult> {
   await requireAdmin();
   const parsed = userCreateSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
@@ -535,6 +602,10 @@ export async function createUser(input: unknown): Promise<ActionResult> {
   return { ok: true, message: "เพิ่มผู้ใช้งานเรียบร้อย" };
 }
 
+export async function createUser(input: unknown): Promise<ActionResult> {
+  return localizeActionResult(await createUserImpl(input));
+}
+
 const userUpdateSchema = z.object({
   id: z.string(),
   name: z.string().min(1),
@@ -545,7 +616,7 @@ const userUpdateSchema = z.object({
   groomerLevel: z.enum(["JUNIOR", "SENIOR"]).optional(),
 });
 
-export async function updateUser(input: unknown): Promise<ActionResult> {
+export async function updateUserImpl(input: unknown): Promise<ActionResult> {
   await requireAdmin();
   const parsed = userUpdateSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
@@ -568,12 +639,20 @@ export async function updateUser(input: unknown): Promise<ActionResult> {
   return { ok: true, message: "อัปเดตผู้ใช้งานเรียบร้อย" };
 }
 
-export async function deleteUser(id: string): Promise<ActionResult> {
+export async function updateUser(input: unknown): Promise<ActionResult> {
+  return localizeActionResult(await updateUserImpl(input));
+}
+
+export async function deleteUserImpl(id: string): Promise<ActionResult> {
   const me = await requireAdmin();
   if (me.id === id) return { ok: false, error: "ไม่สามารถลบบัญชีตัวเองได้" };
   await prisma.user.delete({ where: { id } });
   revalidatePath("/settings/users");
   return { ok: true, message: "ลบผู้ใช้งานเรียบร้อย" };
+}
+
+export async function deleteUser(id: string): Promise<ActionResult> {
+  return localizeActionResult(await deleteUserImpl(id));
 }
 
 /* ---------------- วันหยุด / ค่าธรรมเนียมพิเศษ (ADMIN only) ---------------- */
@@ -586,7 +665,7 @@ const holidaySchema = z.object({
   extraCharge: z.coerce.number().int().min(0).default(0),
 });
 
-export async function upsertHoliday(input: unknown): Promise<ActionResult> {
+export async function upsertHolidayImpl(input: unknown): Promise<ActionResult> {
   await requireAdmin();
   const parsed = holidaySchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
@@ -613,11 +692,19 @@ export async function upsertHoliday(input: unknown): Promise<ActionResult> {
   return { ok: true, message: "บันทึกวันหยุดเรียบร้อย" };
 }
 
-export async function deleteHoliday(id: string): Promise<ActionResult> {
+export async function upsertHoliday(input: unknown): Promise<ActionResult> {
+  return localizeActionResult(await upsertHolidayImpl(input));
+}
+
+export async function deleteHolidayImpl(id: string): Promise<ActionResult> {
   await requireAdmin();
   await prisma.holiday.delete({ where: { id } });
   revalidatePath("/settings/holidays");
   return { ok: true, message: "ลบวันหยุดเรียบร้อย" };
+}
+
+export async function deleteHoliday(id: string): Promise<ActionResult> {
+  return localizeActionResult(await deleteHolidayImpl(id));
 }
 
 /* ---------------- ข้อมูลร้าน (ADMIN only) — ใช้แสดงบนใบเสร็จ ---------------- */
@@ -631,7 +718,7 @@ const shopInfoSchema = z.object({
   hours: z.string().optional(),
 });
 
-export async function upsertShopInfo(input: unknown): Promise<ActionResult> {
+export async function upsertShopInfoImpl(input: unknown): Promise<ActionResult> {
   await requireAdmin();
   const parsed = shopInfoSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
@@ -653,4 +740,8 @@ export async function upsertShopInfo(input: unknown): Promise<ActionResult> {
 
   revalidatePath("/settings/shop-info");
   return { ok: true, message: "บันทึกข้อมูลร้านเรียบร้อย" };
+}
+
+export async function upsertShopInfo(input: unknown): Promise<ActionResult> {
+  return localizeActionResult(await upsertShopInfoImpl(input));
 }

@@ -101,7 +101,7 @@ export function FleaTickManager({
   review: ReviewPet[];
   isAdmin: boolean;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [open, setOpen] = useState(false);
@@ -213,7 +213,7 @@ export function FleaTickManager({
                     </div>
                     <div className="text-sm">
                       <span className="text-muted-foreground">{t.fleaTick.givenLabel}: </span>
-                      {r.givenAt ? formatDate(r.givenAt) : "-"}
+                      {r.givenAt ? formatDate(r.givenAt, locale) : "-"}
                     </div>
                     {r.evidenceUrls.length > 0 && (
                       <div className="flex flex-wrap gap-2 pt-1">
@@ -323,7 +323,7 @@ export function FleaTickManager({
                 {p.note && <div className="text-xs text-muted-foreground">{p.note}</div>}
                 {p.status === "VERIFIED" && p.verifiedByName && p.verifiedAt && (
                   <div className="text-xs text-muted-foreground">
-                    {t.fleaTick.verifiedBy(p.verifiedByName, formatDate(p.verifiedAt))}
+                    {t.fleaTick.verifiedBy(p.verifiedByName, formatDate(p.verifiedAt, locale))}
                   </div>
                 )}
               </div>

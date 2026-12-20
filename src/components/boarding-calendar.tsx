@@ -125,7 +125,6 @@ export function BoardingCalendar(p: Props) {
         d14: "14 วัน",
         month: "ทั้งเดือน",
         all: "ทั้งหมด",
-        rooms: (n: number) => `${n} ห้อง`,
         prevYear: "ปีก่อนหน้า",
         nextYear: "ปีถัดไป",
         pickYear: "เลือกปี",
@@ -139,7 +138,6 @@ export function BoardingCalendar(p: Props) {
         d14: "14 days",
         month: "Month",
         all: "All",
-        rooms: (n: number) => `${n} rooms`,
         prevYear: "Previous year",
         nextYear: "Next year",
         pickYear: "Select year",
@@ -177,8 +175,15 @@ export function BoardingCalendar(p: Props) {
         <HotelTabs active="booking" variant="pastel" />
       </div>
 
-      {/* แถบเลือกปี + เดือน */}
+      {/* แถบเลือกปี + เดือน + น้องหมาและแมวโผล่พิงขอบบนฝั่งขวา */}
       <div className="relative flex flex-col gap-3 rounded-3xl border border-pink-100/80 bg-white px-3 py-2 shadow-[0_2px_10px_rgba(236,72,153,0.05)] md:flex-row md:items-center md:gap-3 md:rounded-full">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/images/boarding-status-pets.png"
+          alt=""
+          aria-hidden
+          className="pointer-events-none absolute right-8 bottom-full z-10 hidden w-[9.5rem] translate-y-[3px] select-none md:block lg:right-12 lg:w-[11rem]"
+        />
         <div className="flex shrink-0 items-center gap-0.5 self-start rounded-full border border-pink-200/80 bg-white p-0.5 md:self-auto">
           <Link href={yearHref(p.year - 1)} aria-label={L.prevYear} className={navBtn}>
             <ChevronLeft className="h-4 w-4" />
@@ -399,7 +404,7 @@ export function BoardingCalendar(p: Props) {
           </thead>
           <tbody>
             {visibleSections.map((section) => (
-              <SectionRows key={section.categoryId} section={section} colCount={colCount} days={p.days} roomsLabel={L.rooms} />
+              <SectionRows key={section.categoryId} section={section} colCount={colCount} days={p.days} />
             ))}
             {visibleSections.length === 0 && (
               <tr>
@@ -419,12 +424,10 @@ function SectionRows({
   section,
   colCount,
   days,
-  roomsLabel,
 }: {
   section: BoardingSection;
   colCount: number;
   days: BoardingDay[];
-  roomsLabel: (n: number) => string;
 }) {
   const dayByDate = new Map(days.map((d) => [d.dateStr, d]));
   const cellBg = (dateStr: string) => {
@@ -440,9 +443,6 @@ function SectionRows({
         <td colSpan={colCount} className="border-y border-pink-100/70 bg-[#fff7fa] p-0">
           <div className="sticky left-0 flex w-fit items-center gap-2 px-4 py-1">
             <span className="text-[11px] font-semibold tracking-wide text-[#e13b83]/80">{section.categoryName}</span>
-            <span className="rounded-full bg-white px-2 py-px text-[10px] font-semibold text-[#e13b83]/80">
-              {roomsLabel(section.roomTypeCount)}
-            </span>
           </div>
         </td>
       </tr>

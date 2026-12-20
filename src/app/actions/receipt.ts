@@ -1,5 +1,7 @@
 "use server";
 
+import { localizeActionResult } from "@/lib/server-messages";
+
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth-helpers";
@@ -89,7 +91,7 @@ function escapeHtml(s: string) {
 }
 
 /** ส่งใบเสร็จเข้าอีเมลลูกค้า */
-export async function emailReceipt(
+export async function emailReceiptImpl(
   input: unknown
 ): Promise<ActionResult & { previewUrl?: string }> {
   await requireUser();
@@ -141,4 +143,8 @@ export async function emailReceipt(
     };
   }
   return { ok: true, message: `ส่งใบเสร็จไปที่ ${email} แล้ว` };
+}
+
+export async function emailReceipt(input: unknown): Promise<ActionResult & { previewUrl?: string }> {
+  return localizeActionResult(await emailReceiptImpl(input));
 }

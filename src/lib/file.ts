@@ -1,12 +1,14 @@
+import type { Locale } from "@/i18n/config";
+
 /** อ่านไฟล์รูปเป็น data URL (เก็บลง DB ตรงๆ — ยังไม่มีระบบ cloud storage) */
-export function fileToDataUrl(file: File, maxBytes = 3 * 1024 * 1024): Promise<string> {
+export function fileToDataUrl(file: File, maxBytes = 3 * 1024 * 1024, locale: Locale = "th"): Promise<string> {
   if (file.size > maxBytes) {
-    return Promise.reject(new Error(`ไฟล์ใหญ่เกินไป (สูงสุด ${Math.round(maxBytes / 1024 / 1024)}MB)`));
+    return Promise.reject(new Error(locale === "en" ? `File is too large (max ${Math.round(maxBytes / 1024 / 1024)}MB)` : `ไฟล์ใหญ่เกินไป (สูงสุด ${Math.round(maxBytes / 1024 / 1024)}MB)`));
   }
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(reader.result as string);
-    reader.onerror = () => reject(reader.error ?? new Error("อ่านไฟล์ไม่สำเร็จ"));
+    reader.onerror = () => reject(reader.error ?? new Error(locale === "en" ? "Could not read the file" : "อ่านไฟล์ไม่สำเร็จ"));
     reader.readAsDataURL(file);
   });
 }
@@ -22,20 +24,20 @@ export function fileToDataUrl(file: File, maxBytes = 3 * 1024 * 1024): Promise<s
  */
 export async function compressImageToDataUrl(
   file: File,
-  { maxSide = 1280, quality = 0.8, maxBytes = 8 * 1024 * 1024 } = {}
+  { maxSide = 1280, quality = 0.8, maxBytes = 8 * 1024 * 1024, locale = "th" as Locale } = {}
 ): Promise<string> {
   if (file.size > maxBytes) {
-    throw new Error(`ไฟล์ใหญ่เกินไป (สูงสุด ${Math.round(maxBytes / 1024 / 1024)}MB)`);
+    throw new Error(locale === "en" ? `File is too large (max ${Math.round(maxBytes / 1024 / 1024)}MB)` : `ไฟล์ใหญ่เกินไป (สูงสุด ${Math.round(maxBytes / 1024 / 1024)}MB)`);
   }
 
-  const original = await fileToDataUrl(file, maxBytes);
+  const original = await fileToDataUrl(file, maxBytes, locale);
   if (!file.type.startsWith("image/")) return original;
 
   try {
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {
       const el = new Image();
       el.onload = () => resolve(el);
-      el.onerror = () => reject(new Error("เปิดรูปไม่สำเร็จ"));
+      el.onerror = () => reject(new Error(locale === "en" ? "Could not open the image" : "เปิดรูปไม่สำเร็จ"));
       el.src = original;
     });
 

@@ -35,6 +35,7 @@ import type { Dictionary } from "@/i18n/dictionaries/th";
 import { formatBaht } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/components/i18n-provider";
+import { catalogLabel } from "@/lib/catalog-label";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -329,6 +330,7 @@ function CategoryChips({
   onChange: (value: string | null) => void;
   t: Dictionary;
 }) {
+  const { locale } = useI18n();
   const chip = (isActive: boolean) =>
     cn(
       "relative flex shrink-0 items-center gap-2.5 rounded-full py-2 pr-5 pl-2.5 text-sm font-medium transition-colors",
@@ -362,7 +364,7 @@ function CategoryChips({
             <span className={iconBubble(active === c)}>
               <Icon className="h-4.5 w-4.5" />
             </span>
-            {c === UNCATEGORIZED ? t.shop.otherCategory : c}
+            {c === UNCATEGORIZED ? t.shop.otherCategory : catalogLabel(c, locale)}
             {underline(active === c)}
           </button>
         );

@@ -1,3 +1,5 @@
+import type { Locale } from "@/i18n/config";
+
 /**
  * ชื่อห้องแบบ "ห้อง A Size S คอกกระจก" บอกตัวเองครบแล้ว ไม่ต้องนำหน้าด้วยชื่อหมวดซ้ำ
  * (หมวดเดียว "ห้องพัก / คอก (ฝากเลี้ยง)") — ห้องแบบเดิมที่ชื่อเป็นแค่เลข/ชื่อสั้นยังแสดงชื่อหมวดนำหน้าเหมือนเดิม
@@ -22,11 +24,11 @@ export function roomDimensionLabel(equipment: string | null | undefined): string
 /**
  * ชื่อห้องย่อยสำหรับแสดงผล — ชื่อที่เป็นตัวเลข เช่น "1" → "ห้อง 1" ส่วนชื่อเฉพาะ เช่น "Private II" ใช้ตามเดิม
  */
-export function roomUnitDisplayName(unitName: string): string {
-  return /^\d+$/.test(unitName.trim()) ? "ห้อง " + unitName.trim() : unitName;
+export function roomUnitDisplayName(unitName: string, locale: Locale = "th"): string {
+  return /^\d+$/.test(unitName.trim()) ? (locale === "en" ? "Room " : "ห้อง ") + unitName.trim() : unitName;
 }
 
 /** ชื่อห้องพร้อมห้องย่อย เช่น "ห้อง A Size S คอกกระจก · ห้อง 1" */
-export function roomWithUnitLabel(roomLabel: string, unitName: string | null | undefined): string {
-  return unitName ? roomLabel + " · " + roomUnitDisplayName(unitName) : roomLabel;
+export function roomWithUnitLabel(roomLabel: string, unitName: string | null | undefined, locale: Locale = "th"): string {
+  return unitName ? roomLabel + " · " + roomUnitDisplayName(unitName, locale) : roomLabel;
 }

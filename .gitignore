@@ -46,3 +46,6 @@ next-env.d.ts
 /prisma/seed-data.json
 /prisma/master-data.json
 /prisma/products.json
+
+# Local dev server logs
+.*.log

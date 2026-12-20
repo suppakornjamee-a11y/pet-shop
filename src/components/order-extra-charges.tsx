@@ -32,7 +32,7 @@ export function OrderExtraCharges({
   /** ชำระเงินครบถ้วนแล้วแก้ไข/เพิ่ม/ลบไม่ได้อีก เพราะยอดที่จ่ายไปแล้วจะไม่ถูกเรียกเก็บเพิ่มอัตโนมัติ */
   canEdit: boolean;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const confirm = useConfirm();
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -117,7 +117,7 @@ export function OrderExtraCharges({
               <div className="font-medium text-amber-700 dark:text-amber-400">{formatBaht(c.amount)}</div>
               <div className="text-muted-foreground">{c.description}</div>
               <div className="text-xs text-muted-foreground/70">
-                {c.createdByName ?? "-"} · {formatDateTime(c.createdAt)}
+                {c.createdByName ?? "-"} · {formatDateTime(c.createdAt, locale)}
               </div>
             </div>
             {canEdit && (

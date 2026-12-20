@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ReceiptText } from "lucide-react";
 import { prisma } from "@/lib/prisma";
-import type { OrderStatus } from "@/generated/prisma/enums";
+import { OrderStatus } from "@/generated/prisma/enums";
 import { requireUser } from "@/lib/auth-helpers";
 import { formatBaht, formatDateTime } from "@/lib/format";
 import { getStatusBadgeInfo } from "@/lib/order-kind";
@@ -31,7 +31,10 @@ export async function OrdersList({
   hotelTabs?: boolean;
 }) {
   const user = await requireUser();
-  const t = getDictionary(await getLocale());
+  const validStatuses = new Set<string>(Object.values(OrderStatus));
+  const activeStatus: OrderStatus | "all" = validStatuses.has(status) ? (status as OrderStatus) : "all";
+  const locale = await getLocale();
+  const t = getDictionary(locale);
 
   const filters: { label: string; value: string }[] = [
     { label: t.orders.filterAll, value: "all" },
@@ -77,7 +80,7 @@ export async function OrdersList({
       orderType: "SERVICE", // กันบิลร้านอาหารหลุดมาปนในลิสต์งานบริการ
       ...dateWhere,
       ...kindWhere,
-      ...(status !== "all" ? { status: status as OrderStatus } : {}),
+      ...(activeStatus !== "all" ? { status: activeStatus } : {}),
     },
     include: {
       customer: true,
@@ -137,7 +140,7 @@ export async function OrdersList({
             }
             nativeButton={false}
             size="sm"
-            variant={status === f.value ? "default" : "outline"}
+            variant={activeStatus === f.value ? "default" : "outline"}
           >
             {f.label}
           </Button>
@@ -175,11 +178,11 @@ export async function OrdersList({
                     {/* วันที่จองคิว = วันที่ลูกค้าจะมาใช้บริการ (โรงแรมคือวันเช็คอิน) แยกจากวันที่ทำรายการ */}
                     {(o.appointmentAt ?? o.checkInAt) && (
                       <div className="truncate text-xs text-muted-foreground">
-                        {t.orders.serviceDateLabel}: {formatDateTime((o.appointmentAt ?? o.checkInAt)!)}
+                        {t.orders.serviceDateLabel}: {formatDateTime((o.appointmentAt ?? o.checkInAt)!, locale)}
                       </div>
                     )}
                     <div className="truncate text-xs text-muted-foreground">
-                      {t.orders.createdDateLabel}: {formatDateTime(o.createdAt)}
+                      {t.orders.createdDateLabel}: {formatDateTime(o.createdAt, locale)}
                     </div>
                   </div>
                   <div className="shrink-0 font-semibold">{formatBaht(o.total)}</div>

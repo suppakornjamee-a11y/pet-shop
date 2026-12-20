@@ -113,7 +113,7 @@ function MultiPhotoUpload({
   onChange: (dataUrls: string[]) => void;
   readOnly?: boolean;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [loading, setLoading] = useState(false);
   const remaining = MAX_PHOTOS - values.length;
 
@@ -122,7 +122,7 @@ function MultiPhotoUpload({
     setLoading(true);
     try {
       const uploaded = await Promise.all(
-        Array.from(files).slice(0, remaining).map((f) => compressImageToDataUrl(f))
+        Array.from(files).slice(0, remaining).map((f) => compressImageToDataUrl(f, { locale }))
       );
       onChange([...values, ...uploaded]);
     } catch (e) {

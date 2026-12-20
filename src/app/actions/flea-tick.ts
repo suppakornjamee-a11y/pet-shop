@@ -1,5 +1,7 @@
 "use server";
 
+import { localizeActionResult } from "@/lib/server-messages";
+
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
@@ -39,7 +41,7 @@ const productSchema = z
  * บันทึกข้อมูลยา — ถ้าแก้ส่วนที่ใช้คำนวณ (ชนิดสัตว์ / ระยะคุ้มครอง) ของยาที่ยืนยันแล้ว
  * สถานะจะกลับเป็น "รอตรวจสอบ" ให้ผู้จัดการตรวจตัวเลขกับฉลากอีกครั้ง
  */
-export async function upsertFleaTickProduct(input: unknown): Promise<ActionResult> {
+export async function upsertFleaTickProductImpl(input: unknown): Promise<ActionResult> {
   await requireAdmin();
   const parsed = productSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
@@ -83,8 +85,12 @@ export async function upsertFleaTickProduct(input: unknown): Promise<ActionResul
   return { ok: true, message: "บันทึกข้อมูลยาเรียบร้อย" };
 }
 
+export async function upsertFleaTickProduct(input: unknown): Promise<ActionResult> {
+  return localizeActionResult(await upsertFleaTickProductImpl(input));
+}
+
 /** ผู้จัดการยืนยันว่าตรวจข้อมูลกับฉลากแล้ว — จากนี้ถึงนำไปคำนวณระยะคุ้มครอง */
-export async function verifyFleaTickProduct(id: string): Promise<ActionResult> {
+export async function verifyFleaTickProductImpl(id: string): Promise<ActionResult> {
   const user = await requireAdmin();
   await prisma.fleaTickProduct.update({
     where: { id },
@@ -94,11 +100,15 @@ export async function verifyFleaTickProduct(id: string): Promise<ActionResult> {
   return { ok: true, message: "ยืนยันข้อมูลยาแล้ว" };
 }
 
+export async function verifyFleaTickProduct(id: string): Promise<ActionResult> {
+  return localizeActionResult(await verifyFleaTickProductImpl(id));
+}
+
 /**
  * พนักงานตรวจหลักฐาน (กล่องยา / ใบเสร็จ / สมุดสัตวแพทย์) แล้วเลือกยาที่ตรงกับหลักฐาน
  * บันทึกว่าใครตรวจ เมื่อไหร่ — เป็นการยืนยันข้อมูลที่บันทึก ไม่ใช่การรับรองว่าปลอดเห็บหมัด
  */
-export async function confirmPetFleaTick(petId: string, productId: string, learnAlias = false): Promise<ActionResult> {
+export async function confirmPetFleaTickImpl(petId: string, productId: string, learnAlias = false): Promise<ActionResult> {
   const user = await requireStaffUser();
   const product = await prisma.fleaTickProduct.findFirst({ where: { id: productId, active: true } });
   if (!product) return { ok: false, error: "กรุณาเลือกยาจากฐานข้อมูล" };
@@ -135,11 +145,15 @@ export async function confirmPetFleaTick(petId: string, productId: string, learn
   };
 }
 
+export async function confirmPetFleaTick(petId: string, productId: string, learnAlias = false): Promise<ActionResult> {
+  return localizeActionResult(await confirmPetFleaTickImpl(petId, productId, learnAlias));
+}
+
 /**
  * พนักงานตรวจข้อมูล/หลักฐานยาเห็บหมัดของออเดอร์นี้แล้ว (ตอนเช็คคิว) — บันทึกว่าใครตรวจเมื่อไหร่ที่สัตว์เลี้ยงและประวัติออเดอร์
  * เป็นการยืนยันข้อมูลที่บันทึกไว้ ไม่ใช่การรับรองว่าปลอดเห็บหมัด
  */
-export async function confirmOrderFleaTick(orderId: string): Promise<ActionResult> {
+export async function confirmOrderFleaTickImpl(orderId: string): Promise<ActionResult> {
   const user = await requireStaffUser();
   const order = await prisma.order.findUnique({
     where: { id: orderId },
@@ -167,8 +181,12 @@ export async function confirmOrderFleaTick(orderId: string): Promise<ActionResul
   return { ok: true, message: "บันทึกผลตรวจยาเห็บหมัดแล้ว" };
 }
 
+export async function confirmOrderFleaTick(orderId: string): Promise<ActionResult> {
+  return localizeActionResult(await confirmOrderFleaTickImpl(orderId));
+}
+
 /** พนักงานขอข้อมูลยาเห็บหมัดเพิ่มจากลูกค้าทาง LINE (เช่น ขอวันที่ให้ยาล่าสุดหรือรูปกล่องยา) — ลูกค้าตอบกลับในแชทร้านตามปกติ */
-export async function requestOrderFleaTickInfo(orderId: string, message: string): Promise<ActionResult> {
+export async function requestOrderFleaTickInfoImpl(orderId: string, message: string): Promise<ActionResult> {
   const user = await requireStaffUser();
   const note = message.trim();
   if (!note) return { ok: false, error: "กรุณาพิมพ์ข้อความถึงลูกค้า" };
@@ -193,4 +211,8 @@ export async function requestOrderFleaTickInfo(orderId: string, message: string)
   });
   revalidatePath(`/orders/${orderId}`);
   return { ok: true, message: "ส่งข้อความถึงลูกค้าแล้ว" };
+}
+
+export async function requestOrderFleaTickInfo(orderId: string, message: string): Promise<ActionResult> {
+  return localizeActionResult(await requestOrderFleaTickInfoImpl(orderId, message));
 }

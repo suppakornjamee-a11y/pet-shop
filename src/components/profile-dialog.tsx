@@ -35,7 +35,7 @@ export function ProfileDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [uploading, setUploading] = useState(false);
@@ -55,7 +55,7 @@ export function ProfileDialog({
     try {
       // ย่อให้เล็กก่อนเก็บเป็น data URL ลงฐานข้อมูลโดยตรง (แนวเดียวกับรูปสินค้า/สัตว์เลี้ยง)
       // รูปโปรไฟล์แสดงแค่ไอคอนกลมเล็กๆ 512px ก็เกินพอ
-      const dataUrl = await compressImageToDataUrl(file, { maxSide: 512, quality: 0.85 });
+      const dataUrl = await compressImageToDataUrl(file, { maxSide: 512, quality: 0.85, locale });
       setForm((prev) => ({ ...prev, avatarUrl: dataUrl }));
     } catch (e) {
       setImageError(e instanceof Error ? e.message : t.profile.uploadFailed);

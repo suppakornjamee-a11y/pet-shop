@@ -1,5 +1,7 @@
 "use server";
 
+import { localizeActionResult } from "@/lib/server-messages";
+
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
@@ -11,7 +13,7 @@ export type ActionResult =
   | { ok: true; id?: string; message?: string }
   | { ok: false; error: string; code?: string };
 
-export async function createCustomerWithPets(input: {
+export async function createCustomerWithPetsImpl(input: {
   customer: unknown;
   pets: unknown;
 }): Promise<ActionResult> {
@@ -43,10 +45,17 @@ export async function createCustomerWithPets(input: {
   return { ok: true, id: created.id, message: "บันทึกข้อมูลลูกค้าเรียบร้อย" };
 }
 
+export async function createCustomerWithPets(input: {
+  customer: unknown;
+  pets: unknown;
+}): Promise<ActionResult> {
+  return localizeActionResult(await createCustomerWithPetsImpl(input));
+}
+
 const petWithOptionalIdSchema = petRegisterSchema.extend({ id: z.string().optional() });
 
 /** แก้ไขข้อมูลเจ้าของ + สัตว์เลี้ยงทั้งหมดพร้อมกัน (ใช้หน้าเดียวกับลงทะเบียน) */
-export async function updateCustomerWithPets(input: {
+export async function updateCustomerWithPetsImpl(input: {
   customerId: string;
   customer: unknown;
   pets: unknown;
@@ -83,7 +92,15 @@ export async function updateCustomerWithPets(input: {
   return { ok: true, id: input.customerId, message: "บันทึกข้อมูลเรียบร้อย" };
 }
 
-export async function addPet(input: {
+export async function updateCustomerWithPets(input: {
+  customerId: string;
+  customer: unknown;
+  pets: unknown;
+}): Promise<ActionResult> {
+  return localizeActionResult(await updateCustomerWithPetsImpl(input));
+}
+
+export async function addPetImpl(input: {
   customerId: string;
   pet: unknown;
 }): Promise<ActionResult> {
@@ -99,7 +116,14 @@ export async function addPet(input: {
   return { ok: true, message: "เพิ่มสัตว์เลี้ยงเรียบร้อย" };
 }
 
-export async function updateCustomer(input: {
+export async function addPet(input: {
+  customerId: string;
+  pet: unknown;
+}): Promise<ActionResult> {
+  return localizeActionResult(await addPetImpl(input));
+}
+
+export async function updateCustomerImpl(input: {
   id: string;
   data: unknown;
 }): Promise<ActionResult> {
@@ -126,7 +150,14 @@ export async function updateCustomer(input: {
   return { ok: true, message: "อัปเดตข้อมูลลูกค้าเรียบร้อย" };
 }
 
-export async function updatePet(input: {
+export async function updateCustomer(input: {
+  id: string;
+  data: unknown;
+}): Promise<ActionResult> {
+  return localizeActionResult(await updateCustomerImpl(input));
+}
+
+export async function updatePetImpl(input: {
   id: string;
   customerId: string;
   pet: unknown;
@@ -144,7 +175,15 @@ export async function updatePet(input: {
   return { ok: true, message: "อัปเดตข้อมูลสัตว์เลี้ยงเรียบร้อย" };
 }
 
-export async function searchCustomers(query: string) {
+export async function updatePet(input: {
+  id: string;
+  customerId: string;
+  pet: unknown;
+}): Promise<ActionResult> {
+  return localizeActionResult(await updatePetImpl(input));
+}
+
+export async function searchCustomersImpl(query: string) {
   await requireUser();
   const q = query.trim();
   return prisma.customer.findMany({
@@ -162,6 +201,10 @@ export async function searchCustomers(query: string) {
   });
 }
 
+export async function searchCustomers(query: string) {
+  return localizeActionResult(await searchCustomersImpl(query));
+}
+
 export type CustomerFilter = {
   query?: string;
   createdVia?: "ALL" | "STAFF" | "LIFF";
@@ -170,7 +213,7 @@ export type CustomerFilter = {
 
 /** รายชื่อลูกค้าสำหรับตารางหน้าประวัติลูกค้า — ค้นหาได้ทั้งชื่อเจ้าของ/ชื่อเล่น/เบอร์โทร/ชื่อสัตว์เลี้ยง
  * แยกจาก searchCustomers ที่ฟอร์มสร้างออเดอร์ใช้อยู่ (คนละรูปแบบข้อมูล จึงไม่แก้ของเดิม) */
-export async function listCustomers(filter: CustomerFilter) {
+export async function listCustomersImpl(filter: CustomerFilter) {
   await requireUser();
   const q = filter.query?.trim() ?? "";
   const conditions = [];
@@ -230,6 +273,10 @@ export async function listCustomers(filter: CustomerFilter) {
   }));
 }
 
+export async function listCustomers(filter: CustomerFilter) {
+  return localizeActionResult(await listCustomersImpl(filter));
+}
+
 /**
  * ข้อมูลลูกค้า + สัตว์เลี้ยงทุกตัว สำหรับ popup ดูประวัติจากหน้ารายละเอียดออเดอร์ (อ่านอย่างเดียว)
  *
@@ -237,7 +284,7 @@ export async function listCustomers(filter: CustomerFilter) {
  * เก็บเป็น data URL ตัวละหลายร้อย KB — ถ้าโหลดมาทุกครั้งที่เปิดออเดอร์ หน้าจะหนักขึ้นทั้งที่ส่วนใหญ่ไม่มีใครกดดู
  * ช่างก็เรียกได้ (requireUser) เพราะข้อมูลนิสัย/อาการแพ้/ข้อควรระวังคือสิ่งที่ช่างต้องรู้ก่อนลงมือ
  */
-export async function getCustomerPreview(customerId: string) {
+export async function getCustomerPreviewImpl(customerId: string) {
   await requireUser();
   const c = await prisma.customer.findUnique({
     where: { id: customerId },
@@ -285,6 +332,10 @@ export async function getCustomerPreview(customerId: string) {
       fleaTickMedicine: p.fleaTickMedicine,
     })),
   };
+}
+
+export async function getCustomerPreview(customerId: string) {
+  return localizeActionResult(await getCustomerPreviewImpl(customerId));
 }
 
 export type CustomerPreview = NonNullable<Awaited<ReturnType<typeof getCustomerPreview>>>;

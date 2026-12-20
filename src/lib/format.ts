@@ -1,3 +1,5 @@
+import type { Locale } from "@/i18n/config";
+
 export function formatBaht(amount: number): string {
   return new Intl.NumberFormat("th-TH", {
     style: "currency",
@@ -18,26 +20,31 @@ export function formatNumber(n: number): string {
  */
 const TIME_ZONE = "Asia/Bangkok";
 
-export function formatDate(date: Date | string): string {
+/** th = ปฏิทินไทย (พ.ศ. ชื่อเดือนไทย) · en = ปฏิทินสากล (ค.ศ. ชื่อเดือนอังกฤษ) — โซนเวลายังเป็นเวลาไทยเสมอ */
+function intlLocaleOf(locale: Locale): string {
+  return locale === "en" ? "en-US" : "th-TH";
+}
+
+export function formatDate(date: Date | string, locale: Locale = "th"): string {
   const d = typeof date === "string" ? new Date(date) : date;
-  return new Intl.DateTimeFormat("th-TH", {
+  return new Intl.DateTimeFormat(intlLocaleOf(locale), {
     dateStyle: "medium",
     timeZone: TIME_ZONE,
   }).format(d);
 }
 
-export function formatDateLong(date: Date | string): string {
+export function formatDateLong(date: Date | string, locale: Locale = "th"): string {
   const d = typeof date === "string" ? new Date(date) : date;
-  return new Intl.DateTimeFormat("th-TH", {
+  return new Intl.DateTimeFormat(intlLocaleOf(locale), {
     dateStyle: "long",
     timeZone: TIME_ZONE,
   }).format(d);
 }
 
 /** วันย่อ + วันที่ + เดือนย่อ + ปี เช่น "ส. 17 ต.ค. 2569" — ใช้กับตั๋วจอง */
-export function formatDateWeekday(date: Date | string): string {
+export function formatDateWeekday(date: Date | string, locale: Locale = "th"): string {
   const d = typeof date === "string" ? new Date(date) : date;
-  return new Intl.DateTimeFormat("th-TH", {
+  return new Intl.DateTimeFormat(intlLocaleOf(locale), {
     weekday: "short",
     day: "numeric",
     month: "short",
@@ -46,9 +53,9 @@ export function formatDateWeekday(date: Date | string): string {
   }).format(d);
 }
 
-export function formatDateTime(date: Date | string): string {
+export function formatDateTime(date: Date | string, locale: Locale = "th"): string {
   const d = typeof date === "string" ? new Date(date) : date;
-  return new Intl.DateTimeFormat("th-TH", {
+  return new Intl.DateTimeFormat(intlLocaleOf(locale), {
     dateStyle: "medium",
     timeStyle: "short",
     timeZone: TIME_ZONE,
@@ -83,9 +90,9 @@ export function ageFromBirthDate(birthDate: Date): { years: number; months: numb
   return { years, months };
 }
 
-export function formatTime(date: Date | string): string {
+export function formatTime(date: Date | string, locale: Locale = "th"): string {
   const d = typeof date === "string" ? new Date(date) : date;
-  return new Intl.DateTimeFormat("th-TH", {
+  return new Intl.DateTimeFormat(intlLocaleOf(locale), {
     timeStyle: "short",
     timeZone: TIME_ZONE,
   }).format(d);

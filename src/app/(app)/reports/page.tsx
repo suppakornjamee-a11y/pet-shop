@@ -24,7 +24,8 @@ function defaultFrom(days: number) {
 
 export default async function ReportsPage(props: PageProps<"/reports">) {
   await requireAdmin();
-  const t = getDictionary(await getLocale());
+  const locale = await getLocale();
+  const t = getDictionary(locale);
   const sp = await props.searchParams;
 
   const rawFrom = typeof sp.from === "string" ? sp.from : undefined;
@@ -138,8 +139,8 @@ export default async function ReportsPage(props: PageProps<"/reports">) {
       <PageHeader
         title={t.reports.title}
         description={t.reports.rangeLabel(
-          formatDate(start),
-          formatDate(new Date(end.getTime() - 1))
+          formatDate(start, locale),
+          formatDate(new Date(end.getTime() - 1), locale)
         )}
         action={<ReportRangePicker from={from} to={to} />}
       />
@@ -215,7 +216,7 @@ export default async function ReportsPage(props: PageProps<"/reports">) {
                 {daily.map((d) => (
                   <TableRow key={d.date}>
                     <TableCell className="px-4 py-2 whitespace-nowrap">
-                      {formatDate(thaiDayRange(d.date).start)}
+                      {formatDate(thaiDayRange(d.date).start, locale)}
                     </TableCell>
                     <TableCell className="px-4 py-2 text-center tabular-nums">{d.count}</TableCell>
                     <TableCell className="px-4 py-2">

@@ -1,5 +1,7 @@
 "use server";
 
+import { localizeActionResult } from "@/lib/server-messages";
+
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
@@ -37,7 +39,7 @@ async function defaultPromptPayAccount() {
  * เงินสด  → บันทึกเป็นชำระแล้วทันที ปิดบิลเป็น COMPLETED พร้อมปริ้นใบเสร็จ
  * พร้อมเพย์ → สร้าง QR ให้ลูกค้าสแกน บิลค้างเป็น PENDING_PAYMENT จนพนักงานยืนยันสลิป
  */
-export async function createShopOrder(
+export async function createShopOrderImpl(
   input: unknown
 ): Promise<ActionResult & { orderId?: string }> {
   const user = await requireUser();
@@ -140,4 +142,8 @@ export async function createShopOrder(
     message: isCash ? "เปิดบิลและรับเงินเรียบร้อย" : "เปิดบิลเรียบร้อย รอลูกค้าสแกนจ่าย",
     orderId: order.id,
   };
+}
+
+export async function createShopOrder(input: unknown): Promise<ActionResult & { orderId?: string }> {
+  return localizeActionResult(await createShopOrderImpl(input));
 }

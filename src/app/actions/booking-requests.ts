@@ -1,5 +1,7 @@
 "use server";
 
+import { localizeActionResult } from "@/lib/server-messages";
+
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireStaffUser } from "@/lib/auth-helpers";
@@ -20,7 +22,7 @@ function revalidateRequestViews(orderIds: string[]) {
   revalidatePath("/calendar-other");
 }
 
-export async function cancelBookingRequest(requestId: string, reason: string): Promise<ActionResult> {
+export async function cancelBookingRequestImpl(requestId: string, reason: string): Promise<ActionResult> {
   const user = await requireStaffUser();
   const note = reason.trim();
   if (!note) return { ok: false, error: "กรุณาระบุเหตุผลที่ยกเลิก" };
@@ -42,4 +44,8 @@ export async function cancelBookingRequest(requestId: string, reason: string): P
 
   revalidateRequestViews(orderIds);
   return { ok: true, message: "ยกเลิกคำขอจองแล้ว" };
+}
+
+export async function cancelBookingRequest(requestId: string, reason: string): Promise<ActionResult> {
+  return localizeActionResult(await cancelBookingRequestImpl(requestId, reason));
 }

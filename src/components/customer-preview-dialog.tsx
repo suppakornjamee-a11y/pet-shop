@@ -140,7 +140,7 @@ export function PreviewBody({
   highlightPetId: string | null;
   onZoom: (src: string) => void;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [petId, setPetId] = useState<string | null>(
     highlightPetId && data.pets.some((p) => p.id === highlightPetId)
       ? highlightPetId
@@ -181,7 +181,7 @@ export function PreviewBody({
               {data.phone}
             </span>
             <span>
-              {t.customerPreview.memberSince(formatDate(data.createdAt))}
+              {t.customerPreview.memberSince(formatDate(data.createdAt, locale))}
             </span>
           </DialogDescription>
           {(data.createdVia === "LIFF" || data.lineLinked) && (
@@ -271,6 +271,7 @@ function PetCard({
   t: T;
   onZoom: (src: string) => void;
 }) {
+  const { locale } = useI18n();
   const age = pet.birthDate ? ageFromBirthDate(new Date(pet.birthDate)) : null;
   const allergies = allergyText(pet.allergies);
   const aggressive = allergyText(pet.aggressiveNotes);
@@ -306,7 +307,7 @@ function PetCard({
         {pet.birthDate && (
           <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
             <CalendarHeart className="h-3.5 w-3.5" />
-            {plain(t.register.birthDateLabel)} {formatDate(pet.birthDate)}
+            {plain(t.register.birthDateLabel)} {formatDate(pet.birthDate, locale)}
           </div>
         )}
       </div>
@@ -487,6 +488,7 @@ function DateTile({
   extra?: string | null;
   t: T;
 }) {
+  const { locale } = useI18n();
   return (
     <div className="rounded-xl border bg-muted/30 p-3">
       <div className="text-[0.6875rem] leading-snug text-muted-foreground">
@@ -498,7 +500,7 @@ function DateTile({
           !date && "text-muted-foreground",
         )}
       >
-        {date ? formatDate(date) : t.customerPreview.notRecorded}
+        {date ? formatDate(date, locale) : t.customerPreview.notRecorded}
       </div>
       {extra && (
         <div className="truncate text-xs text-muted-foreground">{extra}</div>

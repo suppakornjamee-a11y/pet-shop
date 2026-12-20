@@ -93,7 +93,7 @@ const pillTriggerClass =
   "h-11! w-full gap-2 rounded-full border-pink-100 bg-white pr-4 pl-4 text-sm shadow-none hover:bg-pink-50/40 sm:w-44 [&_svg]:text-primary";
 
 export function CustomerTable({ initial }: { initial: CustomerRow[] }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [query, setQuery] = useState("");
   const [createdVia, setCreatedVia] = useState<NonNullable<CustomerFilter["createdVia"]>>("ALL");
   const [species, setSpecies] = useState<NonNullable<CustomerFilter["species"]>>("ALL");
@@ -254,7 +254,7 @@ export function CustomerTable({ initial }: { initial: CustomerRow[] }) {
                     {c.visitCount}
                   </TableCell>
                   <TableCell className="px-4 py-2.5 text-center text-muted-foreground">
-                    {c.lastVisitAt ? formatDate(c.lastVisitAt) : "-"}
+                    {c.lastVisitAt ? formatDate(c.lastVisitAt, locale) : "-"}
                   </TableCell>
                   <TableCell className="px-4 py-2.5 text-center">
                     <Link

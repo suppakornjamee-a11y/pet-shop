@@ -86,7 +86,17 @@ function pageNumbers(page: number, totalPages: number): number[] {
 }
 
 /** ตารางสถานะการจองโรงแรม (/orders/boarding) — ค้นหา/ส่งออก CSV/แบ่งหน้า ฝั่ง client จากรายการที่เซิร์ฟเวอร์โหลดมาแล้ว (เรียงใหม่สุดก่อน) */
-export function BoardingStatusTable({ rows, fileDate }: { rows: BoardingStatusRow[]; fileDate: string }) {
+export function BoardingStatusTable({
+  rows,
+  fileDate,
+  title,
+  subtitle,
+}: {
+  rows: BoardingStatusRow[];
+  fileDate: string;
+  title: string;
+  subtitle: string;
+}) {
   const { t, locale } = useI18n();
   const en = locale === "en";
   const L = {
@@ -162,33 +172,39 @@ export function BoardingStatusTable({ rows, fileDate }: { rows: BoardingStatusRo
 
   return (
     <>
-      {/* แถบค้นหา + ส่งออกข้อมูล */}
-      <div className="flex flex-col gap-3 px-4 pt-1 pb-4 sm:flex-row sm:items-center sm:px-5">
-        <div className="relative flex-1">
-          <Search className="absolute top-1/2 left-4 h-4.5 w-4.5 -translate-y-1/2 text-muted-foreground/70" />
-          <Input
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              setPage(1);
-            }}
-            placeholder={L.search}
-            aria-label={L.search}
-            className="h-11 rounded-full border-pink-100 bg-white pr-4 pl-11 shadow-none"
-          />
+      {/* หัวการ์ดตาราง + ช่องค้นหา + ปุ่มส่งออกข้อมูล */}
+      <div className="flex flex-col gap-3 border-b border-pink-200/60 bg-gradient-to-r from-[#ffd6e7] via-[#ffe3ef] to-[#ffedf5] px-5 py-4 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
+        <div className="min-w-0">
+          <h1 className="text-xl font-bold text-foreground">{title}</h1>
+          <p className="text-sm text-foreground/70">{subtitle}</p>
         </div>
-        <button
-          type="button"
-          onClick={exportCsv}
-          disabled={filtered.length === 0}
-          className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#f05294] to-[#e1307c] px-6 text-sm font-semibold text-white shadow-[0_4px_12px_rgba(225,48,124,0.25)] transition-opacity hover:opacity-90 disabled:opacity-50"
-        >
-          <Download className="h-4 w-4" aria-hidden />
-          {L.exportData}
-        </button>
+
+        <div className="flex w-full flex-col gap-2.5 sm:flex-row sm:items-center lg:w-auto lg:shrink-0">
+          <div className="relative flex-1 lg:w-[320px] xl:w-[380px]">
+            <Search className="absolute top-1/2 left-4 h-4.5 w-4.5 -translate-y-1/2 text-muted-foreground/70" />
+            <Input
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setPage(1);
+              }}
+              aria-label={L.search}
+              className="h-10 rounded-full border-pink-200/80 bg-white pr-4 pl-11 shadow-none"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={exportCsv}
+            disabled={filtered.length === 0}
+            className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#f05294] to-[#e1307c] px-5 text-sm font-semibold text-white shadow-[0_4px_12px_rgba(225,48,124,0.25)] transition-opacity hover:opacity-90 disabled:opacity-50"
+          >
+            <Download className="h-4 w-4" aria-hidden />
+            {L.exportData}
+          </button>
+        </div>
       </div>
 
-      <div className="overflow-x-auto px-3 sm:px-4">
+      <div className="overflow-x-auto px-3 pt-4 sm:px-4">
         <Table>
           <TableHeader className="[&_tr]:border-b-0">
             <TableRow className="bg-[#fff3f7] hover:bg-[#fff3f7]">

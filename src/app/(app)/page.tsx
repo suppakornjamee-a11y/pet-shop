@@ -7,6 +7,7 @@ import { getStatusBadgeInfo, getOrderKind } from "@/lib/order-kind";
 import { getLocale } from "@/i18n/get-locale";
 import { getDictionary } from "@/i18n/get-dictionary";
 import type { Dictionary } from "@/i18n/dictionaries/th";
+import type { Locale } from "@/i18n/config";
 import { PageHeader } from "@/components/page-header";
 import { OrderStatusBadges } from "@/components/order-status-badges";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -29,7 +30,7 @@ import { loadStaffAlerts, type StaffAlert } from "@/lib/staff-alerts";
 import { isValidDateStr, thaiDayRange, toThaiDateStr } from "@/lib/slots";
 
 /** ข้อความ/ไอคอนของแต่ละรายการแจ้งเตือนบนการ์ด "แจ้งเตือน" */
-function alertView(t: Dictionary, it: StaffAlert) {
+function alertView(t: Dictionary, it: StaffAlert, locale: Locale) {
   switch (it.kind) {
     case "FLEA_TICK":
       return {
@@ -41,7 +42,7 @@ function alertView(t: Dictionary, it: StaffAlert) {
           it.overdueDays === 0
             ? t.notifications.fleaDueToday(it.petName ?? "")
             : t.notifications.fleaOverdue(it.petName ?? "", it.overdueDays),
-        detail: [it.customerName, t.notifications.fleaDueOn(formatDate(`${it.dueDate}T00:00:00+07:00`))]
+        detail: [it.customerName, t.notifications.fleaDueOn(formatDate(`${it.dueDate}T00:00:00+07:00`, locale))]
           .filter(Boolean)
           .join(" · "),
       };
@@ -63,7 +64,7 @@ function alertView(t: Dictionary, it: StaffAlert) {
         iconColor: isSlip ? "text-emerald-600" : "text-primary",
         label: isSlip ? t.notifications.slipLabel : t.notifications.queueLabel,
         title: [it.customerName || t.common.walkInCustomer, it.petName].filter(Boolean).join(" · "),
-        detail: `${it.code} · ${formatDateTime(new Date(it.at))}`,
+        detail: `${it.code} · ${formatDateTime(new Date(it.at), locale)}`,
       };
     }
   }
@@ -217,7 +218,7 @@ export default async function DashboardPage(props: PageProps<"/">) {
   ]);
   const alerts = staffAlerts.items;
 
-  const dateLabel = formatDate(startOfDay);
+  const dateLabel = formatDate(startOfDay, locale);
   const shortDay = new Intl.DateTimeFormat(locale === "th" ? "th-TH" : "en-US", {
     weekday: "short",
     day: "numeric",
@@ -425,7 +426,7 @@ export default async function DashboardPage(props: PageProps<"/">) {
                   return (
                     <li key={ev.id} className="flex gap-3">
                       <span className="w-12 shrink-0 pt-0.5 text-sm font-medium tabular-nums">
-                        {formatTime(ev.time)}
+                        {formatTime(ev.time, locale)}
                       </span>
                       <div className="flex flex-col items-center">
                         <span
@@ -509,7 +510,7 @@ export default async function DashboardPage(props: PageProps<"/">) {
                         </Avatar>
                         <div className="min-w-0 flex-1">
                           <div className="truncate text-sm text-foreground/70">
-                            {shortDay.format(b.time)} • {formatTime(b.time)}
+                            {shortDay.format(b.time)} • {formatTime(b.time, locale)}
                           </div>
                           <div className="truncate text-[15px] font-semibold">
                             {info.category} – {b.name}
@@ -548,7 +549,7 @@ export default async function DashboardPage(props: PageProps<"/">) {
             ) : (
               <ul className="max-h-[26rem] divide-y divide-pink-100 overflow-y-auto dark:divide-border">
                 {alerts.map((it) => {
-                  const view = alertView(t, it);
+                  const view = alertView(t, it, locale);
                   const RowIcon = view.icon;
                   return (
                     <li key={it.key}>
@@ -645,11 +646,11 @@ export default async function DashboardPage(props: PageProps<"/">) {
                       </div>
                       {(o.appointmentAt ?? o.checkInAt) && (
                         <div className="truncate text-xs text-muted-foreground">
-                          {t.orders.serviceDateLabel}: {formatDateTime((o.appointmentAt ?? o.checkInAt)!)}
+                          {t.orders.serviceDateLabel}: {formatDateTime((o.appointmentAt ?? o.checkInAt)!, locale)}
                         </div>
                       )}
                       <div className="truncate text-xs text-muted-foreground">
-                        {t.orders.createdDateLabel}: {formatDateTime(o.createdAt)}
+                        {t.orders.createdDateLabel}: {formatDateTime(o.createdAt, locale)}
                       </div>
                     </div>
                     <div className="shrink-0 font-semibold">{formatBaht(o.total)}</div>

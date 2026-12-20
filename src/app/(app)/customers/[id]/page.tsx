@@ -48,7 +48,8 @@ export default async function CustomerDetailPage(props: PageProps<"/customers/[i
   const totalSpent = completedOrders.reduce((sum, o) => sum + o.total, 0);
   const visitCount = completedOrders.length;
   const lastVisit = completedOrders[0]?.createdAt;
-  const t = getDictionary(await getLocale());
+  const locale = await getLocale();
+  const t = getDictionary(locale);
 
   // เตือนตรวจเห็บ/หมัดก่อนจอง
   const petsNeedingFleaCheck = customer.pets.filter((pet) => isFleaTickCheckStale(pet.lastFleaTickAt));
@@ -57,7 +58,7 @@ export default async function CustomerDetailPage(props: PageProps<"/customers/[i
     <div className="mx-auto max-w-5xl space-y-6">
       <PageHeader
         title={t.customers.customerNameWithTitle(customer.name)}
-        description={t.customers.customerSince(formatDate(customer.createdAt))}
+        description={t.customers.customerSince(formatDate(customer.createdAt, locale))}
         action={
           <Button
             render={<Link href={`/customers/${customer.id}/edit`} />}
@@ -71,7 +72,7 @@ export default async function CustomerDetailPage(props: PageProps<"/customers/[i
 
       <div className="space-y-2">
         <div className="flex items-center gap-1 text-xs text-muted-foreground">
-          <History className="h-3 w-3" /> {t.customers.lastEdited(formatDateTime(customer.updatedAt))}
+          <History className="h-3 w-3" /> {t.customers.lastEdited(formatDateTime(customer.updatedAt, locale))}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <LineConnectButton linked={!!customer.lineUserId} linkUrl={buildLineLinkUrl(customer.id)} />
@@ -168,7 +169,7 @@ export default async function CustomerDetailPage(props: PageProps<"/customers/[i
                   </div>
                   <div>
                     <div className="text-lg font-bold">
-                      {lastVisit ? formatDate(lastVisit) : "-"}
+                      {lastVisit ? formatDate(lastVisit, locale) : "-"}
                     </div>
                     <div className="text-xs text-muted-foreground">{t.customers.lastVisit}</div>
                   </div>
@@ -207,7 +208,7 @@ export default async function CustomerDetailPage(props: PageProps<"/customers/[i
                             </span>
                           </div>
                           <div className="text-xs text-muted-foreground">
-                            {formatDateTime(o.createdAt)}
+                            {formatDateTime(o.createdAt, locale)}
                           </div>
                         </div>
                         <div className="shrink-0 font-semibold">{formatBaht(o.total)}</div>

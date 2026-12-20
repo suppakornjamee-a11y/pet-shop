@@ -8,13 +8,14 @@ import { removeOrderItem } from "@/app/actions/orders";
 import { formatBaht } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/components/i18n-provider";
+import { orderItemDisplayName } from "@/lib/order-item-label";
 import { useConfirm } from "@/components/confirm-provider";
 
 type Item = { id: string; name: string; quantity: number; unitPrice: number; subtotal: number };
 
 /** แถวรายการในตารางออเดอร์ — ลบรายการได้เมื่อ canEdit (ยอดคงเหลือยังไม่ชำระ) */
 export function OrderItemsRows({ items, canEdit }: { items: Item[]; canEdit: boolean }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const confirm = useConfirm();
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -35,7 +36,7 @@ export function OrderItemsRows({ items, canEdit }: { items: Item[]; canEdit: boo
     <>
       {items.map((it) => (
         <tr key={it.id}>
-          <td className="px-3 py-2">{it.name}</td>
+          <td className="px-3 py-2">{orderItemDisplayName(it.name, locale)}</td>
           <td className="px-3 py-2 text-center">{it.quantity}</td>
           <td className="px-3 py-2 text-right">{formatBaht(it.unitPrice)}</td>
           <td className="px-3 py-2 text-right font-medium">
