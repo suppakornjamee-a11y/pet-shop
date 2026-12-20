@@ -8,6 +8,7 @@ import { addDaysThai, thaiDayRange } from "@/lib/slots";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { ThaiDatePicker } from "@/components/thai-date-picker";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -266,20 +267,20 @@ function RoomPicker({
             <div className="space-y-1.5">
               <Label className="text-xs text-muted-foreground">{t.orders.form.checkInLabel}</Label>
               <div className="grid grid-cols-[1fr_auto] gap-2">
-                <Input type="date" className="min-w-0" value={draft.date} min={todayStr()} onChange={(e) => onCheckIn(e.target.value)} />
+                <ThaiDatePicker className="min-w-0" value={draft.date} min={todayStr()} clearable={false} onChange={(v) => v && onCheckIn(v)} />
                 <Input type="time" className="w-28" value={draft.checkInTime} onChange={(e) => set({ checkInTime: e.target.value })} />
               </div>
             </div>
             <div className="space-y-1.5">
               <Label className="text-xs text-muted-foreground">{t.orders.form.checkOutLabel}</Label>
               <div className="grid grid-cols-[1fr_auto] gap-2">
-                <Input
-                  type="date"
+                <ThaiDatePicker
                   className="min-w-0"
                   value={draft.checkOutDate}
                   min={draft.date}
                   disabled={perVisit}
-                  onChange={(e) => set({ checkOutDate: e.target.value })}
+                  clearable={false}
+                  onChange={(v) => v && set({ checkOutDate: v })}
                 />
                 <Input type="time" className="w-28" value={draft.checkOutTime} onChange={(e) => set({ checkOutTime: e.target.value })} />
               </div>

@@ -59,10 +59,23 @@ export async function OrdersList({
             : { queueType: "OTHER" as const }),
         };
 
+  // โรงแรมกรองตามช่วงวันเข้าพักที่ครอบคลุมวันที่เลือก (ตรงกับตารางหน้า /boarding)
+  // ส่วนคิวอาบน้ำ/บริการอื่นยังกรองตามวันที่สร้างออเดอร์เหมือนเดิม
+  const dateWhere =
+    queueType === "BOARDING"
+      ? {
+          OR: [
+            { checkInAt: { lt: end }, checkOutAt: { gt: start } },
+            { checkInAt: { gte: start, lt: end } },
+            { checkInAt: null, createdAt: { gte: start, lt: end } },
+          ],
+        }
+      : { createdAt: { gte: start, lt: end } };
+
   const orders = await prisma.order.findMany({
     where: {
       orderType: "SERVICE", // กันบิลร้านอาหารหลุดมาปนในลิสต์งานบริการ
-      createdAt: { gte: start, lt: end },
+      ...dateWhere,
       ...kindWhere,
       ...(status !== "all" ? { status: status as OrderStatus } : {}),
     },

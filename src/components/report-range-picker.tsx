@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useI18n } from "@/components/i18n-provider";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { ThaiDatePicker } from "@/components/thai-date-picker";
 import { addDaysThai, toThaiDateStr } from "@/lib/slots";
 
 /** เลือกช่วงวันที่ของรายงาน — เก็บไว้ใน query string จะได้แชร์ลิงก์/รีเฟรชแล้วช่วงเดิมยังอยู่ */
@@ -38,21 +38,22 @@ export function ReportRangePicker({ from, to }: { from: string; to: string }) {
         {t.reports.thisMonth}
       </Button>
 
-      <Input
-        type="date"
+      <ThaiDatePicker
         value={from}
         max={to}
-        onChange={(e) => go(e.target.value, to)}
-        className="w-[150px]"
+        onChange={(v) => v && go(v, to)}
+        clearable={false}
+        className="w-[148px]"
         aria-label={t.reports.fromLabel}
       />
       <span className="text-sm text-muted-foreground">–</span>
-      <Input
-        type="date"
+      <ThaiDatePicker
         value={to}
         min={from}
-        onChange={(e) => go(from, e.target.value)}
-        className="w-[150px]"
+        onChange={(v) => v && go(from, v)}
+        clearable={false}
+        align="end"
+        className="w-[148px]"
         aria-label={t.reports.toLabel}
       />
     </div>

@@ -32,6 +32,7 @@ import { roomUnitDisplayName } from "@/lib/room-label";
 import { SpeciesIcon } from "@/components/species-icon";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ThaiDatePicker } from "@/components/thai-date-picker";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
@@ -818,12 +819,12 @@ export function OrderForm({
             </CardHeader>
             <CardContent>
               <div className="grid grid-cols-[1fr_auto] gap-2 sm:max-w-sm">
-                <Input
-                  type="date"
+                <ThaiDatePicker
                   className="min-w-0"
                   value={queueDate}
                   min={isEdit ? undefined : todayThaiStr()}
-                  onChange={(e) => setQueueDate(e.target.value)}
+                  clearable={false}
+                  onChange={(v) => v && setQueueDate(v)}
                 />
                 <Input
                   type="time"
@@ -1047,16 +1048,16 @@ export function OrderForm({
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div>
                     <div className="grid grid-cols-[1fr_auto] gap-2">
-                      <div className="flex h-8 min-w-0 items-center gap-1.5 rounded-lg border border-input bg-transparent pr-1 pl-2.5 transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 has-[input:disabled]:bg-input/50 has-[input:disabled]:opacity-50 dark:bg-input/30 dark:has-[input:disabled]:bg-input/80">
+                      <div className="flex h-8 min-w-0 items-center gap-1.5 rounded-lg border border-input bg-transparent pr-1 pl-2.5 transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 has-[button:disabled]:bg-input/50 has-[button:disabled]:opacity-50 dark:bg-input/30 dark:has-[button:disabled]:bg-input/80">
                         <span aria-hidden="true" className="shrink-0 text-xs text-muted-foreground">
                           {t.orders.form.checkInLabel}
                         </span>
-                        <Input
-                          type="date"
-                          className="h-full min-w-0 flex-1 rounded-none border-0 bg-transparent px-0 focus-visible:border-0 focus-visible:ring-0 disabled:bg-transparent disabled:opacity-100 dark:bg-transparent dark:disabled:bg-transparent"
+                        <ThaiDatePicker
+                          className="h-full min-w-0 flex-1 rounded-none border-0 bg-transparent px-0 hover:bg-transparent focus-visible:border-0 focus-visible:ring-0 disabled:bg-transparent disabled:opacity-100 dark:bg-transparent dark:disabled:bg-transparent"
                           aria-label={t.orders.form.checkInLabel}
                           value={checkInDate}
-                          onChange={(e) => onCheckInDateChange(e.target.value)}
+                          clearable={false}
+                          onChange={(v) => v && onCheckInDateChange(v)}
                         />
                       </div>
                       <Input
@@ -1070,18 +1071,18 @@ export function OrderForm({
                   </div>
                   <div>
                     <div className="grid grid-cols-[1fr_auto] gap-2">
-                      <div className="flex h-8 min-w-0 items-center gap-1.5 rounded-lg border border-input bg-transparent pr-1 pl-2.5 transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 has-[input:disabled]:bg-input/50 has-[input:disabled]:opacity-50 dark:bg-input/30 dark:has-[input:disabled]:bg-input/80">
+                      <div className="flex h-8 min-w-0 items-center gap-1.5 rounded-lg border border-input bg-transparent pr-1 pl-2.5 transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 has-[button:disabled]:bg-input/50 has-[button:disabled]:opacity-50 dark:bg-input/30 dark:has-[button:disabled]:bg-input/80">
                         <span aria-hidden="true" className="shrink-0 text-xs text-muted-foreground">
                           {t.orders.form.checkOutLabel}
                         </span>
-                        <Input
-                          type="date"
-                          className="h-full min-w-0 flex-1 rounded-none border-0 bg-transparent px-0 focus-visible:border-0 focus-visible:ring-0 disabled:bg-transparent disabled:opacity-100 dark:bg-transparent dark:disabled:bg-transparent"
+                        <ThaiDatePicker
+                          className="h-full min-w-0 flex-1 rounded-none border-0 bg-transparent px-0 hover:bg-transparent focus-visible:border-0 focus-visible:ring-0 disabled:bg-transparent disabled:opacity-100 dark:bg-transparent dark:disabled:bg-transparent"
                           aria-label={t.orders.form.checkOutLabel}
                           value={checkOutDate}
                           min={checkInDate}
                           disabled={isPerVisit}
-                          onChange={(e) => setCheckOutDate(e.target.value)}
+                          clearable={false}
+                          onChange={(v) => v && setCheckOutDate(v)}
                         />
                       </div>
                       <Input

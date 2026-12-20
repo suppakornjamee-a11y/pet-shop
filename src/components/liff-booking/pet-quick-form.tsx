@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { MedicineNameField, fitsSpecies } from "@/components/medicine-name-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ThaiDatePicker } from "@/components/thai-date-picker";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { declarationError, fleaDataOf, type FleaFieldIds } from "./flea-validation";
@@ -375,14 +376,12 @@ export function PetFields({
         </div>
         <div className="space-y-1.5">
           <Label htmlFor={id("birth")}>{t.liffBook.birthDate}</Label>
-          <Input
+          <ThaiDatePicker
             id={id("birth")}
-            type="date"
-            lang="en-GB"
             max={todayStr()}
             className={cn(FIELD, bad("birth") && INVALID)}
             value={pet.birthDate}
-            onChange={(e) => set({ birthDate: e.target.value })}
+            onChange={(v) => set({ birthDate: v })}
           />
           {age && <p className="text-xs text-muted-foreground">{t.liffBook.age(age.years, age.months)}</p>}
         </div>
@@ -450,14 +449,12 @@ export function PetFields({
           </div>
           <div className="space-y-1.5">
             <Label htmlFor={id("flea-date")}>{t.liffBook.fleaDate}</Label>
-            <Input
+            <ThaiDatePicker
               id={id("flea-date")}
-              type="date"
-              lang="en-GB"
               max={todayStr()}
               className={cn(FIELD, bad("flea-date") && INVALID)}
               value={pet.lastFleaTickDate}
-              onChange={(e) => set({ lastFleaTickDate: e.target.value })}
+              onChange={(v) => set({ lastFleaTickDate: v })}
             />
           </div>
         </div>

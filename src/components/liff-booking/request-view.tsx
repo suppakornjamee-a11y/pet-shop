@@ -17,6 +17,7 @@ import { SpeciesIcon } from "@/components/species-icon";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { ThaiDatePicker } from "@/components/thai-date-picker";
 import { Label } from "@/components/ui/label";
 import { SlotPicker } from "./item-detail";
 import { newItemDraft, type ItemDraft } from "./cart";
@@ -423,19 +424,19 @@ function RequestBody({ requestId, initialOrderId }: { requestId: string; initial
                 <div className="space-y-1.5">
                   <Label className="text-xs text-muted-foreground">{t.orders.form.checkInLabel}</Label>
                   <div className="grid grid-cols-[1fr_auto] gap-2">
-                    <Input type="date" className="min-w-0" min={todayStr()} value={draft.date} onChange={(e) => setDraft({ date: e.target.value })} />
+                    <ThaiDatePicker className="min-w-0" min={todayStr()} value={draft.date} clearable={false} onChange={(v) => v && setDraft({ date: v })} />
                     <Input type="time" className="w-28" value={draft.checkInTime} onChange={(e) => setDraft({ checkInTime: e.target.value })} />
                   </div>
                 </div>
                 <div className="space-y-1.5">
                   <Label className="text-xs text-muted-foreground">{t.orders.form.checkOutLabel}</Label>
                   <div className="grid grid-cols-[1fr_auto] gap-2">
-                    <Input
-                      type="date"
+                    <ThaiDatePicker
                       className="min-w-0"
                       min={draft.date}
                       value={draft.checkOutDate}
-                      onChange={(e) => setDraft({ checkOutDate: e.target.value })}
+                      clearable={false}
+                      onChange={(v) => v && setDraft({ checkOutDate: v })}
                     />
                     <Input type="time" className="w-28" value={draft.checkOutTime} onChange={(e) => setDraft({ checkOutTime: e.target.value })} />
                   </div>

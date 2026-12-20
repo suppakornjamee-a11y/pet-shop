@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { todayThaiStr } from "@/lib/slots";
-import { Input } from "@/components/ui/input";
+import { ThaiDatePicker } from "@/components/thai-date-picker";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/components/i18n-provider";
 
@@ -32,11 +32,12 @@ export function DateFilter({
 
   return (
     <div className="flex items-center gap-2">
-      <Input
-        type="date"
+      <ThaiDatePicker
         value={value}
-        onChange={(e) => router.push(buildHref(e.target.value))}
-        className="w-[180px]"
+        onChange={(v) => v && router.push(buildHref(v))}
+        clearable={false}
+        align="end"
+        className="w-[155px]"
       />
       {value !== todayThaiStr() && (
         <Button variant="outline" size="sm" onClick={() => router.push(buildHref())}>

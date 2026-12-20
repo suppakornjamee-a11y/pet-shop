@@ -23,6 +23,7 @@ import { useI18n } from "@/components/i18n-provider";
 import { useConfirm } from "@/components/confirm-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ThaiDatePicker } from "@/components/thai-date-picker";
 import { Label } from "@/components/ui/label";
 import {
   Dialog,
@@ -522,10 +523,10 @@ export function HolidayManager({ holidays }: { holidays: Holiday[] }) {
             </div>
             <div className="space-y-2">
               <Label>{h.dateLabel} *</Label>
-              <Input
-                type="date"
+              <ThaiDatePicker
                 value={form.date}
-                onChange={(e) => setForm({ ...form, date: e.target.value })}
+                onChange={(v) => setForm({ ...form, date: v })}
+                clearable={false}
               />
             </div>
             {form.kind === "SPECIAL" && (

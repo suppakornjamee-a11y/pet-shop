@@ -13,6 +13,7 @@ import { toThaiDateStr } from "@/lib/slots";
 import { ageFromBirthDate } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ThaiDatePicker } from "@/components/thai-date-picker";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -255,12 +256,10 @@ function FleaTickFields({
         <Label className="flex items-center gap-1">
           <Bug className="h-3.5 w-3.5" /> {t.orders.form.lastFleaTickDateLabel}
         </Label>
-        <Input
-          type="date"
-          lang="en-GB"
+        <ThaiDatePicker
           max={toThaiDateStr(new Date())}
           value={pet.lastFleaTickDate}
-          onChange={(e) => onChange({ lastFleaTickDate: e.target.value })}
+          onChange={(v) => onChange({ lastFleaTickDate: v })}
           disabled={readOnly}
         />
       </div>
@@ -587,11 +586,10 @@ export function RegisterForm({
             </div>
             <div className="space-y-2">
               <Label>{t.register.birthDateLabel}</Label>
-              <Input
-                type="date"
-                lang="en-GB"
+              <ThaiDatePicker
                 value={pet.birthDate}
-                onChange={(e) => updatePet(i, { birthDate: e.target.value })}
+                max={toThaiDateStr(new Date())}
+                onChange={(v) => updatePet(i, { birthDate: v })}
                 required
                 disabled={readOnly}
               />
@@ -655,11 +653,9 @@ export function RegisterForm({
               <Label className="flex items-center gap-1">
                 <Syringe className="h-3.5 w-3.5" /> {t.register.vaccine5in1Label}
               </Label>
-              <Input
-                type="date"
-                lang="en-GB"
+              <ThaiDatePicker
                 value={pet.vaccine5in1Date}
-                onChange={(e) => updatePet(i, { vaccine5in1Date: e.target.value })}
+                onChange={(v) => updatePet(i, { vaccine5in1Date: v })}
                 disabled={readOnly}
               />
             </div>
@@ -667,11 +663,9 @@ export function RegisterForm({
               <Label className="flex items-center gap-1">
                 <Syringe className="h-3.5 w-3.5" /> {t.register.rabiesVaccineLabel}
               </Label>
-              <Input
-                type="date"
-                lang="en-GB"
+              <ThaiDatePicker
                 value={pet.rabiesVaccineDate}
-                onChange={(e) => updatePet(i, { rabiesVaccineDate: e.target.value })}
+                onChange={(v) => updatePet(i, { rabiesVaccineDate: v })}
                 disabled={readOnly}
               />
             </div>

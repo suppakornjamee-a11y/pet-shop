@@ -2,11 +2,12 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import type { OrderStatus } from "@/generated/prisma/enums";
 import { orderStatusColor } from "@/lib/labels";
 import { cn } from "@/lib/utils";
 import { HotelTabs } from "@/components/hotel-tabs";
+import { PawPrint, Sparkle } from "@/components/dashboard-illustrations";
 import { SpeciesIcon } from "@/components/species-icon";
 import {
   DropdownMenu,
@@ -160,28 +161,36 @@ export function BoardingCalendar(p: Props) {
   const monthMode = p.view === "month";
 
   const navBtn =
-    "flex h-9 w-9 items-center justify-center rounded-lg text-primary transition-colors hover:bg-primary/10";
+    "flex h-8 w-8 items-center justify-center rounded-full text-[#e13b83] transition-colors hover:bg-pink-50";
 
   return (
-    <div className="mx-auto max-w-[1400px]">
-      <div className="mb-7 flex">
-        <HotelTabs active="booking" />
+    <div className="relative mx-auto max-w-[1400px]">
+      {/* ลายตกแต่งชมพูจาง ๆ ด้านบน (ไม่รับคลิก) */}
+      <div aria-hidden className="pointer-events-none absolute -top-3 right-4 hidden h-16 w-72 select-none lg:block">
+        <PawPrint className="absolute top-1 right-6 h-8 w-8 rotate-12 text-primary/15" />
+        <PawPrint className="absolute top-7 right-28 h-5 w-5 -rotate-12 text-primary/10" />
+        <Sparkle className="absolute top-0 right-20 h-3.5 w-3.5 text-pink-300/80" />
+        <Sparkle className="absolute top-9 right-44 h-2.5 w-2.5 text-pink-300/70" />
+      </div>
+
+      <div className="relative mb-5 flex">
+        <HotelTabs active="booking" variant="pastel" />
       </div>
 
       {/* แถบเลือกปี + เดือน */}
-      <div className="flex flex-col gap-3 rounded-2xl border bg-card p-3 shadow-sm md:flex-row md:items-center md:gap-4">
-        <div className="flex shrink-0 items-center gap-1.5 self-start rounded-xl border border-primary/15 bg-primary/5 p-1 md:self-auto">
+      <div className="relative flex flex-col gap-3 rounded-3xl border border-pink-100/80 bg-white px-3 py-2 shadow-[0_2px_10px_rgba(236,72,153,0.05)] md:flex-row md:items-center md:gap-3 md:rounded-full">
+        <div className="flex shrink-0 items-center gap-0.5 self-start rounded-full border border-pink-200/80 bg-white p-0.5 md:self-auto">
           <Link href={yearHref(p.year - 1)} aria-label={L.prevYear} className={navBtn}>
             <ChevronLeft className="h-4 w-4" />
           </Link>
           <DropdownMenu>
             <DropdownMenuTrigger
               aria-label={L.pickYear}
-              className="flex h-9 items-center gap-1.5 rounded-lg border bg-card px-3 text-base font-bold outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50"
+              className="flex h-8 items-center gap-1.5 rounded-full px-2.5 text-base font-bold text-foreground outline-none hover:bg-pink-50 focus-visible:ring-3 focus-visible:ring-ring/50"
             >
-              <span className="text-xs font-medium text-muted-foreground">{L.year}</span>
+              <CalendarDays className="h-4 w-4 text-[#e13b83]" aria-hidden />
+              <span className="sr-only">{L.year}</span>
               {yearLabel(p.year)}
-              <ChevronDown className="h-3.5 w-3.5 text-primary" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="center" className="min-w-28">
               {p.yearOptions.map((y) => (
@@ -200,7 +209,7 @@ export function BoardingCalendar(p: Props) {
           </Link>
         </div>
 
-        <div className="hidden h-9 w-px bg-border md:block" />
+        <div className="hidden h-8 w-px bg-pink-100 md:block" />
 
         <div className="grid flex-1 grid-cols-6 gap-1.5 md:grid-cols-12">
           {L.months.map((label, i) => {
@@ -213,10 +222,10 @@ export function BoardingCalendar(p: Props) {
                 href={href(`${p.year}-${pad2(m)}-01`, p.view)}
                 aria-current={active ? "date" : undefined}
                 className={cn(
-                  "relative flex h-10 items-center justify-center rounded-xl border text-sm font-medium transition-colors",
+                  "relative flex h-9 items-center justify-center rounded-full border text-sm font-medium transition-colors",
                   active
-                    ? "border-primary bg-primary font-bold text-primary-foreground shadow-sm"
-                    : "bg-card text-foreground/80 hover:border-primary/40 hover:bg-primary/5"
+                    ? "border-transparent bg-gradient-to-r from-[#f05294] to-[#e1307c] font-semibold text-white shadow-sm"
+                    : "border-pink-100 bg-white text-foreground/80 hover:border-pink-200 hover:bg-pink-50"
                 )}
               >
                 {label}
@@ -224,7 +233,7 @@ export function BoardingCalendar(p: Props) {
                   <span
                     className={cn(
                       "absolute bottom-1 left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full",
-                      active ? "bg-primary-foreground" : "bg-primary"
+                      active ? "bg-white" : "bg-[#ef5a97]"
                     )}
                   />
                 )}
@@ -239,35 +248,36 @@ export function BoardingCalendar(p: Props) {
         <div className="flex flex-wrap items-center gap-2">
           <Link
             href={todayHref}
-            className="flex h-9 items-center gap-1.5 rounded-xl border bg-card px-3.5 text-sm font-semibold text-primary transition-colors hover:bg-primary/5"
+            className="flex h-9 items-center gap-1.5 rounded-full border border-pink-200/80 bg-pink-50/70 px-3.5 text-sm font-semibold text-primary transition-colors hover:bg-pink-100/70"
           >
             <CalendarDays className="h-4 w-4" />
             {L.today}
           </Link>
-          <div className="flex h-9 items-center overflow-hidden rounded-xl border bg-card">
+          <div className="flex h-9 items-center rounded-full border border-pink-100/90 bg-white px-1 shadow-xs">
             <Link
               href={href(p.prevStart, p.view)}
               aria-label={L.prev}
-              className="flex h-9 w-9 items-center justify-center bg-primary/5 text-primary hover:bg-primary/10"
+              className="flex h-7 w-7 items-center justify-center rounded-full text-[#e13b83] transition-colors hover:bg-pink-50"
             >
               <ChevronLeft className="h-4 w-4" />
             </Link>
-            <span className="px-4 text-sm font-semibold whitespace-nowrap">{p.rangeLabel}</span>
+            <CalendarDays className="ml-1.5 h-4 w-4 text-[#e13b83]" aria-hidden />
+            <span className="px-3 text-sm font-semibold whitespace-nowrap">{p.rangeLabel}</span>
             <Link
               href={href(p.nextStart, p.view)}
               aria-label={L.next}
-              className="flex h-9 w-9 items-center justify-center bg-primary/5 text-primary hover:bg-primary/10"
+              className="flex h-7 w-7 items-center justify-center rounded-full text-[#e13b83] transition-colors hover:bg-pink-50"
             >
               <ChevronRight className="h-4 w-4" />
             </Link>
           </div>
         </div>
-        <div className="flex h-9 items-center rounded-xl bg-primary/10 p-1">
+        <div className="flex h-9 items-center rounded-full border border-pink-100/90 bg-white p-1 shadow-xs">
           <Link
             href={href(p.start, "14d")}
             className={cn(
-              "flex h-7 items-center rounded-lg px-3.5 text-xs font-semibold transition-colors",
-              !monthMode ? "bg-card text-primary shadow-sm" : "text-muted-foreground hover:text-primary"
+              "flex h-7 items-center rounded-full px-3.5 text-xs font-semibold transition-colors",
+              !monthMode ? "bg-pink-50 font-bold text-[#e13b83]" : "text-muted-foreground hover:text-[#e13b83]"
             )}
           >
             {L.d14}
@@ -275,8 +285,8 @@ export function BoardingCalendar(p: Props) {
           <Link
             href={href(monthViewStart, "month")}
             className={cn(
-              "flex h-7 items-center rounded-lg px-3.5 text-xs font-semibold transition-colors",
-              monthMode ? "bg-card text-primary shadow-sm" : "text-muted-foreground hover:text-primary"
+              "flex h-7 items-center rounded-full px-3.5 text-xs font-semibold transition-colors",
+              monthMode ? "bg-pink-50 font-bold text-[#e13b83]" : "text-muted-foreground hover:text-[#e13b83]"
             )}
           >
             {L.month}
@@ -301,8 +311,8 @@ export function BoardingCalendar(p: Props) {
                 className={cn(
                   "flex h-8 items-center gap-1.5 rounded-full border px-3.5 text-xs font-medium transition-colors",
                   on
-                    ? "border-primary/40 bg-primary/15 font-bold text-primary"
-                    : "bg-card text-foreground/80 hover:border-primary/30 hover:bg-primary/5"
+                    ? "border-pink-200 bg-pink-50 font-semibold text-primary"
+                    : "border-pink-100/90 bg-white text-foreground/80 shadow-xs hover:border-pink-200 hover:bg-pink-50/40"
                 )}
               >
                 {c.name}
@@ -321,7 +331,7 @@ export function BoardingCalendar(p: Props) {
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
           {LEGEND.map((s) => (
             <span key={s} className="inline-flex items-center gap-1.5">
-              <span className={cn("h-3 w-3 rounded border", orderStatusColor[s])} />
+              <span className={cn("h-2.5 w-2.5 rounded-full border", orderStatusColor[s])} />
               {legendLabels[s]}
             </span>
           ))}
@@ -329,32 +339,45 @@ export function BoardingCalendar(p: Props) {
       </div>
 
       {/* ตารางคิวห้องพัก */}
-      <div className="mt-3 overflow-x-auto rounded-2xl border bg-card shadow-sm">
-        <table className={cn("w-full border-collapse text-sm", monthMode && "min-w-[1900px]")}>
+      <div className="mt-3 overflow-x-auto rounded-3xl border border-pink-100/90 bg-white shadow-[0_4px_20px_rgba(236,72,153,0.06)]">
+        <table className={cn("w-full table-fixed border-collapse text-sm", monthMode ? "min-w-[1900px]" : "min-w-[1192px]")}>
+          <colgroup>
+            <col className="w-[240px]" />
+            {p.days.map((d) => (
+              <col key={d.dateStr} />
+            ))}
+          </colgroup>
           <thead>
             <tr>
-              <th className="sticky left-0 top-0 z-30 w-[250px] min-w-[230px] border-r border-b bg-card px-4 py-2 text-left text-xs font-semibold text-muted-foreground">
+              <th className="sticky left-0 top-0 z-30 w-[240px] border-r border-b border-pink-100/60 bg-white px-4 py-2 text-left text-xs font-semibold text-muted-foreground">
                 {p.roomColumnHeader}
               </th>
               {p.days.map((d) => (
                 <th
                   key={d.dateStr}
                   className={cn(
-                    "sticky top-0 z-20 border-b px-1 py-2 text-center text-xs font-medium",
+                    "sticky top-0 z-20 border-b border-pink-100/60 px-0.5 py-1 text-center text-xs font-medium",
                     monthMode ? "min-w-[52px]" : "min-w-[68px]",
-                    d.isToday
-                      ? "bg-primary text-primary-foreground"
-                      : d.isWeekend
-                        ? "bg-primary/5 text-primary"
-                        : "bg-card text-muted-foreground"
+                    d.isWeekend && !d.isToday ? "bg-[#fff5f8] text-[#e13b83]" : "bg-white text-muted-foreground"
                   )}
                 >
+                  <div
+                    className={cn(
+                      "flex flex-col items-center rounded-2xl px-1 py-1.5",
+                      d.isToday && "mx-0.5 bg-gradient-to-b from-[#f0629e] to-[#e13b83] text-white shadow-sm"
+                    )}
+                  >
                   <div className={cn(!d.isToday && !d.isWeekend && "text-muted-foreground")}>{d.weekday}</div>
-                  <div className={cn("text-base leading-tight font-bold", !d.isToday && !d.isWeekend && "text-foreground")}>
+                  <div
+                    className={cn(
+                      "text-base leading-tight font-bold",
+                      d.isToday ? "text-white" : !d.isWeekend && "text-foreground"
+                    )}
+                  >
                     {d.day}
                   </div>
                   {d.isToday ? (
-                    <div className="mt-0.5 h-3.5 text-[10px] leading-[14px] font-semibold">{L.today}</div>
+                    <div className="mt-0.5 h-3.5 text-[10px] leading-[14px] font-semibold text-white">{L.today}</div>
                   ) : (
                     <div className="mt-0.5 flex h-3.5 items-center justify-center gap-1 text-[9px] leading-none font-normal text-muted-foreground/80">
                       {d.dogs > 0 && (
@@ -369,6 +392,7 @@ export function BoardingCalendar(p: Props) {
                       )}
                     </div>
                   )}
+                  </div>
                 </th>
               ))}
             </tr>
@@ -405,18 +429,18 @@ function SectionRows({
   const dayByDate = new Map(days.map((d) => [d.dateStr, d]));
   const cellBg = (dateStr: string) => {
     const d = dayByDate.get(dateStr);
-    if (d?.isToday) return "bg-primary/[0.07]";
-    if (d?.isWeekend) return "bg-primary/[0.03]";
-    return "bg-card";
+    if (d?.isToday) return "bg-[#fff3f7]/70";
+    if (d?.isWeekend) return "bg-[#fff8fa]/60";
+    return "bg-white";
   };
 
   return (
     <>
       <tr>
-        <td colSpan={colCount} className="border-y border-primary/15 bg-primary/10 p-0">
-          <div className="sticky left-0 flex w-fit items-center gap-2 px-4 py-1.5">
-            <span className="text-xs font-bold tracking-wide text-primary">{section.categoryName}</span>
-            <span className="rounded-full bg-card px-2 py-px text-[10px] font-semibold text-primary">
+        <td colSpan={colCount} className="border-y border-pink-100/70 bg-[#fff7fa] p-0">
+          <div className="sticky left-0 flex w-fit items-center gap-2 px-4 py-1">
+            <span className="text-[11px] font-semibold tracking-wide text-[#e13b83]/80">{section.categoryName}</span>
+            <span className="rounded-full bg-white px-2 py-px text-[10px] font-semibold text-[#e13b83]/80">
               {roomsLabel(section.roomTypeCount)}
             </span>
           </div>
@@ -428,19 +452,19 @@ function SectionRows({
           return (
             <tr key={`type-${room.roomId}`}>
               <td
-                className="sticky left-0 z-10 border-r border-b border-primary/10 bg-primary/[0.04] px-3 py-1.5 align-middle"
+                className="sticky left-0 z-10 border-r border-b border-pink-100/60 bg-[#fff3f7] px-3 py-1.5 align-middle"
               >
                 <div className="flex items-center gap-2.5">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-xs font-extrabold text-primary">
-                    {room.letter}
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-pink-200/75 text-[#e13b83]">
+                    <PawPrint className="h-3.5 w-3.5" />
                   </span>
                   <div className="min-w-0">
-                    <span className="text-xs font-semibold whitespace-nowrap">{stripRoomPrefix(room.name)}</span>
+                    <span className="text-xs font-bold whitespace-nowrap">{stripRoomPrefix(room.name)}</span>
                   </div>
                 </div>
               </td>
               {days.map((d) => (
-                <td key={d.dateStr} className={cn("border-r border-b border-primary/10", cellBg(d.dateStr), "bg-primary/[0.04]")} />
+                <td key={d.dateStr} className="border-r border-b border-pink-100/60 bg-[#fff3f7]" />
               ))}
             </tr>
           );
@@ -473,20 +497,20 @@ function SectionRows({
               {laneIndex === 0 && (
                 <td
                   rowSpan={lanes.length}
-                  className="sticky left-0 z-10 border-r border-b bg-card px-3 py-2 align-middle"
+                  className="sticky left-0 z-10 border-r border-b border-pink-100/60 bg-white px-3 py-2 align-middle"
                 >
                   {isUnit ? (
                     <div className="flex items-center gap-2 py-0.5 pl-9">
-                      <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary/50" />
+                      <span className="h-2 w-2 shrink-0 rounded-full bg-[#ef5a97]" />
                       <span className="text-xs font-medium whitespace-nowrap">{room.name}</span>
                     </div>
                   ) : (
                     <div className="flex items-center gap-2.5">
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-sm font-extrabold text-primary">
-                        {room.letter}
+                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-pink-200/75 text-[#e13b83]">
+                        <PawPrint className="h-3.5 w-3.5" />
                       </span>
                       <div className="min-w-0">
-                        <div className="text-xs font-semibold whitespace-nowrap">{stripRoomPrefix(room.name)}</div>
+                        <div className="text-xs font-bold whitespace-nowrap">{stripRoomPrefix(room.name)}</div>
                       </div>
                     </div>
                   )}
@@ -496,7 +520,7 @@ function SectionRows({
                 seg.kind === "empty" ? (
                   <td
                     key={seg.dateStr}
-                    className={cn("border-r p-0.5", last && "border-b", cellBg(seg.dateStr))}
+                    className={cn("border-r border-pink-100/60 p-0.5", last && "border-b", cellBg(seg.dateStr))}
                   >
                     {!(isUnit && coveredDays.has(seg.dateStr)) && (
                       <Link
@@ -511,7 +535,7 @@ function SectionRows({
                   <td
                     key={seg.startDateStr}
                     colSpan={seg.days}
-                    className={cn("border-r p-1", last && "border-b", cellBg(seg.startDateStr))}
+                    className={cn("border-r border-pink-100/60 p-1", last && "border-b", cellBg(seg.startDateStr))}
                   >
                     <Link
                       href={`/orders/${seg.orderId}`}
