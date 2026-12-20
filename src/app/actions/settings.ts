@@ -305,7 +305,10 @@ export async function upsertRoomCategory(input: unknown): Promise<ActionResult> 
 
   try {
     if (id) {
-      await prisma.roomCategory.update({ where: { id }, data });
+      // ไม่แตะ active ตอนแก้ไข — หมวดเดิมที่ปิดใช้งานไว้ต้องไม่ถูกเปิดกลับเองจากการกดบันทึก
+      const { active, ...updateData } = data;
+      void active;
+      await prisma.roomCategory.update({ where: { id }, data: updateData });
     } else {
       await prisma.roomCategory.create({ data });
     }
@@ -359,7 +362,10 @@ export async function upsertRoom(input: unknown): Promise<ActionResult> {
 
   try {
     if (id) {
-      await prisma.room.update({ where: { id }, data });
+      // ไม่แตะ active ตอนแก้ไข — ห้องเดิมที่ปิดใช้งานไว้ต้องไม่ถูกเปิดกลับเองจากการกดบันทึก
+      const { active, ...updateData } = data;
+      void active;
+      await prisma.room.update({ where: { id }, data: updateData });
     } else {
       await prisma.room.create({ data });
     }

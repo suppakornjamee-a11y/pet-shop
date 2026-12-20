@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, CalendarDays, ChevronRight, Heart, ReceiptText } from "lucide-react";
+import { ArrowRight, Bell, Cake, CalendarClock, CalendarDays, ChevronRight, Pill, Receipt, ReceiptText } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { cn } from "@/lib/utils";
 import { formatDate, formatBaht, formatDateTime, formatTime } from "@/lib/format";
@@ -25,7 +25,49 @@ import {
   Sparkle,
 } from "@/components/dashboard-illustrations";
 import { requireStaffUser } from "@/lib/auth-helpers";
+import { loadStaffAlerts, type StaffAlert } from "@/lib/staff-alerts";
 import { isValidDateStr, thaiDayRange, toThaiDateStr } from "@/lib/slots";
+
+/** ข้อความ/ไอคอนของแต่ละรายการแจ้งเตือนบนการ์ด "แจ้งเตือน" */
+function alertView(t: Dictionary, it: StaffAlert) {
+  switch (it.kind) {
+    case "FLEA_TICK":
+      return {
+        icon: Pill,
+        iconBg: "bg-amber-100 dark:bg-amber-950",
+        iconColor: "text-amber-600",
+        label: t.notifications.fleaLabel,
+        title:
+          it.overdueDays === 0
+            ? t.notifications.fleaDueToday(it.petName ?? "")
+            : t.notifications.fleaOverdue(it.petName ?? "", it.overdueDays),
+        detail: [it.customerName, t.notifications.fleaDueOn(formatDate(`${it.dueDate}T00:00:00+07:00`))]
+          .filter(Boolean)
+          .join(" · "),
+      };
+    case "BIRTHDAY":
+      return {
+        icon: Cake,
+        iconBg: "bg-pink-100 dark:bg-pink-950",
+        iconColor: "text-pink-500",
+        label: t.notifications.birthdayLabel,
+        title: t.notifications.birthdayToday(it.petName ?? ""),
+        detail: it.customerName,
+      };
+    case "SLIP":
+    case "QUEUE": {
+      const isSlip = it.kind === "SLIP";
+      return {
+        icon: isSlip ? Receipt : CalendarClock,
+        iconBg: isSlip ? "bg-emerald-100 dark:bg-emerald-950" : "bg-pink-100 dark:bg-pink-950",
+        iconColor: isSlip ? "text-emerald-600" : "text-primary",
+        label: isSlip ? t.notifications.slipLabel : t.notifications.queueLabel,
+        title: [it.customerName || t.common.walkInCustomer, it.petName].filter(Boolean).join(" · "),
+        detail: `${it.code} · ${formatDateTime(new Date(it.at))}`,
+      };
+    }
+  }
+}
 
 const SCHEDULE_LIMIT = 4;
 const UPCOMING_LIMIT = 3;
@@ -129,6 +171,7 @@ export default async function DashboardPage(props: PageProps<"/">) {
     todayEventOrders,
     upcomingBoarding,
     upcomingQueue,
+    staffAlerts,
   ] = await Promise.all([
     prisma.order.findMany({
       where: activeFilter ? STAT_FILTERS[activeFilter] : { createdAt: dayRange },
@@ -170,7 +213,9 @@ export default async function DashboardPage(props: PageProps<"/">) {
       orderBy: { appointmentAt: "asc" },
       take: 20,
     }),
+    loadStaffAlerts(user),
   ]);
+  const alerts = staffAlerts.items;
 
   const dateLabel = formatDate(startOfDay);
   const shortDay = new Intl.DateTimeFormat(locale === "th" ? "th-TH" : "en-US", {
@@ -206,25 +251,25 @@ export default async function DashboardPage(props: PageProps<"/">) {
     {
       href: "/boarding",
       label: t.nav.boardingCalendar,
-      icon: <QuickBedIcon className="h-16 w-24" />,
+      icon: <QuickBedIcon className="h-11 w-16" />,
       bg: "from-[#FAD0DF] to-[#F5B0C9]",
     },
     {
       href: "/calendar",
       label: t.nav.queueCalendar,
-      icon: <QuickScissorsIcon className="h-16 w-24" />,
+      icon: <QuickScissorsIcon className="h-11 w-16" />,
       bg: "from-[#F4DAF7] to-[#E8BCEF]",
     },
     {
       href: "/shop?tab=pet",
-      label: t.shop.tabShop,
-      icon: <QuickBagIcon className="h-16 w-16" />,
+      label: t.dashboard.quickPetShop,
+      icon: <QuickBagIcon className="h-11 w-11" />,
       bg: "from-[#FBD8E4] to-[#F7C0D4]",
     },
     {
       href: "/shop?tab=human",
-      label: t.shop.tabCafe,
-      icon: <QuickCupIcon className="h-16 w-16" />,
+      label: t.dashboard.quickRestaurant,
+      icon: <QuickCupIcon className="h-11 w-11" />,
       bg: "from-[#FDE7EE] to-[#F9D0DD]",
     },
   ];
@@ -330,34 +375,32 @@ export default async function DashboardPage(props: PageProps<"/">) {
         })}
       </div>
 
-      {/* ทางลัด: จองโรงแรม / จองอาบน้ำ / คาเฟ่สัตว์ / คาเฟ่คน */}
-      <div className="mt-5 grid grid-cols-2 gap-4 xl:grid-cols-4">
+      {/* ทางลัด: จองโรงแรม / จองอาบน้ำ / เพ็ทช็อป / ร้านอาหาร — การ์ดแนวนอนเตี้ยลงครึ่งหนึ่ง */}
+      <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {quickActions.map((a) => (
           <Link
             key={a.href}
             href={a.href}
             className={cn(
-              "group relative flex min-h-40 flex-col justify-between gap-4 overflow-hidden rounded-3xl bg-gradient-to-br p-5 shadow-[0_8px_24px_-12px_rgb(236_72_153/0.5)] transition-transform hover:-translate-y-0.5 dark:border dark:from-card dark:to-card",
+              "group relative flex min-h-20 items-center gap-3 overflow-hidden rounded-3xl bg-gradient-to-br px-4 py-3.5 shadow-[0_8px_24px_-12px_rgb(236_72_153/0.5)] transition-transform hover:-translate-y-0.5 dark:border dark:from-card dark:to-card",
               a.bg
             )}
           >
-            <PawPrint className="pointer-events-none absolute top-5 right-6 h-8 w-8 rotate-12 text-white/50" />
-            <PawPrint className="pointer-events-none absolute top-[52%] right-[30%] h-6 w-6 -rotate-12 text-white/40" />
-            <Sparkle className="pointer-events-none absolute top-8 right-[34%] h-3.5 w-3.5 text-white/80" />
-            {a.icon}
-            <div className="flex items-end justify-between gap-3">
-              <span className="text-lg leading-tight font-bold text-[#3B1F2E] sm:text-xl dark:text-foreground">
-                {a.label}
-              </span>
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white shadow-md transition-transform group-hover:translate-x-0.5 dark:bg-background">
-                <ChevronRight className="h-5 w-5" />
-              </span>
-            </div>
+            <PawPrint className="pointer-events-none absolute top-2.5 right-16 h-6 w-6 rotate-12 text-white/50" />
+            <PawPrint className="pointer-events-none absolute right-24 bottom-2 h-4 w-4 -rotate-12 text-white/40" />
+            <Sparkle className="pointer-events-none absolute top-3 right-28 h-3 w-3 text-white/80" />
+            <span className="relative flex h-12 w-[4.5rem] shrink-0 items-center justify-center">{a.icon}</span>
+            <span className="relative min-w-0 flex-1 truncate text-lg leading-tight font-bold text-[#3B1F2E] dark:text-foreground">
+              {a.label}
+            </span>
+            <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white shadow-md transition-transform group-hover:translate-x-0.5 dark:bg-background">
+              <ChevronRight className="h-5 w-5" />
+            </span>
           </Link>
         ))}
       </div>
 
-      {/* การ์ดทักทายจำกัดความกว้าง ภาพจะได้คงสัดส่วนตามมอค ไม่ถูกยืดจนตัดหัวน้องหมาบนจอกว้าง */}
+      {/* แถวล่าง: ตารางงานวันนี้ / การจองที่จะถึงนี้ / แจ้งเตือน */}
       <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-2 2xl:grid-cols-[1fr_1.2fr_20rem]">
         {/* ตารางงานของวัน — ไทม์ไลน์เรียงตามเวลา */}
         <Card className="rounded-3xl">
@@ -484,21 +527,59 @@ export default async function DashboardPage(props: PageProps<"/">) {
           </CardContent>
         </Card>
 
-        {/* การ์ดทักทาย — พื้นหลังคือการ์ดจากมอค (ลบข้อความภาษาอังกฤษออกแล้ว) วางข้อความตามภาษาที่เลือกทับตำแหน่งเดิม */}
-        <div className="relative aspect-[363/357] overflow-hidden rounded-3xl bg-[#fed1e0] shadow-[0_8px_24px_-12px_rgb(236_72_153/0.5)]">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/images/greeting-card.webp"
-            alt=""
-            className="absolute inset-0 h-full w-full object-cover object-right-bottom"
-          />
-          <div className="relative flex items-start gap-3 px-[7%] pt-[8%]">
-            <p className="-rotate-[9deg] font-script text-[1.95rem] leading-[1.15] whitespace-pre-line text-[#a0275a] [text-shadow:0_2px_6px_rgb(255_255_255/0.85)]">
-              {t.dashboard.greetingTitle}
-            </p>
-            <Heart className="mt-1 h-8 w-8 shrink-0 text-[#e0487f]" strokeWidth={2.4} />
-          </div>
-        </div>
+        {/* แจ้งเตือน — ใช้ข้อมูลชุดเดียวกับกระดิ่งมุมขวาบน (คิวใหม่/สลิป/ยาเห็บหมัด/วันเกิด) */}
+        <Card className="rounded-3xl">
+          <CardHeader className="flex items-center justify-between gap-3 border-b border-pink-100 dark:border-border">
+            <div className="flex items-center gap-3">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-pink-100 text-primary dark:bg-pink-950">
+                <Bell className="h-5 w-5" />
+              </span>
+              <CardTitle className="text-lg font-bold">{t.dashboard.alertsTitle}</CardTitle>
+            </div>
+            {alerts.length > 0 && (
+              <span className="flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-primary px-2 text-xs font-semibold text-primary-foreground tabular-nums">
+                {alerts.length}
+              </span>
+            )}
+          </CardHeader>
+          <CardContent>
+            {alerts.length === 0 ? (
+              <p className="py-6 text-center text-sm text-muted-foreground">{t.dashboard.alertsEmpty}</p>
+            ) : (
+              <ul className="max-h-[26rem] divide-y divide-pink-100 overflow-y-auto dark:divide-border">
+                {alerts.map((it) => {
+                  const view = alertView(t, it);
+                  const RowIcon = view.icon;
+                  return (
+                    <li key={it.key}>
+                      <Link
+                        href={it.href}
+                        className="-mx-2 flex items-start gap-3 rounded-xl px-2 py-3 transition-colors hover:bg-accent/20"
+                      >
+                        <span
+                          className={cn(
+                            "mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full",
+                            view.iconBg
+                          )}
+                        >
+                          <RowIcon className={cn("h-4.5 w-4.5", view.iconColor)} />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="text-xs font-medium text-muted-foreground">{view.label}</div>
+                          <div className="text-[15px] leading-snug font-semibold">{view.title}</div>
+                          {view.detail && (
+                            <div className="truncate text-xs text-muted-foreground">{view.detail}</div>
+                          )}
+                        </div>
+                        <ChevronRight className="mt-2 h-4 w-4 shrink-0 text-muted-foreground" />
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
       </div>
 
       {/* ออเดอร์ของวัน + ชิปกรองตามสถิติ */}

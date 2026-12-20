@@ -306,7 +306,7 @@ export async function getBookableServices(kind: "BATH" | "OTHER" | "BOARDING") {
 /** รายการห้องพักที่เปิดให้จองเอง — ไม่โชว์รุ่น/serial กล้องวงจรปิด (ข้อมูลภายใน) */
 export async function getBookableRooms() {
   return prisma.room.findMany({
-    where: { active: true },
+    where: { active: true, category: { active: true } },
     select: {
       id: true,
       categoryId: true,
@@ -926,6 +926,7 @@ export async function liffRescheduleBookingRequest(idToken: string, requestId: s
       customerId: req.customer.id,
       petId: o.petId,
       roomId: o.roomId,
+      roomUnitId: o.roomUnitId,
       checkInDate: boarding ? c.checkInDate : undefined,
       checkInTime: boarding ? c.checkInTime : undefined,
       checkOutDate: boarding ? c.checkOutDate : undefined,
@@ -956,6 +957,7 @@ export async function liffRescheduleBookingRequest(idToken: string, requestId: s
           appointmentAt: plan.appointmentAt,
           checkInAt: plan.checkInAt,
           checkOutAt: plan.checkOutAt,
+          roomUnitId: plan.roomUnitId,
           nights: plan.nights,
           depositAmount: plan.depositAmount,
           holidaySurcharge: plan.holidaySurcharge,

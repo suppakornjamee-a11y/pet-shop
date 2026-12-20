@@ -227,6 +227,124 @@ async function main() {
     }
   }
 
+  // ----- ห้องเดิม: ปิดใช้งาน (ไม่ลบ) ตามที่ร้านขอ -----
+  const legacyCategoryIds = Object.values(categoryByName).map((c) => c.id);
+  await prisma.roomCategory.updateMany({
+    where: { id: { in: legacyCategoryIds } },
+    data: { active: false },
+  });
+  await prisma.room.updateMany({
+    where: { categoryId: { in: legacyCategoryIds } },
+    data: { active: false },
+  });
+
+  // ----- ห้องใหม่ A–G (ALL ROOM - PAWSOME SPACE) -----
+  // แบ่งเป็น 3 หมวดตามโปสเตอร์ เพื่อให้ dropdown แยกส่วนดูง่าย: "คอกกระจก" / "คอกพลาสติก" / "Private Room (ห้องส่วนตัว)"
+  // ชื่อห้องขึ้นต้นด้วย "ห้อง X ..." → ช่องที่เลือกแสดง "ห้อง B Size M คอกกระจก · ฿50/คืน"
+  // pricePerNight = ค่าห้องเพิ่มต่อคืน (ส่วนราคา Base ตามน้ำหนักเป็นแค่ป้ายแสดงผล ยังไม่คำนวณ)
+  // equipment = ป้ายใต้ช่องเลือกห้อง คั่นด้วยจุลภาค
+  const GLASS = "คอกกระจก";
+  const PLASTIC = "คอกพลาสติก";
+  const PRIVATE = "Private Room (ห้องส่วนตัว)";
+  const groupDefs = [
+    { name: GLASS, sortOrder: 1 },
+    { name: PLASTIC, sortOrder: 2 },
+    { name: PRIVATE, sortOrder: 3 },
+  ];
+  const groupByName: Record<string, { id: string }> = {};
+  for (const g of groupDefs) {
+    groupByName[g.name] = await prisma.roomCategory.upsert({
+      where: { name: g.name },
+      update: { billingUnit: "PER_NIGHT", sortOrder: g.sortOrder, active: true },
+      create: { name: g.name, billingUnit: "PER_NIGHT", sortOrder: g.sortOrder, active: true },
+    });
+  }
+  const BASE_LABEL = "ราคา Base ตามน้ำหนัก";
+  const STAIRS_NOTE = "*ห้องชั้น 2 (ต้องขึ้นบันได)";
+  const newRoomDefs: {
+    name: string;
+    group: string;
+    sortOrder: number;
+    previousNames: string[]; // ชื่อเดิมของห้องนี้ (ถ้ามี ให้เปลี่ยนชื่อ/ย้ายหมวดแทนการสร้างใหม่)
+    size: "SMALL" | "MEDIUM" | "LARGE" | "XLARGE";
+    pricePerNight: number;
+    pills: string[];
+  }[] = [
+    { name: "ห้อง A Size S คอกกระจก", group: GLASS, sortOrder: 1, previousNames: [], size: "SMALL", pricePerNight: 0, pills: ["ขนาด 91x85x87 CM", BASE_LABEL, "*ไม่แนะนำสำหรับน้องสุนัข ที่มีน้ำหนักเกิน 9 kg."] },
+    { name: "ห้อง B Size M คอกกระจก", group: GLASS, sortOrder: 2, previousNames: [], size: "MEDIUM", pricePerNight: 50, pills: ["ขนาด 125x90x90 CM", BASE_LABEL] },
+    { name: "ห้อง C Size L คอกกระจก", group: GLASS, sortOrder: 3, previousNames: [], size: "LARGE", pricePerNight: 100, pills: ["ขนาด 140x140x115 CM", BASE_LABEL] },
+    { name: "ห้อง D Size XL คอกกระจก", group: GLASS, sortOrder: 4, previousNames: [], size: "XLARGE", pricePerNight: 150, pills: ["ขนาด 240x140x115 CM", BASE_LABEL] },
+    // คอกพลาสติก E แยกเป็น Size M กับ Size L (หมายเหตุเดียวกัน) — ห้องรวมเดิม "ห้อง E คอกพลาสติก M/L Size" ถูกเปลี่ยนชื่อเป็น Size M
+    { name: "ห้อง E คอกพลาสติก Size M", group: PLASTIC, sortOrder: 1, previousNames: ["ห้อง E คอกพลาสติก M/L Size"], size: "MEDIUM", pricePerNight: 150, pills: ["ขนาด 126x95x60 CM", BASE_LABEL, "*ไม่แนะนำสำหรับน้องสุนัข ที่ชอบการกระโดด"] },
+    { name: "ห้อง E คอกพลาสติก Size L", group: PLASTIC, sortOrder: 2, previousNames: [], size: "LARGE", pricePerNight: 150, pills: ["ขนาด 152x103x75 CM", BASE_LABEL, "*ไม่แนะนำสำหรับน้องสุนัข ที่ชอบการกระโดด"] },
+    { name: "ห้อง F VIP (ห้องส่วนตัว)", group: PRIVATE, sortOrder: 1, previousNames: [], size: "LARGE", pricePerNight: 200, pills: ["ขนาด 300x200x250 CM", BASE_LABEL, STAIRS_NOTE] },
+    { name: "ห้อง G VVIP (ห้องส่วนตัวขนาดใหญ่)", group: PRIVATE, sortOrder: 2, previousNames: [], size: "XLARGE", pricePerNight: 300, pills: ["ขนาด 332x473x250 CM", BASE_LABEL, STAIRS_NOTE] },
+  ];
+  // หมวดชั่วคราวจากรอบก่อน (หมวดเดียว หรือแยกทีละตัวอักษร) — ใช้หาห้องเดิมเพื่อคง id แล้วลบทิ้งเมื่อว่าง
+  const TEMP_CATEGORY_NAMES = [
+    "ห้องพัก / คอก (ฝากเลี้ยง)",
+    "S Size คอกกระจก",
+    "M Size คอกกระจก",
+    "L Size คอกกระจก",
+    "XL Size คอกกระจก",
+    "คอกพลาสติก M/L Size",
+    "VIP (ห้องส่วนตัว)",
+    "VVIP (ห้องส่วนตัวขนาดใหญ่)",
+  ];
+  const tempCategories = await prisma.roomCategory.findMany({ where: { name: { in: TEMP_CATEGORY_NAMES } } });
+  const tempCategoryIds = tempCategories.map((c) => c.id);
+  for (const d of newRoomDefs) {
+    const roomData = {
+      categoryId: groupByName[d.group].id,
+      name: d.name,
+      sortOrder: d.sortOrder,
+      size: d.size,
+      pricePerNight: d.pricePerNight,
+      equipment: d.pills.join(","),
+      active: true,
+    };
+    // หาห้องเดิมจากชื่อปัจจุบันหรือชื่อเดิม (ทุกหมวด) เพื่อคง id เดิมไว้ ไม่ให้ order ที่อ้างถึงหลุด
+    const existing = await prisma.room.findFirst({
+      where: { name: { in: [d.name, ...d.previousNames] } },
+      orderBy: { createdAt: "asc" },
+    });
+    if (existing) await prisma.room.update({ where: { id: existing.id }, data: roomData });
+    else await prisma.room.create({ data: roomData });
+  }
+  // ลบหมวดชั่วคราวเมื่อไม่เหลือห้องอยู่ข้างในแล้ว
+  for (const id of tempCategoryIds) {
+    const count = await prisma.room.count({ where: { categoryId: id } });
+    if (count === 0) await prisma.roomCategory.delete({ where: { id } });
+  }
+
+  // ----- ห้องย่อยของห้อง A–G (คอกพลาสติก E ไม่มีห้องย่อย) -----
+  const subRoomDefs: Record<string, string[]> = {
+    "ห้อง A Size S คอกกระจก": ["1", "2", "3", "4", "5", "6", "7", "8", "9"],
+    "ห้อง B Size M คอกกระจก": ["10", "11", "12", "13", "14"],
+    "ห้อง C Size L คอกกระจก": ["1", "2", "5", "6"],
+    "ห้อง D Size XL คอกกระจก": ["3", "4", "7", "8"],
+    "ห้อง E คอกพลาสติก Size M": [],
+    "ห้อง E คอกพลาสติก Size L": [],
+    "ห้อง F VIP (ห้องส่วนตัว)": ["Private I (มีห้องน้ำ)", "Private II"],
+    "ห้อง G VVIP (ห้องส่วนตัวขนาดใหญ่)": ["VVIP (Training)"],
+  };
+  for (const [roomName, units] of Object.entries(subRoomDefs)) {
+    const room = await prisma.room.findFirst({ where: { name: roomName } });
+    if (!room) continue;
+    for (const [i, name] of units.entries()) {
+      await prisma.roomUnit.upsert({
+        where: { roomId_name: { roomId: room.id, name } },
+        update: { sortOrder: i + 1, active: true },
+        create: { roomId: room.id, name, sortOrder: i + 1, active: true },
+      });
+    }
+    // ห้องย่อยที่ไม่อยู่ในรายการแล้ว → ปิดใช้งาน (ไม่ลบ เพื่อไม่ให้ order เดิมอ้างถึงหลุด)
+    await prisma.roomUnit.updateMany({
+      where: { roomId: room.id, name: { notIn: units } },
+      data: { active: false },
+    });
+  }
+
   // ----- Products (pet) -----
   const products = [
     { name: "ขนมสุนัข Jerky", category: "ขนม", price: 50, stockQty: 40, unit: "ซอง" },

@@ -7,6 +7,7 @@ import { formatBaht, formatDateTime } from "@/lib/format";
 import { getStatusBadgeInfo } from "@/lib/order-kind";
 import { thaiDayRange, todayThaiStr, isValidDateStr } from "@/lib/slots";
 import { PageHeader } from "@/components/page-header";
+import { HotelTabs } from "@/components/hotel-tabs";
 import { OrderStatusBadges } from "@/components/order-status-badges";
 import { DateFilter } from "@/components/date-filter";
 import { Card, CardContent } from "@/components/ui/card";
@@ -19,12 +20,15 @@ export async function OrdersList({
   basePath,
   status,
   date,
+  hotelTabs,
 }: {
   queueType: "BATH" | "OTHER" | "BOARDING";
   basePath: string;
   status: string;
   /** วันที่ที่เลือก (YYYY-MM-DD) — ไม่ส่งมา = วันนี้ */
   date?: string;
+  /** Show the hotel tab bar (Booking Status active) instead of the page title, inside the same centered container as /boarding */
+  hotelTabs?: boolean;
 }) {
   const user = await requireUser();
   const t = getDictionary(await getLocale());
@@ -81,7 +85,19 @@ export async function OrdersList({
         : t.orders.titleBoarding;
 
   return (
-    <div>
+    <div className={hotelTabs ? "mx-auto max-w-[1400px]" : undefined}>
+      {hotelTabs ? (
+        <div className="mb-7 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <HotelTabs active="status" />
+          <div className="flex shrink-0 flex-wrap gap-2">
+            <DateFilter
+              value={selectedDate}
+              basePath={basePath}
+              keepParams={{ status: status !== "all" ? status : undefined }}
+            />
+          </div>
+        </div>
+      ) : (
       <PageHeader
         title={title}
         action={
@@ -92,6 +108,7 @@ export async function OrdersList({
           />
         }
       />
+      )}
 
       <div className="mb-4 flex flex-wrap gap-2">
         {filters.map((f) => (

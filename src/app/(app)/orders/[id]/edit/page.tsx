@@ -30,8 +30,14 @@ export default async function EditOrderPage(props: PageProps<"/orders/[id]/edit"
   const [services, rooms, products] = await Promise.all([
     prisma.service.findMany({ where: { active: true }, orderBy: { category: "asc" } }),
     prisma.room.findMany({
-      where: { active: true },
-      include: { category: true },
+      // ห้อง/หมวดที่ปิดใช้งานแล้วไม่ให้เลือกใหม่ — แต่คงห้องเดิมของออเดอร์ไว้ให้แก้รายการอื่นได้
+      where: {
+        OR: [
+          { active: true, category: { active: true } },
+          ...(order.roomId ? [{ id: order.roomId }] : []),
+        ],
+      },
+      include: { category: true, units: { where: { active: true }, orderBy: { sortOrder: "asc" } } },
       orderBy: [{ category: { sortOrder: "asc" } }, { sortOrder: "asc" }],
     }),
     prisma.product.findMany({ where: { active: true, target: "PET" }, orderBy: { name: "asc" } }),
@@ -66,6 +72,7 @@ export default async function EditOrderPage(props: PageProps<"/orders/[id]/edit"
           hasAir: r.hasAir,
           hasFan: r.hasFan,
           equipment: r.equipment,
+          units: r.units.map((u) => ({ id: u.id, name: u.name })),
         }))}
         products={products}
         preselected={{
@@ -87,6 +94,7 @@ export default async function EditOrderPage(props: PageProps<"/orders/[id]/edit"
           petId: order.petId,
           serviceIds,
           roomId: order.roomId,
+          roomUnitId: order.roomUnitId,
           checkInDate: order.checkInAt ? toThaiDateStr(order.checkInAt) : undefined,
           checkInTime: order.checkInAt ? toThaiTimeStr(order.checkInAt) : undefined,
           checkOutDate: order.checkOutAt ? toThaiDateStr(order.checkOutAt) : undefined,

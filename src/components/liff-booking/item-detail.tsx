@@ -311,7 +311,7 @@ function RoomPicker({
                   {opt !== "NONE" && (
                     <div className="text-muted-foreground">
                       {formatBaht(opt === "REGULAR" ? NANNY_REGULAR_RATE : NANNY_VIP_RATE)}
-                      {opt === "REGULAR" ? t.orders.form.perNightUnitSuffix : t.liff.nannyVipSuffix}
+                      {t.orders.form.perNightUnitSuffix}
                     </div>
                   )}
                 </button>

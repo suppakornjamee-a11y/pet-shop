@@ -76,7 +76,12 @@ export function AddOrderItemForm({
           <X />
         </Button>
       )}
-      <Button type="button" onClick={add} disabled={isPending || !serviceId || !confirmed}>
+      <Button
+        type="button"
+        className="rounded-full bg-[#EC4899] px-5 font-semibold text-white hover:bg-[#DB2777]"
+        onClick={add}
+        disabled={isPending || !serviceId || !confirmed}
+      >
         {isPending ? <Loader2 className="animate-spin" /> : <Plus />}
         {t.orders.addItem.addBtn}
       </Button>

@@ -1,41 +1,79 @@
-import Link from "next/link";
-import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { prisma } from "@/lib/prisma";
-import { todayThaiStr, dateRangeThai, addDaysThai, thaiDayRange, isValidDateStr } from "@/lib/slots";
+import {
+  todayThaiStr,
+  dateRangeThai,
+  addDaysThai,
+  thaiDayRange,
+  isValidDateStr,
+} from "@/lib/slots";
 import { isSlotHolding } from "@/lib/booking";
-import { buildRoomGrid, countSpeciesByDate, type GridBooking } from "@/lib/room-grid";
-import { orderStatusColor } from "@/lib/labels";
-import { cn } from "@/lib/utils";
-import { PageHeader } from "@/components/page-header";
-import { SpeciesIcon } from "@/components/species-icon";
-import { Button } from "@/components/ui/button";
+import { buildRoomGrid, countSpeciesByDate, type GridBooking, type GridSection } from "@/lib/room-grid";
+import { roomDimensionLabel, roomUnitDisplayName } from "@/lib/room-label";
+import { formatBaht } from "@/lib/format";
+import { BoardingCalendar, type BoardingView, type BoardingSection } from "@/components/boarding-calendar";
 import { getDictionary } from "@/i18n/get-dictionary";
 import { getLocale } from "@/i18n/get-locale";
-import type { Dictionary } from "@/i18n/dictionaries/th";
 import { requireStaffUser } from "@/lib/auth-helpers";
 
 const WINDOW_DAYS = 14;
+
+const pad2 = (n: number) => String(n).padStart(2, "0");
+
+function daysInMonth(year: number, month: number): number {
+  return new Date(Date.UTC(year, month, 0)).getUTCDate();
+}
+
+/** เลื่อนไปวันที่ 1 ของเดือนที่ห่างจากเดือนของ dateStr ไป n เดือน */
+function addMonthsFirst(dateStr: string, n: number): string {
+  const [y, m] = dateStr.split("-").map(Number);
+  const d = new Date(Date.UTC(y, m - 1 + n, 1));
+  return d.toISOString().slice(0, 10);
+}
+
+/** ตัวอักษรห้องจากชื่อ เช่น "ห้อง A Size S คอกกระจก" → "A" ถ้าไม่เข้าแบบนี้ใช้ตัวอักษรแรกของชื่อ */
+function roomLetter(name: string): string {
+  const m = name.match(/^ห้อง\s*([A-Za-z])/);
+  return (m ? m[1] : name.trim().charAt(0)).toUpperCase();
+}
 
 export default async function BoardingPage(props: PageProps<"/boarding">) {
   await requireStaffUser();
   const sp = await props.searchParams;
   const locale = await getLocale();
   const t = getDictionary(locale);
-  const WEEKDAYS = t.common.weekdaysShort;
-  const intlLocale = locale === "th" ? "th-TH" : "en-US";
   const today = todayThaiStr();
-  const start = typeof sp.start === "string" && isValidDateStr(sp.start) ? sp.start : today;
-  const dateRange = dateRangeThai(start, WINDOW_DAYS);
-  const prevStart = addDaysThai(start, -WINDOW_DAYS);
-  const nextStart = addDaysThai(start, WINDOW_DAYS);
+  const view: BoardingView = sp.view === "month" ? "month" : "14d";
+  let start = typeof sp.start === "string" && isValidDateStr(sp.start) ? sp.start : today;
+  // มุมมองทั้งเดือนเริ่มที่วันที่ 1 เสมอ
+  if (view === "month") start = `${start.slice(0, 8)}01`;
+
+  const [startYear, startMonth] = start.split("-").map(Number);
+  const dateRange =
+    view === "month"
+      ? dateRangeThai(start, daysInMonth(startYear, startMonth))
+      : dateRangeThai(start, WINDOW_DAYS);
+  const prevStart = view === "month" ? addMonthsFirst(start, -1) : addDaysThai(start, -WINDOW_DAYS);
+  const nextStart = view === "month" ? addMonthsFirst(start, 1) : addDaysThai(start, WINDOW_DAYS);
 
   const rangeStart = thaiDayRange(dateRange[0]).start;
   const rangeEnd = thaiDayRange(dateRange[dateRange.length - 1]).end;
+  // ปีที่เลือกในแถบเดือน (ปีของวันเริ่มต้นที่แสดง)
+  const yearStart = thaiDayRange(`${startYear}-01-01`).start;
+  const yearEnd = thaiDayRange(`${startYear + 1}-01-01`).start;
 
-  const [rooms, rawOrders] = await Promise.all([
+  const orderSelect = {
+    customer: true,
+    pet: true,
+    payments: { select: { status: true, expiresAt: true } },
+  } as const;
+
+  const [rooms, rawOrders, yearOrders] = await Promise.all([
     prisma.room.findMany({
-      where: { active: true },
-      include: { category: true },
+      where: { active: true, category: { active: true } },
+      include: {
+        category: true,
+        units: { where: { active: true }, orderBy: { sortOrder: "asc" } },
+      },
       orderBy: [{ category: { sortOrder: "asc" } }, { sortOrder: "asc" }],
     }),
     prisma.order.findMany({
@@ -44,13 +82,27 @@ export default async function BoardingPage(props: PageProps<"/boarding">) {
         checkInAt: { lt: rangeEnd },
         checkOutAt: { gt: rangeStart },
       },
-      include: {
-        customer: true,
-        pet: true,
-        payments: { select: { status: true, expiresAt: true } },
+      include: orderSelect,
+    }),
+    prisma.order.findMany({
+      where: {
+        roomId: { not: null },
+        room: { active: true, category: { active: true } },
+        checkInAt: { lt: yearEnd },
+        checkOutAt: { gt: yearStart },
       },
+      include: orderSelect,
     }),
   ]);
+
+  // ห้องย่อย: ประเภทห้องที่มีห้องย่อยจะแสดงเป็นแถวย่อยทีละห้อง — ออเดอร์เก่าที่ยังไม่ระบุห้องย่อย
+  // (หรือระบุห้องย่อยที่ปิดไปแล้ว) ให้แสดงในห้องย่อยแรกของประเภทนั้น เพื่อไม่ให้การจองหายไปจากตาราง
+  const unitsByRoom = new Map(rooms.map((r) => [r.id, r.units]));
+  const unitKey = (roomId: string, roomUnitId: string | null) => {
+    const units = unitsByRoom.get(roomId) ?? [];
+    if (units.length === 0) return roomId;
+    return roomUnitId && units.some((u) => u.id === roomUnitId) ? roomUnitId : units[0].id;
+  };
 
   const bookings = rawOrders
     .filter((o) => o.roomId && o.checkInAt && o.checkOutAt && isSlotHolding(o))
@@ -58,7 +110,7 @@ export default async function BoardingPage(props: PageProps<"/boarding">) {
       (o) =>
         ({
           orderId: o.id,
-          roomId: o.roomId!,
+          roomId: unitKey(o.roomId!, o.roomUnitId),
           status: o.status,
           customerName: o.customer?.name ?? "-",
           petName: o.pet?.name ?? null,
@@ -74,190 +126,166 @@ export default async function BoardingPage(props: PageProps<"/boarding">) {
         }) satisfies GridBooking & { roomId: string }
     );
 
-  const gridRooms = rooms.map((r) => ({
-    id: r.id,
-    name: r.name,
-    sortOrder: r.sortOrder,
-    categoryId: r.categoryId,
-    categoryName: r.category.name,
-    categorySortOrder: r.category.sortOrder,
-    billingUnit: r.category.billingUnit,
-  }));
+  // เดือน (1–12) ของปีที่เลือกที่มีคิวจองห้องที่แสดงได้อย่างน้อย 1 รายการ
+  const monthSet = new Set<number>();
+  for (const o of yearOrders) {
+    if (!o.checkInAt || !o.checkOutAt || !isSlotHolding(o)) continue;
+    for (let m = 1; m <= 12; m++) {
+      const ms = thaiDayRange(`${startYear}-${pad2(m)}-01`).start;
+      const me = thaiDayRange(addMonthsFirst(`${startYear}-${pad2(m)}-01`, 1)).start;
+      if (o.checkInAt < me && o.checkOutAt > ms) monthSet.add(m);
+    }
+  }
+  const monthsWithBookings = [...monthSet].sort((a, b) => a - b);
+
+  const gridRooms = rooms.flatMap((r) => {
+    const base = {
+      categoryId: r.categoryId,
+      categoryName: r.category.name,
+      categorySortOrder: r.category.sortOrder,
+      billingUnit: r.category.billingUnit,
+    };
+    if (r.units.length === 0) return [{ ...base, id: r.id, name: r.name, sortOrder: r.sortOrder }];
+    return r.units.map((u) => ({ ...base, id: u.id, name: u.name, sortOrder: u.sortOrder }));
+  });
+  // id ของแถวในตาราง (ห้อง หรือ ห้องย่อย) → ห้อง/ห้องย่อยที่ปุ่ม + ต้องส่งต่อไปหน้าสร้างออเดอร์
+  const rowTarget = new Map<string, { roomId: string; roomUnitId: string | null }>();
+  for (const r of rooms) {
+    if (r.units.length === 0) rowTarget.set(r.id, { roomId: r.id, roomUnitId: null });
+    else for (const u of r.units) rowTarget.set(u.id, { roomId: r.id, roomUnitId: u.id });
+  }
 
   const sections = buildRoomGrid(gridRooms, bookings, dateRange);
   const speciesCounts = countSpeciesByDate(bookings, dateRange);
 
-  const dayLabel = (dateStr: string) => {
-    const d = new Date(`${dateStr}T00:00:00Z`);
-    return {
-      day: d.getUTCDate(),
-      weekday: WEEKDAYS[d.getUTCDay()],
-      isToday: dateStr === today,
-    };
-  };
+  const mapLanes = (lanes: GridSection["rows"][number]["lanes"]) =>
+    lanes.map((segments) =>
+      segments.map((seg) =>
+        seg.kind === "empty"
+          ? { kind: "empty" as const, dateStr: seg.dateStr }
+          : {
+              kind: "booking" as const,
+              startDateStr: seg.startDateStr,
+              days: seg.days,
+              continuesFromBefore: seg.continuesFromBefore,
+              continuesAfter: seg.continuesAfter,
+              orderId: seg.booking.orderId,
+              status: seg.booking.status,
+              name: seg.booking.petName ?? seg.booking.customerName,
+              statusLabel: t.labels.orderStatus[seg.booking.status],
+              tags:
+                (seg.booking.nannyType === "REGULAR" ? t.boarding.nannyTag : "") +
+                (seg.booking.nannyType === "VIP" ? t.boarding.nannyVipTag : "") +
+                (seg.booking.depositAmount > 0 ? t.boarding.depositTag(seg.booking.depositAmount) : ""),
+            }
+      )
+    );
 
-  const rangeLabel = `${new Intl.DateTimeFormat(intlLocale, { dateStyle: "medium", timeZone: "UTC" }).format(
-    new Date(`${dateRange[0]}T00:00:00Z`)
-  )} – ${new Intl.DateTimeFormat(intlLocale, { dateStyle: "medium", timeZone: "UTC" }).format(
+  const uiSections = sections.map((section) => {
+    const lanesByRowId = new Map(section.rows.map(({ room, lanes }) => [room.id, lanes]));
+    const sectionRooms = rooms.filter((r) => r.categoryId === section.categoryId);
+    const rows: BoardingSection["rows"] = [];
+    for (const r of sectionRooms) {
+      const dimension = roomDimensionLabel(r.equipment);
+      const unit =
+        r.category.billingUnit === "PER_NIGHT"
+          ? locale === "th"
+            ? "/คืน"
+            : "/night"
+          : locale === "th"
+            ? "/ครั้ง"
+            : "/visit";
+      const subline = [dimension, `${formatBaht(r.pricePerNight)}${unit}`].filter(Boolean).join(" · ");
+      if (r.units.length === 0) {
+        // ห้องที่ไม่มีห้องย่อย (คอกพลาสติก) — แสดงแถวเดิมแบบไม่เปลี่ยน
+        rows.push({
+          kind: "room",
+          roomId: r.id,
+          roomUnitId: null,
+          name: r.name,
+          letter: roomLetter(r.name),
+          subline,
+          unitCount: 0,
+          lanes: mapLanes(lanesByRowId.get(r.id) ?? []),
+        });
+        continue;
+      }
+      // ประเภทห้องที่มีห้องย่อย — แถวหัวข้อประเภทห้อง ตามด้วยแถวห้องย่อยทีละห้อง
+      rows.push({
+        kind: "type",
+        roomId: r.id,
+        roomUnitId: null,
+        name: r.name,
+        letter: roomLetter(r.name),
+        subline,
+        unitCount: r.units.length,
+        lanes: [],
+      });
+      for (const u of r.units) {
+        rows.push({
+          kind: "unit",
+          roomId: r.id,
+          roomUnitId: u.id,
+          name: roomUnitDisplayName(u.name),
+          letter: roomLetter(r.name),
+          subline: "",
+          unitCount: 0,
+          lanes: mapLanes(lanesByRowId.get(u.id) ?? []),
+        });
+      }
+    }
+    return {
+      categoryId: section.categoryId,
+      categoryName: section.categoryName,
+      roomTypeCount: sectionRooms.length,
+      rows,
+    };
+  });
+
+  const days = dateRange.map((d) => {
+    const date = new Date(`${d}T00:00:00Z`);
+    const dow = date.getUTCDay();
+    return {
+      dateStr: d,
+      day: date.getUTCDate(),
+      weekday: t.common.weekdaysShort[dow],
+      isToday: d === today,
+      isWeekend: dow === 0 || dow === 6,
+      dogs: speciesCounts[d]?.dog ?? 0,
+      cats: speciesCounts[d]?.cat ?? 0,
+    };
+  });
+
+  const intlLocale = locale === "th" ? "th-TH" : "en-US";
+  const fmt = new Intl.DateTimeFormat(intlLocale, { dateStyle: "medium", timeZone: "UTC" });
+  const rangeLabel = `${fmt.format(new Date(`${dateRange[0]}T00:00:00Z`))} – ${fmt.format(
     new Date(`${dateRange[dateRange.length - 1]}T00:00:00Z`)
   )}`;
 
-  return (
-    <div className="mx-auto max-w-[1400px]">
-      <PageHeader
-        title={t.boarding.title}
-        action={
-          <div className="flex items-center gap-1.5">
-            <Button
-              render={<Link href={`/boarding?start=${prevStart}`} />}
-              nativeButton={false}
-              variant="outline"
-              size="icon"
-            >
-              <ChevronLeft />
-            </Button>
-            <span className="px-2 text-sm font-medium text-muted-foreground">{rangeLabel}</span>
-            <Button
-              render={<Link href={`/boarding?start=${nextStart}`} />}
-              nativeButton={false}
-              variant="outline"
-              size="icon"
-            >
-              <ChevronRight />
-            </Button>
-          </div>
-        }
-      />
+  const todayYear = Number(today.slice(0, 4));
+  const yearOptions = Array.from({ length: 6 }, (_, i) => todayYear - 2 + i);
+  if (!yearOptions.includes(startYear)) {
+    yearOptions.push(startYear);
+    yearOptions.sort((a, b) => a - b);
+  }
 
-      <div className="overflow-x-auto rounded-lg border">
-        <table className="w-full border-collapse text-sm">
-          <thead>
-            <tr>
-              <th className="sticky left-0 top-0 z-20 min-w-[180px] border-r border-b bg-card px-3 py-2 text-left text-xs font-semibold text-muted-foreground">
-                {t.boarding.roomColumnHeader}
-              </th>
-              {dateRange.map((d) => {
-                const { day, weekday, isToday } = dayLabel(d);
-                const counts = speciesCounts[d];
-                return (
-                  <th
-                    key={d}
-                    className={cn(
-                      "sticky top-0 z-10 min-w-[64px] border-b px-1 py-2 text-center text-xs font-medium",
-                      isToday ? "bg-primary/10 text-primary" : "bg-card text-muted-foreground"
-                    )}
-                  >
-                    <div>{weekday}</div>
-                    <div className={cn("text-sm", isToday && "font-bold")}>{day}</div>
-                    {(counts.dog > 0 || counts.cat > 0) && (
-                      <div className="mt-0.5 flex items-center justify-center gap-1 text-[9px] leading-none font-normal text-muted-foreground/80">
-                        {counts.dog > 0 && (
-                          <span className="inline-flex items-center gap-0.5">
-                            <SpeciesIcon species="DOG" className="h-2.5 w-2.5" /> {counts.dog}
-                          </span>
-                        )}
-                        {counts.cat > 0 && (
-                          <span className="inline-flex items-center gap-0.5">
-                            <SpeciesIcon species="CAT" className="h-2.5 w-2.5" /> {counts.cat}
-                          </span>
-                        )}
-                      </div>
-                    )}
-                  </th>
-                );
-              })}
-            </tr>
-          </thead>
-          <tbody>
-            {sections.map((section) => (
-              <SectionRows key={section.categoryId} section={section} dateRangeLength={dateRange.length} t={t} />
-            ))}
-            {sections.length === 0 && (
-              <tr>
-                <td colSpan={dateRange.length + 1} className="px-3 py-10 text-center text-muted-foreground">
-                  {t.boarding.noRooms}
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  );
-}
-
-function SectionRows({
-  section,
-  dateRangeLength,
-  t,
-}: {
-  section: ReturnType<typeof buildRoomGrid>[number];
-  dateRangeLength: number;
-  t: Dictionary;
-}) {
   return (
-    <>
-      <tr>
-        <td
-          colSpan={dateRangeLength + 1}
-          className="sticky left-0 z-10 bg-primary/15 px-3 py-1 text-xs font-bold tracking-wide text-primary"
-        >
-          {section.categoryName}
-        </td>
-      </tr>
-      {section.rows.map(({ room, lanes }) =>
-        lanes.map((segments, laneIndex) => (
-          <tr
-            key={`${room.id}-${laneIndex}`}
-            className={cn(laneIndex === lanes.length - 1 && "border-b")}
-          >
-            {/* ชื่อห้องเขียนครั้งเดียวแล้วกินความสูงทุก lane ของห้องนั้น */}
-            {laneIndex === 0 && (
-              <td
-                rowSpan={lanes.length}
-                className="sticky left-0 z-10 border-r bg-card px-3 py-2 align-top text-xs font-medium"
-              >
-                {room.name}
-              </td>
-            )}
-            {segments.map((seg) =>
-              seg.kind === "empty" ? (
-                <td key={seg.dateStr} className="border-r p-0.5">
-                  <Link
-                    href={`/orders/new?roomId=${room.id}&checkIn=${seg.dateStr}`}
-                    className="flex h-6 items-center justify-center rounded text-muted-foreground/30 transition-colors hover:bg-accent hover:text-primary"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                  </Link>
-                </td>
-              ) : (
-                <td key={seg.startDateStr} colSpan={seg.days} className="border-r p-0.5">
-                  <Link
-                    href={`/orders/${seg.booking.orderId}`}
-                    title={`${seg.booking.petName ?? seg.booking.customerName} · ${t.labels.orderStatus[seg.booking.status]}`}
-                    className={cn(
-                      "flex h-6 items-center justify-center gap-1.5 overflow-hidden rounded border px-1.5 text-[11px] leading-none whitespace-nowrap transition-opacity hover:opacity-80",
-                      orderStatusColor[seg.booking.status]
-                    )}
-                  >
-                    <span className="truncate font-bold">
-                      {seg.continuesFromBefore && seg.booking.status !== "COMPLETED" && "← "}
-                      {seg.booking.petName ?? seg.booking.customerName}
-                      {seg.continuesAfter && seg.booking.status !== "COMPLETED" && " →"}
-                    </span>
-                    <span className="hidden truncate opacity-80 sm:inline">
-                      {t.labels.orderStatus[seg.booking.status]}
-                      {seg.booking.nannyType === "REGULAR" && t.boarding.nannyTag}
-                      {seg.booking.nannyType === "VIP" && t.boarding.nannyVipTag}
-                      {seg.booking.depositAmount > 0 && t.boarding.depositTag(seg.booking.depositAmount)}
-                    </span>
-                  </Link>
-                </td>
-              )
-            )}
-          </tr>
-        ))
-      )}
-    </>
+    <BoardingCalendar
+      locale={locale}
+      roomColumnHeader={locale === "th" ? "ห้อง / คอก" : "Room / Cage"}
+      noRooms={t.boarding.noRooms}
+      view={view}
+      start={start}
+      today={today}
+      year={startYear}
+      month={startMonth}
+      yearOptions={yearOptions}
+      monthsWithBookings={monthsWithBookings}
+      prevStart={prevStart}
+      nextStart={nextStart}
+      rangeLabel={rangeLabel}
+      days={days}
+      sections={uiSections}
+    />
   );
 }

@@ -17,7 +17,8 @@ import {
 import { prisma } from "@/lib/prisma";
 import { allergyText } from "@/lib/pet-notes";
 import { requireUser } from "@/lib/auth-helpers";
-import { formatBaht, formatDateTime } from "@/lib/format";
+import { formatBaht, formatDate, formatDateTime } from "@/lib/format";
+import { roomUnitDisplayName } from "@/lib/room-label";
 import { getOrderKind, getMyGroomerPhase, getStatusBadgeInfo, isBeforeServiceDay } from "@/lib/order-kind";
 import { cn } from "@/lib/utils";
 import { PageHeader } from "@/components/page-header";
@@ -34,11 +35,12 @@ import { SealLabel } from "@/components/verify-seal";
 import { computeFleaTickStatus } from "@/lib/flea-tick";
 import { BookingRequestPanel, type BookingRequestView } from "@/components/booking-request-panel";
 import { amountDueNow } from "@/lib/booking-request";
-import { toThaiDateStr } from "@/lib/slots";
+import { thaiDayRange, toThaiDateStr } from "@/lib/slots";
 import { OrderStatusBadges } from "@/components/order-status-badges";
 import { OrderExtraCharges } from "@/components/order-extra-charges";
 import { AddOrderItemForm } from "@/components/add-order-item-form";
 import { OrderItemsRows } from "@/components/order-items-rows";
+import { OrderExportImageButton, type OrderExportData } from "@/components/order-export-image-button";
 import { StyleImagesViewer } from "@/components/style-images-viewer";
 import { FleaCheckPanel } from "@/components/flea-check-panel";
 import { FLEA_STAFF_CHECKED_LOG, parseFleaCheckLog } from "@/lib/order-log";
@@ -77,6 +79,7 @@ export default async function OrderDetailPage(props: PageProps<"/orders/[id]">) 
         customer: true,
         pet: { include: { fleaTickProduct: true } },
         room: { include: { category: true } },
+        roomUnit: true,
         items: { orderBy: { createdAt: "asc" } },
         payments: { orderBy: { createdAt: "asc" }, include: { bankAccount: true } },
         extraCharges: { orderBy: { createdAt: "desc" }, include: { createdBy: true } },
@@ -96,6 +99,7 @@ export default async function OrderDetailPage(props: PageProps<"/orders/[id]">) 
                 checkOutAt: true,
                 pet: { select: { name: true, species: true } },
                 room: { select: { name: true, category: { select: { name: true } } } },
+              roomUnit: { select: { name: true } },
                 items: { orderBy: { createdAt: "asc" }, select: { name: true } },
               },
             },
@@ -151,7 +155,7 @@ export default async function OrderDetailPage(props: PageProps<"/orders/[id]">) 
             isCurrent: o.id === order.id,
             petName: o.pet?.name ?? null,
             species: o.pet?.species ?? null,
-            summary: [o.room ? `${o.room.category.name} · ${o.room.name}` : null, ...o.items.map((i) => i.name)]
+            summary: [o.room ? `${o.room.category.name} · ${o.room.name}` + (o.roomUnit ? ` · ${roomUnitDisplayName(o.roomUnit.name)}` : "") : null, ...o.items.map((i) => i.name)]
               .filter(Boolean)
               .join(" · "),
             when: o.appointmentAt
@@ -190,6 +194,186 @@ export default async function OrderDetailPage(props: PageProps<"/orders/[id]">) 
       ? "/orders/other"
       : "/orders/bath";
 
+  // ---------- ข้อมูลใบงานสำหรับปุ่ม "Export เป็นภาพ" (จัดรูปแบบเป็นข้อความตั้งแต่ฝั่งเซิร์ฟเวอร์) ----------
+  const exportStatusLabel = (() => {
+    switch (badgeInfo.kind) {
+      case "SHOP_PAID":
+        return t.orders.shopPaidBadge;
+      case "SLIP_SUBMITTED":
+        return t.orders.slipPendingReviewBadge;
+      case "BATHING_IN_PROGRESS":
+        return t.orders.bathingInProgressBadge;
+      case "GROOMER_FINISHED":
+        return t.orders.myWorkDoneBadge;
+      case "AWAITING_PAYMENT":
+        return t.orders.workDoneBadge + " · " + t.orders.awaitingPaymentTag;
+      default:
+        return badgeInfo.status === "PENDING_APPROVAL"
+          ? t.orders.pendingReview
+          : t.labels.orderStatus[badgeInfo.status];
+    }
+  })();
+  const exportBooking: OrderExportData["booking"] = [];
+  if (order.appointmentAt) {
+    exportBooking.push({
+      label: "คิว",
+      value:
+        new Intl.DateTimeFormat("th-TH", {
+          dateStyle: "long",
+          timeStyle: "short",
+          timeZone: "Asia/Bangkok",
+        }).format(order.appointmentAt) + " น.",
+    });
+  }
+  if (order.room && order.checkInAt && order.checkOutAt) {
+    exportBooking.push({
+      label: "ห้องพัก",
+      value:
+        order.room.category.name +
+        " · " +
+        order.room.name +
+        (order.roomUnit ? " · " + roomUnitDisplayName(order.roomUnit.name) : "") +
+        (order.nights > 0 ? " · " + t.orders.nightsLabel(order.nights) : ""),
+    });
+    exportBooking.push({ label: t.orders.checkIn, value: formatDateTime(order.checkInAt) });
+    exportBooking.push({ label: t.orders.checkOut, value: formatDateTime(order.checkOutAt) });
+    if (order.nannyType !== "NONE") {
+      exportBooking.push({
+        label: "พี่เลี้ยง",
+        value: order.nannyType === "VIP" ? t.orders.nannyVipBadge : t.orders.nannyBadge,
+      });
+    }
+    if (order.cctvRequested) exportBooking.push({ label: "กล้องวงจรปิด", value: t.orders.cctvBadge });
+    exportBooking.push({
+      label: "วัคซีน",
+      value: order.vaccineComplete ? t.orders.vaccineComplete : t.orders.vaccineIncomplete,
+    });
+  }
+  const exportPet: NonNullable<OrderExportData["pet"]> | null = order.pet
+    ? (() => {
+        const pet = order.pet;
+        const rows: NonNullable<OrderExportData["pet"]> = [
+          {
+            label: "ชื่อ",
+            value: [pet.name, t.labels.species[pet.species], pet.breed].filter(Boolean).join(" · "),
+          },
+        ];
+        if (pet.gender !== "UNKNOWN") rows.push({ label: "เพศ", value: t.labels.gender[pet.gender] });
+        if (pet.weightKg) rows.push({ label: t.orders.petWeightLabel, value: t.orders.petWeightValue(pet.weightKg) });
+        const allergies = allergyText(pet.allergies);
+        if (allergies) rows.push({ label: "อาการแพ้/สุขภาพ", value: allergies, alert: true });
+        const cautions = allergyText(pet.groomingCautions);
+        if (cautions) rows.push({ label: t.liffBook.cautions, value: cautions, alert: true });
+        if (pet.hasChronicDisease) {
+          rows.push({ label: t.liffBook.disease, value: pet.chronicDiseaseNote || t.liffBook.diseaseYes, alert: true });
+        }
+        const meaningful = (v: string | null | undefined) => {
+          const x = v?.trim();
+          return x && !["-", "--"].includes(x) ? x : null;
+        };
+        const aggressive = meaningful(pet.aggressiveNotes);
+        if (aggressive) rows.push({ label: "ความก้าวร้าว", value: aggressive, alert: true });
+        const medication = meaningful(pet.medicationNote);
+        if (medication) rows.push({ label: "การให้ยา", value: medication, alert: true });
+        const food = meaningful(pet.foodNote);
+        if (food) rows.push({ label: "การให้อาหาร", value: food });
+        const personality = meaningful(pet.personality);
+        if (personality) rows.push({ label: "นิสัย", value: personality });
+        const petNote = meaningful(pet.note);
+        if (petNote) rows.push({ label: "หมายเหตุสัตว์เลี้ยง", value: petNote });
+        return rows;
+      })()
+    : null;
+  const exportFlea: OrderExportData["flea"] = (() => {
+    if (!order.pet || !showFleaSection) return null;
+    const pet = order.pet;
+    const rows: NonNullable<OrderExportData["flea"]> = [];
+    const hasData = !!(pet.lastFleaTickAt || pet.fleaTickMedicine || pet.fleaTickProduct);
+    if (hasData || fleaAlwaysShow) {
+      const st = computeFleaTickStatus({
+        givenAt: pet.lastFleaTickAt,
+        product: pet.fleaTickProduct,
+        petSpecies: pet.species,
+        serviceDate: toThaiDateStr(order.appointmentAt ?? order.checkInAt ?? new Date()),
+      });
+      rows.push({ label: "สถานะ", value: t.fleaTick.status[st.kind], alert: st.kind !== "COVERED" });
+      if (hasData) {
+        rows.push({ label: t.fleaTick.medicineLabel, value: pet.fleaTickProduct?.name ?? pet.fleaTickMedicine ?? "-" });
+        if (pet.lastFleaTickAt) rows.push({ label: t.fleaTick.lastGivenLabel, value: formatDate(pet.lastFleaTickAt) });
+      }
+      if (st.nextDueDate) {
+        rows.push({ label: t.fleaTick.nextDueLabel, value: formatDate(thaiDayRange(st.nextDueDate).start) });
+      }
+      if (hasData && pet.fleaTickSource === "STAFF_CHECKED") {
+        rows.push({ label: "แหล่งข้อมูล", value: t.fleaTick.source.STAFF_CHECKED });
+      }
+      if (pet.fleaTickProduct?.bathNote) rows.push({ label: "ข้อจำกัด", value: pet.fleaTickProduct.bathNote, alert: true });
+    }
+    if (fleaCheck) {
+      rows.push({
+        label: "ผลตรวจตอนจอง",
+        value:
+          t.fleaTick.check.level[fleaCheck.level] +
+          (fleaCheck.text ? " — " + fleaCheck.text : "") +
+          (fleaStaffChecked ? " (" + t.fleaTick.check.checked + ")" : ""),
+        alert: fleaCheck.level !== "GREEN",
+      });
+    }
+    return rows.length > 0 ? rows : null;
+  })();
+  const exportAdjustments: OrderExportData["adjustments"] = [];
+  if (order.discount > 0) {
+    exportAdjustments.push({ label: "ส่วนลด", value: "-" + formatBaht(order.discount) });
+  }
+  if (order.holidaySurcharge > 0) {
+    exportAdjustments.push({
+      label: t.orders.holidaySurchargeLabel(order.holidayLabel ?? ""),
+      value: "+" + formatBaht(order.holidaySurcharge),
+      alert: true,
+    });
+  }
+  const exportGrand = order.total + extraChargesTotal;
+  const exportRemaining = Math.max(0, exportGrand - verifiedSum);
+  const exportPayment: OrderExportData["payment"] = [];
+  if (order.depositAmount > 0) exportPayment.push({ label: "มัดจำ", value: formatBaht(order.depositAmount) });
+  if (order.payments.length > 0 || verifiedSum > 0) {
+    exportPayment.push({ label: "ชำระแล้ว (ยืนยันแล้ว)", value: formatBaht(verifiedSum) });
+    exportPayment.push({ label: "คงเหลือ", value: formatBaht(exportRemaining) });
+  }
+  const exportData: OrderExportData = {
+    code: order.code,
+    createdAt: formatDateTime(order.createdAt),
+    statusLabel: exportStatusLabel,
+    booking: exportBooking,
+    owner: isShopOrder
+      ? null
+      : [
+          { label: t.orders.ownerName, value: order.customer?.name ?? "-" },
+          { label: t.orders.ownerPhone, value: order.customer?.phone ?? "-" },
+        ],
+    pet: isShopOrder ? null : exportPet,
+    flea: isShopOrder ? null : exportFlea,
+    styleNote: order.groomingStyleNote?.trim() || null,
+    items: [
+      ...order.items.map((it) => ({
+        name: it.name,
+        quantity: it.quantity,
+        price: formatBaht(it.unitPrice),
+        subtotal: formatBaht(it.subtotal),
+      })),
+      ...order.extraCharges.map((c) => ({
+        name: c.description + " (" + t.orders.extraCharges.title + ")",
+        quantity: 1,
+        price: formatBaht(c.amount),
+        subtotal: formatBaht(c.amount),
+      })),
+    ],
+    adjustments: exportAdjustments,
+    grandTotal: formatBaht(exportGrand),
+    payment: exportPayment,
+    note: order.note?.trim() || null,
+  };
+
   return (
     <div className="mx-auto max-w-5xl">
       <PageHeader
@@ -197,7 +381,7 @@ export default async function OrderDetailPage(props: PageProps<"/orders/[id]">) 
         description={t.orders.detailCreatedAt(formatDateTime(order.createdAt))}
         action={
           <>
-            <Button render={<Link href={backHref} />} nativeButton={false} variant="outline">
+            <Button render={<Link href={backHref} />} nativeButton={false} variant="outline" className="rounded-full border-pink-100 bg-white shadow-xs hover:bg-pink-50 dark:border-pink-900/50 dark:bg-card">
               <ArrowLeft /> {t.common.back}
             </Button>
             {/* หน้าแก้ไขออเดอร์เป็นฟอร์มลูกค้า+สัตว์เลี้ยง บิลร้านอาหารไม่มีข้อมูลพวกนี้ จึงไม่มีปุ่ม */}
@@ -208,6 +392,7 @@ export default async function OrderDetailPage(props: PageProps<"/orders/[id]">) 
                 render={<Link href={`/orders/${order.id}/edit`} />}
                 nativeButton={false}
                 variant="outline"
+                className="rounded-full border-pink-100 bg-white shadow-xs hover:bg-pink-50 dark:border-pink-900/50 dark:bg-card"
               >
                 <Pencil /> {t.orders.editOrder}
               </Button>
@@ -217,10 +402,13 @@ export default async function OrderDetailPage(props: PageProps<"/orders/[id]">) 
                 render={<Link href={`/print/orders/${order.id}`} target="_blank" />}
                 nativeButton={false}
                 variant="outline"
+                className="rounded-full border-pink-100 bg-white shadow-xs hover:bg-pink-50 dark:border-pink-900/50 dark:bg-card"
               >
                 <PrintIcon className="h-4 w-4" /> {t.orders.printDocument}
               </Button>
             )}
+            {/* ดาวน์โหลดใบงานเป็นภาพ PNG พื้นขาว สำหรับส่งให้ทีมพิมพ์แนบไปกับงาน */}
+            <OrderExportImageButton data={exportData} />
           </>
         }
       />
@@ -228,7 +416,7 @@ export default async function OrderDetailPage(props: PageProps<"/orders/[id]">) 
       <div className={cn("grid gap-6", !isGroomer && "xl:grid-cols-3")}>
         <div className={cn("space-y-6", !isGroomer && "lg:col-span-2")}>
           {requestView && <BookingRequestPanel request={requestView} canManage={!isGroomer} />}
-          <Card>
+          <Card className="rounded-3xl border-pink-100 dark:border-pink-900/40">
             <CardHeader>
               {/* ชื่อ + ป้ายสถานะอยู่ซ้าย ปุ่มดำเนินการชิดขวาในแถวเดียวกัน · จอแคบ: ปุ่มลงมาอยู่ใต้ชื่อ ชิดซ้าย */}
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -243,7 +431,7 @@ export default async function OrderDetailPage(props: PageProps<"/orders/[id]">) 
                   role={user.role}
                   orderKind={orderKind}
                   isFullyPaid={isFullyPaid}
-                  roomLabel={order.room ? `${order.room.category.name} · ${order.room.name}` : null}
+                  roomLabel={order.room ? `${order.room.category.name} · ${order.room.name}` + (order.roomUnit ? ` · ${roomUnitDisplayName(order.roomUnit.name)}` : "") : null}
                   iHaveStartedNotFinished={iHaveStartedNotFinished}
                   badgeInfo={badgeInfo}
                   beforeServiceDay={isBeforeServiceDay(order)}
@@ -271,10 +459,11 @@ export default async function OrderDetailPage(props: PageProps<"/orders/[id]">) 
               )}
 
               {order.room && order.checkInAt && order.checkOutAt && (
-                <div className="space-y-2 rounded-lg border bg-muted/30 p-3 text-sm">
+                <div className="space-y-2 rounded-2xl border border-pink-100 bg-[#FFF8FB] p-3 text-sm dark:border-pink-900/40 dark:bg-pink-950/20">
                   <div className="flex items-center gap-2 font-medium">
-                    <BedDouble className="h-4 w-4 text-primary" />
+                    <BedDouble className="h-4 w-4 text-[#E93E8A]" />
                     {order.room.category.name} · {order.room.name}
+                    {order.roomUnit && ` · ${roomUnitDisplayName(order.roomUnit.name)}`}
                     {order.nights > 0 && ` · ${t.orders.nightsLabel(order.nights)}`}
                   </div>
                   <div className="grid gap-1 text-xs text-muted-foreground sm:grid-cols-2">
@@ -421,9 +610,9 @@ export default async function OrderDetailPage(props: PageProps<"/orders/[id]">) 
               )}
 
               <DetailSection title={t.orders.columnItem} icon={ReceiptText}>
-              <div className="overflow-hidden rounded-lg border bg-card">
+              <div className="overflow-hidden rounded-xl border border-pink-100 bg-card dark:border-pink-900/40">
                 <table className="w-full text-sm">
-                  <thead className="bg-muted/50 text-muted-foreground">
+                  <thead className="bg-[#FFF0F6] text-gray-700 dark:bg-pink-950/30 dark:text-foreground">
                     <tr>
                       <th className="px-3 py-2 text-left font-medium">{t.orders.columnItem}</th>
                       <th className="px-3 py-2 text-center font-medium">{t.orders.columnQty}</th>
@@ -446,7 +635,7 @@ export default async function OrderDetailPage(props: PageProps<"/orders/[id]">) 
                       </tr>
                     ))}
                   </tbody>
-                  <tfoot className="border-t bg-muted/30">
+                  <tfoot className="border-t border-pink-100 bg-[#FFF0F6] dark:border-pink-900/40 dark:bg-pink-950/30">
                     {order.holidaySurcharge > 0 && (
                       <tr>
                         <td colSpan={3} className="px-3 py-2 text-right font-semibold text-red-600">
@@ -458,10 +647,10 @@ export default async function OrderDetailPage(props: PageProps<"/orders/[id]">) 
                       </tr>
                     )}
                     <tr>
-                      <td colSpan={3} className="px-3 py-2 text-right font-semibold">
+                      <td colSpan={3} className="px-3 py-2.5 text-right font-bold">
                         {t.orders.grandTotal}
                       </td>
-                      <td className="px-3 py-2 text-right text-base font-bold text-primary">
+                      <td className="px-3 py-2.5 text-right text-base font-extrabold text-[#E93E8A]">
                         {formatBaht(order.total + extraChargesTotal)}
                       </td>
                     </tr>
@@ -481,7 +670,7 @@ export default async function OrderDetailPage(props: PageProps<"/orders/[id]">) 
 
           {/* เพิ่มบริการเข้าออเดอร์ใช้กับงานบริการเท่านั้น บิลร้านอาหารเพิ่มของผ่านหน้าเมนู */}
           {!isShopOrder && (isGroomer || canEditItems) && order.status !== "CANCELLED" && (
-            <Card>
+            <Card className="rounded-3xl border-pink-100 dark:border-pink-900/40">
               <CardHeader>
                 <CardTitle className="text-base">{t.orders.addItem.title}</CardTitle>
               </CardHeader>
@@ -555,6 +744,7 @@ export default async function OrderDetailPage(props: PageProps<"/orders/[id]">) 
                 extraChargesTotal={extraChargesTotal}
                 isQueueBooking={Boolean(order.appointmentAt) && order.queueType !== "OTHER"}
                 isOnlineBooking={order.createdVia === "LIFF"}
+                customerLineLinked={Boolean(order.customer?.lineUserId)}
                 payments={order.payments.map((p) => ({
                   id: p.id,
                   purpose: p.purpose,

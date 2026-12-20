@@ -2,7 +2,11 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { buildSlotDate, daysBetween, isValidDateStr, isValidTimeStr, thaiDayRange } from "@/lib/slots";
 import { isSlotAvailable } from "@/lib/booking";
-import { isRoomAvailable } from "@/lib/room-availability";
+import { isRoomAvailable, findRoomUnitConflict, getBookedRoomUnitIds, lockAndCheckRoomUnit } from "@/lib/room-availability";
+
+class RoomUnitConflictError extends Error {}
+import { roomUnitDisplayName } from "@/lib/room-label";
+import { roomDisplayName } from "@/lib/room-label";
 import { generateOrderCode } from "@/lib/order-code";
 import type { RoomModel, RoomCategoryModel } from "@/generated/prisma/models";
 import type { CreationChannel } from "@/generated/prisma/enums";
@@ -13,7 +17,7 @@ import type { CreationChannel } from "@/generated/prisma/enums";
 
 const BATH_DEPOSIT_AMOUNT = 300; // มัดจำจองอาบน้ำ บังคับ 300 ต่อตัว (ต่อออเดอร์ เพราะจองทีละตัว)
 const NANNY_REGULAR_RATE = 300; // พี่เลี้ยงดูแลพิเศษ ต่อคืนต่อตัว
-const NANNY_VIP_RATE = 400; // พี่เลี้ยงดูแลพิเศษ VIP ต่อตัวต่อการเข้าพัก (ไม่คูณจำนวนคืน)
+const NANNY_VIP_RATE = 400; // พี่เลี้ยงดูแลพิเศษ VIP ต่อคืนต่อตัว (คิดเหมือนแบบปกติ)
 const CCTV_ROOM_RATE = 100; // ห้องกล้องวงจรปิด
 
 /** กันคิวชั่วคราว 1 ชม. ตอนลูกค้าจองเองผ่าน LINE แล้วรอพนักงานอนุมัติคิว (PENDING_APPROVAL) — หมดอายุแล้ว
@@ -24,6 +28,7 @@ export const createOrderSchema = z.object({
   customerId: z.string().min(1, "กรุณาเลือกลูกค้า"),
   petId: z.string().optional().nullable(),
   roomId: z.string().optional().nullable(),
+  roomUnitId: z.string().optional().nullable(), // ห้องย่อยภายในประเภทห้อง (ถ้ามี)
   checkInDate: z.string().optional(),
   checkInTime: z.string().optional(),
   checkOutDate: z.string().optional(),
@@ -56,6 +61,60 @@ export type OrderItemInput = {
 type RoomWithCategory = RoomModel & { category: RoomCategoryModel };
 
 /**
+ * หาห้องย่อยที่ออเดอร์จะใช้ — ต้องเป็นห้องย่อยของห้องที่เลือก
+ * ไม่ได้ส่งมา (เช่น จองผ่าน LINE หรือออเดอร์เก่า) แต่ห้องนั้นมีห้องย่อย → ใช้ห้องย่อยแรก
+ * ห้องที่ไม่มีห้องย่อย (คอกพลาสติก) → null เสมอ
+ */
+async function resolveRoomUnitId(
+  roomId: string,
+  requested: string | null | undefined,
+  checkInAt: Date,
+  checkOutAt: Date,
+  excludeOrderId?: string
+): Promise<{ ok: true; id: string | null } | { ok: false; error: string }> {
+  const units = await prisma.roomUnit.findMany({
+    where: { roomId, active: true },
+    orderBy: { sortOrder: "asc" },
+    select: { id: true, name: true },
+  });
+  // ห้องที่ไม่มีห้องย่อย (คอกพลาสติก) → ไม่มีห้องย่อย และไม่จำกัดการจอง
+  if (units.length === 0) return { ok: true, id: null };
+  if (requested) {
+    const unit = await prisma.roomUnit.findUnique({
+      where: { id: requested },
+      select: { id: true, roomId: true, name: true },
+    });
+    if (!unit || unit.roomId !== roomId) return { ok: false, error: "ห้องย่อยที่เลือกไม่ตรงกับประเภทห้อง กรุณาเลือกห้องย่อยใหม่" };
+    const conflict = await findRoomUnitConflict(roomId, unit.id, checkInAt, checkOutAt, excludeOrderId);
+    if (conflict) {
+      return {
+        ok: false,
+        error: `${roomUnitDisplayName(unit.name)} ถูกจองแล้วในช่วงเวลาดังกล่าว (${conflict.code}${
+          conflict.petName ? " · " + conflict.petName : ""
+        } · ${fmtStay(conflict.checkInAt)} – ${fmtStay(conflict.checkOutAt)}) กรุณาเลือกห้องอื่น`,
+      };
+    }
+    return { ok: true, id: unit.id };
+  }
+  // ไม่ได้ระบุห้องย่อย (เช่น จองผ่าน LINE หรือออเดอร์เก่า) → ใช้ห้องย่อยแรกที่ว่างในช่วงนี้
+  const booked = new Set(await getBookedRoomUnitIds(roomId, checkInAt, checkOutAt, excludeOrderId));
+  const free = units.find((u) => !booked.has(u.id));
+  if (!free) return { ok: false, error: "ไม่มีห้องว่างในช่วงเวลาดังกล่าว กรุณาเลือกประเภทห้องหรือช่วงเวลาอื่น" };
+  return { ok: true, id: free.id };
+}
+
+function fmtStay(d: Date): string {
+  return new Intl.DateTimeFormat("th-TH", {
+    timeZone: "Asia/Bangkok",
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(d);
+}
+
+/**
  * ประมวลผล + ตรวจสอบข้อมูลฟอร์มออเดอร์ทั้งหมด (ใช้ร่วมกันทั้งสร้างและแก้ไข)
  * - ถ้ามีบริการอาบน้ำ/ตัดขน (คิวส่วนกลาง) หรือไม่มีห้อง → ต้องเลือกคิวจากปฏิทิน
  * - ถ้ามีห้อง → ต้องระบุวัน-เวลาเช็คอิน/เช็คเอาท์ และห้องต้องว่างในช่วงนั้น
@@ -76,6 +135,7 @@ export async function buildOrderPlan(
       holidaySurcharge: number;
       holidayLabel: string | null;
       room: NonNullable<RoomWithCategory>;
+      roomUnitId: string | null;
     }
   | {
       ok: true;
@@ -89,6 +149,7 @@ export async function buildOrderPlan(
       depositAmount: number;
       holidaySurcharge: number;
       holidayLabel: string | null;
+      roomUnitId: string | null;
     }
   | { ok: false; error: string }
 > {
@@ -166,6 +227,14 @@ export async function buildOrderPlan(
     }
   }
 
+  // ห้องย่อย: กันจองซ้ำเลขห้องเดียวกันในช่วงเวลาที่ทับกัน (เช็คฝั่ง server เสมอ)
+  let roomUnitId: string | null = null;
+  if (room && checkInAt && checkOutAt) {
+    const unit = await resolveRoomUnitId(room.id, data.roomUnitId, checkInAt, checkOutAt, excludeOrderId);
+    if (!unit.ok) return unit;
+    roomUnitId = unit.id;
+  }
+
   const items: OrderItemInput[] = [];
   for (const s of services) {
     items.push({
@@ -183,7 +252,7 @@ export async function buildOrderPlan(
     items.push({
       itemType: "ROOM",
       refId: room.id,
-      name: `${room.category.name} ${room.name} (${unitLabel})`,
+      name: `${roomDisplayName(room.category.name, room.name)} (${unitLabel})`,
       unitPrice: room.pricePerNight,
       quantity: qty,
       subtotal: room.pricePerNight * qty,
@@ -201,10 +270,10 @@ export async function buildOrderPlan(
       items.push({
         itemType: "SERVICE",
         refId: "nanny-vip",
-        name: "พี่เลี้ยงดูแลพิเศษ VIP",
+        name: `พี่เลี้ยงดูแลพิเศษ VIP (${qty} คืน)`,
         unitPrice: NANNY_VIP_RATE,
-        quantity: 1,
-        subtotal: NANNY_VIP_RATE,
+        quantity: qty,
+        subtotal: NANNY_VIP_RATE * qty,
       });
     }
     if (data.cctvRequested) {
@@ -268,6 +337,7 @@ export async function buildOrderPlan(
       holidaySurcharge,
       holidayLabel,
       room,
+      roomUnitId,
     };
   }
   return {
@@ -282,6 +352,7 @@ export async function buildOrderPlan(
     holidaySurcharge,
     holidayLabel,
     room: null,
+    roomUnitId: null,
   };
 }
 
@@ -328,12 +399,18 @@ export async function persistOrder(
   for (let attempt = 0; attempt < 5; attempt++) {
     const code = await generateOrderCode();
     try {
-      order = await prisma.order.create({
+      order = await prisma.$transaction(async (tx) => {
+        if (plan.roomUnitId && plan.room && plan.checkInAt && plan.checkOutAt) {
+          const conflictError = await lockAndCheckRoomUnit(tx, plan.room.id, plan.roomUnitId, plan.checkInAt, plan.checkOutAt);
+          if (conflictError) throw new RoomUnitConflictError(conflictError);
+        }
+        return tx.order.create({
         data: {
           code,
           customerId: data.customerId,
           petId: data.petId || null,
           roomId: plan.room?.id ?? null,
+          roomUnitId: plan.roomUnitId,
           nights: plan.nights,
           appointmentAt: plan.appointmentAt,
           queueType: plan.appointmentAt ? data.queueType : null,
@@ -362,8 +439,10 @@ export async function persistOrder(
           items: { create: plan.items },
         },
       });
+      });
       break;
     } catch (e) {
+      if (e instanceof RoomUnitConflictError) return { ok: false, error: e.message };
       const isDup = (e as { code?: string })?.code === "P2002";
       if (isDup && attempt < 4) continue; // รหัสชน — สร้างเลขใหม่แล้วลองอีก
       throw e;

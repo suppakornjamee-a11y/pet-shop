@@ -10,12 +10,16 @@ import {
   XCircle,
   Clock,
   QrCode,
+  CreditCard,
+  PawPrint,
   Wallet,
   Image as ImageIcon,
   Smartphone,
+  Send,
 } from "lucide-react";
 import {
   regeneratePayment,
+  sendPaymentToLineAction,
   verifyPayment,
   rejectPayment,
   createBalancePayment,
@@ -78,6 +82,7 @@ export function PaymentPanel({
   payments,
   isQueueBooking = false,
   isOnlineBooking = false,
+  customerLineLinked = false,
 }: {
   orderId: string;
   orderStatus: OrderStatus;
@@ -88,6 +93,8 @@ export function PaymentPanel({
   isQueueBooking?: boolean;
   /** ลูกค้าจองเองผ่าน LINE — จ่ายเงินในแอปตัวเอง ฝั่งพนักงานไม่ต้องใช้ QR */
   isOnlineBooking?: boolean;
+  /** ลูกค้าผูกบัญชี LINE (lineUserId) ไว้ในระบบแล้ว — ส่งยอดไปทางไลน์ได้ */
+  customerLineLinked?: boolean;
 }) {
   const { t } = useI18n();
   const router = useRouter();
@@ -109,15 +116,33 @@ export function PaymentPanel({
   const paymentsWithSlip = payments.filter((p) => p.slipUrl);
 
   return (
-    <Card className="lg:sticky lg:top-20">
-      <CardHeader className="flex flex-wrap items-center justify-between gap-2">
-        <CardTitle className="flex items-center gap-2 text-base">
+    // น้องหมาแมวโผล่เหนือขอบบนขวาของการ์ด — วางไว้นอก Card เพราะ Card ตัด overflow
+    <div className="relative mt-12 lg:mt-10 lg:sticky lg:top-20">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src="/images/peeking-pets.png"
+        alt=""
+        aria-hidden
+        className="pointer-events-none absolute -top-[3.85rem] right-4 z-10 w-44 select-none"
+      />
+    <Card className="gap-4 rounded-3xl border-2 border-pink-200/80 bg-white px-5 py-5 shadow-sm dark:border-pink-900/50 dark:bg-card">
+      <CardHeader className="flex flex-wrap items-center justify-between gap-2 px-0">
+        <CardTitle className="flex items-center gap-2 text-base font-bold">
+          <CreditCard className="h-5 w-5 text-[#E93E8A]" />
           {t.orders.payment.title}
         </CardTitle>
         <div className="flex flex-wrap items-center gap-2">
           {paymentsWithSlip.length > 0 && <SlipViewerDialog payments={paymentsWithSlip} />}
           {activePayment && (
-            <Badge variant="outline" className={cn("gap-[7px] text-xs", paymentStatusColor[activePayment.status])}>
+            <Badge
+              variant="outline"
+              className={cn(
+                "gap-[7px] rounded-full px-3.5 py-1 text-xs font-semibold",
+                activePayment.status === "PENDING"
+                  ? "border-transparent bg-[#EC4899] text-white"
+                  : paymentStatusColor[activePayment.status]
+              )}
+            >
               {activePayment.status === "SUBMITTED" && <PendingReviewIcon className="h-3 w-3" />}
               {showPurposeLabel && `${t.labels.paymentPurpose[activePayment.purpose]} · `}
               {t.labels.paymentStatus[activePayment.status]}
@@ -125,9 +150,9 @@ export function PaymentPanel({
           )}
         </div>
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className="space-y-4 px-0">
         {visiblePayments.length > 1 && (
-          <div className="space-y-1.5 rounded-lg border bg-muted/30 p-2.5 text-xs">
+          <div className="space-y-1.5 rounded-2xl border border-pink-100 bg-[#FFF5F9] p-3 text-xs dark:border-pink-900/40 dark:bg-pink-950/20">
             {visiblePayments.map((p) => (
               <div key={p.id} className="flex items-center justify-between">
                 <span className="text-muted-foreground">{t.labels.paymentPurpose[p.purpose]}</span>
@@ -151,16 +176,18 @@ export function PaymentPanel({
             showPurposeLabel={showPurposeLabel}
             isQueueBooking={isQueueBooking}
             isOnlineBooking={isOnlineBooking}
+            orderId={orderId}
+            customerLineLinked={customerLineLinked}
           />
         ) : fullyPaid ? (
-          <div className="flex flex-col items-center gap-2 rounded-lg bg-emerald-50 p-6 text-center dark:bg-emerald-950/40">
+          <div className="flex flex-col items-center gap-2 rounded-2xl bg-emerald-50 p-6 text-center dark:bg-emerald-950/40">
             <CheckCircle2 className="h-12 w-12 text-emerald-600" />
             <div className="font-medium text-emerald-700 dark:text-emerald-400">
               {t.orders.payment.fullyPaid}
             </div>
           </div>
         ) : (
-          <div className="space-y-3 rounded-lg bg-teal-50 p-4 text-center dark:bg-teal-950/30">
+          <div className="space-y-3 rounded-2xl bg-teal-50 p-4 text-center dark:bg-teal-950/30">
             <Wallet className="mx-auto h-8 w-8 text-teal-600" />
             <div>
               <div className="font-medium text-teal-800 dark:text-teal-300">
@@ -173,7 +200,7 @@ export function PaymentPanel({
             {/* เก็บยอดคงเหลือได้ตั้งแต่เริ่มดำเนินการแล้ว — พนักงานขอ QR ให้ลูกค้าจ่ายหน้างานได้เลย ไม่ต้องรอเช็คเอ้าท์ก่อน */}
             {orderStatus !== "COMPLETED" && orderStatus !== "IN_PROGRESS" ? null : (
               <Button
-                className="w-full"
+                className="w-full rounded-full"
                 disabled={isPending}
                 onClick={() =>
                   startTransition(async () => {
@@ -194,6 +221,7 @@ export function PaymentPanel({
         )}
       </CardContent>
     </Card>
+    </div>
   );
 }
 
@@ -261,12 +289,16 @@ function ActivePaymentPanel({
   showPurposeLabel,
   isQueueBooking,
   isOnlineBooking,
+  orderId,
+  customerLineLinked,
 }: {
   orderStatus: OrderStatus;
   payment: PaymentRow;
   showPurposeLabel: boolean;
   isQueueBooking: boolean;
   isOnlineBooking: boolean;
+  orderId: string;
+  customerLineLinked: boolean;
 }) {
   const { t } = useI18n();
   const router = useRouter();
@@ -274,6 +306,24 @@ function ActivePaymentPanel({
   const remaining = useCountdown(payment.expiresAt);
   const [rejectOpen, setRejectOpen] = useState(false);
   const [rejectReason, setRejectReason] = useState("");
+  const [isSendingLine, startSendLine] = useTransition();
+  const [lineFeedback, setLineFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+
+  function sendToLine() {
+    setLineFeedback(null);
+    startSendLine(async () => {
+      const res = await sendPaymentToLineAction(orderId);
+      if (!res.ok) {
+        setLineFeedback({ ok: false, text: res.error });
+        toast.error(res.error);
+      } else {
+        const text = res.message ?? t.orders.payment.sentToLine;
+        setLineFeedback({ ok: true, text });
+        toast.success(text);
+        router.refresh();
+      }
+    });
+  }
 
   // สร้าง QR ฝั่งเบราว์เซอร์ จาก payload (เลี่ยงปัญหา serverless บน Vercel)
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
@@ -334,17 +384,19 @@ function ActivePaymentPanel({
 
   return (
     <>
-      <div className="text-center">
-        <div className="text-xs text-muted-foreground">
+      <div className="relative overflow-hidden rounded-2xl bg-[#FFF0F6] px-4 py-3.5 text-center dark:bg-pink-950/30">
+        <PawPrint aria-hidden className="pointer-events-none absolute top-1/2 left-3 h-9 w-9 -translate-y-1/2 -rotate-12 text-pink-200/80 dark:text-pink-900/60" />
+        <PawPrint aria-hidden className="pointer-events-none absolute top-1/2 right-3 h-9 w-9 -translate-y-1/2 rotate-12 text-pink-200/80 dark:text-pink-900/60" />
+        <div className="relative text-xs text-muted-foreground">
           {showPurposeLabel
             ? t.orders.payment.amountDueWithPurpose(t.labels.paymentPurpose[payment.purpose])
             : t.orders.payment.amountDue}
         </div>
-        <div className="text-3xl font-bold text-primary">{formatBaht(payment.amount)}</div>
+        <div className="relative text-3xl font-extrabold text-[#E93E8A]">{formatBaht(payment.amount)}</div>
       </div>
 
       {isQueueBooking && payment.purpose === "DEPOSIT" && (
-        <div className="rounded-lg border-2 border-red-600 bg-red-50 p-3 text-center dark:bg-red-950/40">
+        <div className="rounded-2xl border-2 border-red-600 bg-red-50 p-3 text-center dark:bg-red-950/40">
           <p className="text-xs leading-snug font-extrabold text-red-600 dark:text-red-400">
             {t.orders.payment.depositQueueWarning}
           </p>
@@ -354,9 +406,9 @@ function ActivePaymentPanel({
       {/* QR แบบ Thai QR Payment / PromptPay — ลูกค้าแนบสลิปมาแล้ว (SUBMITTED) ไม่ต้องโชว์อีก
           เพราะรอพนักงานตรวจสลิปด้านล่างแทน ไม่ใช่รอให้จ่ายเพิ่ม */}
       {payment.status !== "SUBMITTED" && !awaitingApproval && (
-        <div className="mx-auto w-fit rounded-[28px] bg-emerald-500 p-3.5 shadow-sm">
-          <div className="overflow-hidden rounded-3xl bg-white">
-            <div className="flex items-center justify-center gap-2.5 bg-[#0b2f6b] px-6 py-3 text-white">
+        <div className="mx-auto w-full max-w-[290px] overflow-hidden rounded-2xl border border-gray-200/80 bg-white shadow-sm dark:border-border">
+          <div className="bg-white">
+            <div className="flex items-center justify-center gap-2.5 bg-[#113566] px-4 py-2.5 text-white">
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-white/15">
                 <QrCode className="h-4.5 w-4.5" />
               </span>
@@ -374,7 +426,7 @@ function ActivePaymentPanel({
               </div>
             </div>
 
-            <div className="relative p-4">
+            <div className="relative px-4 pt-3 pb-2">
               {qrDataUrl ? (
                 <div className={cn("relative transition", isUnusable && "opacity-30 blur-[2px]")}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -418,34 +470,52 @@ function ActivePaymentPanel({
               )}
             </div>
 
-            {account && (
-              <div className="px-4 pb-4 text-center">
-                <div className="text-base font-bold text-zinc-800">{account.accountName}</div>
-                <div className="mt-1 text-xs text-zinc-500">{t.orders.payment.accountLabel}{account.accountName}</div>
-                <div className="text-xs tracking-wide text-zinc-400">
-                  {t.orders.payment.refNumber}{account.accountNumber}
-                </div>
+            {/* Countdown อยู่ในการ์ด QR ใต้รูป QR */}
+            {!isCancelled && !isOnlineBooking && payment.expiresAt && (
+              <div className="flex items-center justify-center gap-1.5 px-4 pb-3 text-sm">
+                <Clock className={cn("h-4 w-4", isExpired ? "text-zinc-400" : "text-[#E93E8A]")} />
+                {isExpired ? (
+                  <span className="font-bold text-[#E93E8A]">{t.orders.payment.qrExpired}</span>
+                ) : (
+                  <>
+                    <span className="text-muted-foreground">{t.orders.payment.timeRemaining}</span>
+                    <span className="font-mono font-bold tabular-nums text-[#E93E8A]">
+                      {String(mm).padStart(2, "0")}:{String(ss).padStart(2, "0")}
+                    </span>
+                  </>
+                )}
               </div>
             )}
           </div>
         </div>
       )}
 
-      {/* Countdown */}
-      {!isUnusable && !awaitingApproval && payment.expiresAt && payment.status !== "SUBMITTED" && (
-        <div className="flex items-center justify-center gap-1.5 text-sm">
-          <Clock className="h-4 w-4 text-amber-600" />
-          <span className="text-muted-foreground">{t.orders.payment.timeRemaining}</span>
-          <span className="font-mono font-semibold tabular-nums">
-            {String(mm).padStart(2, "0")}:{String(ss).padStart(2, "0")}
-          </span>
+      {/* ข้อมูลบัญชีร้าน — ย้ายออกมาไว้นอกการ์ด QR */}
+      {account && payment.status !== "SUBMITTED" && !awaitingApproval && (
+        <div className="flex items-center gap-3 px-1">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/images/shop-pets-avatar.png"
+            alt=""
+            aria-hidden
+            className="h-12 w-12 shrink-0 rounded-full object-cover"
+          />
+          <div className="min-w-0 text-sm leading-snug">
+            <div className="truncate font-bold text-foreground">{account.bankName || account.accountName}</div>
+            <div className="text-xs text-muted-foreground">
+              {t.orders.payment.accountLabel}{account.accountName}
+            </div>
+            <div className="text-xs tracking-wide text-muted-foreground">
+              {t.orders.payment.refNumber}{account.accountNumber}
+            </div>
+          </div>
         </div>
       )}
 
       {!isCancelled && !awaitingApproval && !isOnlineBooking && payment.status !== "SUBMITTED" && (
         <Button
           variant="outline"
-          className="w-full"
+          className="h-10 w-full rounded-full border-pink-300/90 bg-[#FFF5F9] font-medium text-gray-800 hover:bg-pink-100/70 hover:text-gray-800 dark:border-pink-800 dark:bg-pink-950/30 dark:text-foreground"
           onClick={() => run(() => regeneratePayment(payment.id))}
           disabled={isPending}
         >
@@ -454,8 +524,35 @@ function ActivePaymentPanel({
         </Button>
       )}
 
+      {/* ส่งยอดชำระเงินไปที่ LINE ของลูกค้า — สำหรับลูกค้าที่ให้พนักงานคีย์การจองให้ ส่งได้เฉพาะลูกค้าที่ผูก LINE ไว้แล้ว */}
+      {!isCancelled && !awaitingApproval && payment.status !== "SUBMITTED" && (
+        <div className="space-y-1.5">
+          <Button
+            variant="outline"
+            className="h-10 w-full rounded-full border-[#86EFAC] bg-[#F0FDF4] font-medium text-[#15803D] hover:bg-[#DCFCE7] hover:text-[#15803D] dark:border-green-800 dark:bg-green-950/30 dark:text-green-400"
+            onClick={sendToLine}
+            disabled={!customerLineLinked || isSendingLine || isPending}
+          >
+            {isSendingLine ? <Loader2 className="animate-spin" /> : <Send />}
+            {isSendingLine ? t.orders.payment.sendingToLine : t.orders.payment.sendToLine}
+          </Button>
+          {!customerLineLinked ? (
+            <p className="text-center text-xs text-muted-foreground">{t.orders.payment.lineNotLinked}</p>
+          ) : lineFeedback ? (
+            <p
+              className={cn(
+                "text-center text-xs",
+                lineFeedback.ok ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"
+              )}
+            >
+              {lineFeedback.text}
+            </p>
+          ) : null}
+        </div>
+      )}
+
       {payment.rejectReason && payment.status === "REJECTED" && (
-        <div className="rounded-lg bg-rose-50 p-3 text-center text-xs text-rose-700 dark:bg-rose-950/40 dark:text-rose-400">
+        <div className="rounded-2xl bg-rose-50 p-3 text-center text-xs text-rose-700 dark:bg-rose-950/40 dark:text-rose-400">
           {t.orders.payment.rejectedReason(payment.rejectReason)}
         </div>
       )}
@@ -471,13 +568,13 @@ function ActivePaymentPanel({
 
       {/* Admin actions — แสดงได้ตราบใดที่มี payment ค้างอยู่และออเดอร์ยังไม่ถูกยกเลิก (แม้งานจะเสร็จ/เช็คเอาท์ไปแล้วก็ยืนยันยอดคงเหลือย้อนหลังได้) */}
       {orderStatus !== "CANCELLED" && !awaitingApproval && (
-        <div className="space-y-2 border-t pt-3">
+        <div className="space-y-2 border-t border-pink-100 pt-3 dark:border-pink-900/40">
           <div className="text-xs font-medium text-muted-foreground">
             {t.orders.payment.adminVerification}
           </div>
           <div className="grid grid-cols-2 gap-2">
             <ConfirmButton
-              className="bg-emerald-600 hover:bg-emerald-700"
+              className="h-10 rounded-full bg-[#16A34A] font-semibold text-white hover:bg-[#15803D]"
               title={t.orders.payment.confirmVerifyTitle}
               confirmLabel={t.orders.payment.verify}
               onConfirm={() => run(() => verifyPayment(payment.id))}
@@ -485,7 +582,12 @@ function ActivePaymentPanel({
             >
               <CheckCircle2 /> {t.orders.payment.verify}
             </ConfirmButton>
-            <Button variant="destructive" onClick={() => setRejectOpen(true)} disabled={isPending}>
+            <Button
+              variant="outline"
+              className="h-10 rounded-full border-rose-200 bg-[#FFF1F2] font-semibold text-rose-600 hover:bg-rose-100 hover:text-rose-600 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-400"
+              onClick={() => setRejectOpen(true)}
+              disabled={isPending}
+            >
               <XCircle /> {t.orders.payment.reject}
             </Button>
           </div>

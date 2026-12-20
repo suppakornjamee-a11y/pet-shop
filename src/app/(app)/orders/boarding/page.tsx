@@ -5,5 +5,13 @@ export default async function BoardingOrdersPage(props: PageProps<"/orders/board
   const status = typeof searchParams.status === "string" ? searchParams.status : "all";
   const date = typeof searchParams.date === "string" ? searchParams.date : undefined;
 
-  return <OrdersList queueType="BOARDING" basePath="/orders/boarding" status={status} date={date} />;
+  return (
+    <OrdersList
+      queueType="BOARDING"
+      basePath="/orders/boarding"
+      status={status}
+      date={date}
+      hotelTabs
+    />
+  );
 }

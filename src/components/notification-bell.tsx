@@ -2,10 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Bell, BellRing, CalendarClock, Receipt } from "lucide-react";
+import { Bell, BellRing, CalendarClock, Cake, Pill, Receipt } from "lucide-react";
 import { getStaffAlerts, type StaffAlert } from "@/app/actions/notifications";
 import { onStaffAlertsChanged } from "@/lib/staff-alerts-signal";
-import { formatDateTime } from "@/lib/format";
+import { formatDate, formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/components/i18n-provider";
 import { Button } from "@/components/ui/button";
@@ -128,7 +128,7 @@ export function NotificationBell() {
         )}
       </DropdownMenuTrigger>
 
-      <DropdownMenuContent align="end" className="w-80">
+      <DropdownMenuContent align="end" className="max-h-[70vh] w-80 overflow-y-auto">
         <div className="border-b px-3 py-2 text-sm font-medium">{t.notifications.title}</div>
 
         {items.length === 0 ? (
@@ -137,12 +137,43 @@ export function NotificationBell() {
           </p>
         ) : (
           items.map((it) => {
+            if (it.kind === "FLEA_TICK" || it.kind === "BIRTHDAY") {
+              const isFlea = it.kind === "FLEA_TICK";
+              const RowIcon = isFlea ? Pill : Cake;
+              const title = isFlea
+                ? it.overdueDays === 0
+                  ? t.notifications.fleaDueToday(it.petName ?? "")
+                  : t.notifications.fleaOverdue(it.petName ?? "", it.overdueDays)
+                : t.notifications.birthdayToday(it.petName ?? "");
+              return (
+                <DropdownMenuItem
+                  key={it.key}
+                  render={<Link href={it.href} />}
+                  className="items-start gap-2 py-2"
+                >
+                  <RowIcon
+                    className={cn("mt-0.5 h-4 w-4 shrink-0", isFlea ? "text-amber-600" : "text-pink-500")}
+                  />
+                  <span className="flex min-w-0 flex-col gap-0.5">
+                    <span className="text-xs font-medium text-muted-foreground">
+                      {isFlea ? t.notifications.fleaLabel : t.notifications.birthdayLabel}
+                    </span>
+                    <span className="text-sm font-medium">{title}</span>
+                    <span className="truncate text-xs text-muted-foreground">
+                      {it.customerName}
+                      {isFlea && ` · ${t.notifications.fleaDueOn(formatDate(`${it.dueDate}T00:00:00+07:00`))}`}
+                    </span>
+                  </span>
+                </DropdownMenuItem>
+              );
+            }
+
             const isSlip = it.kind === "SLIP";
             const RowIcon = isSlip ? Receipt : CalendarClock;
             return (
               <DropdownMenuItem
                 key={it.key}
-                render={<Link href={`/orders/${it.orderId}`} />}
+                render={<Link href={it.href} />}
                 className="items-start gap-2 py-2"
               >
                 <RowIcon

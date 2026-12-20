@@ -50,7 +50,7 @@ export function OrderItemsRows({ items, canEdit }: { items: Item[]; canEdit: boo
                   disabled={isPending}
                   onClick={() => remove(it.id)}
                 >
-                  <Trash2 className="h-3 w-3 text-destructive" />
+                  <Trash2 className="h-3.5 w-3.5 text-rose-400 hover:text-rose-600" />
                 </Button>
               )}
             </div>

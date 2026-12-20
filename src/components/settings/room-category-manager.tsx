@@ -112,10 +112,17 @@ export function RoomCategoryManager({ categories }: { categories: RoomCategoryRo
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {categories.map((c) => (
-          <Card key={c.id}>
+          <Card key={c.id} className={!c.active ? "opacity-50" : undefined}>
             <CardContent className="space-y-3 py-2">
               <div className="flex items-start justify-between">
-                <div className="text-lg font-bold">{c.name}</div>
+                <div className="flex items-center gap-2">
+                  <div className="text-lg font-bold">{c.name}</div>
+                  {!c.active && (
+                    <Badge variant="outline" className="text-[10px]">
+                      {t.common.inactive}
+                    </Badge>
+                  )}
+                </div>
                 <Badge variant="secondary" className="text-[10px]">
                   {t.labels.billingUnit[c.billingUnit]}
                 </Badge>

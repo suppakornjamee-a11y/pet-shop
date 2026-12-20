@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
@@ -14,15 +14,21 @@ import {
   Minus,
   Plus,
   X,
+  Trash2,
   ClipboardCheck,
   Video,
   CalendarClock,
+  CalendarDays,
+  PawPrint,
+  Sun,
+  ArrowRight,
 } from "lucide-react";
 import { searchCustomers } from "@/app/actions/customers";
-import { createOrder, updateOrder } from "@/app/actions/orders";
+import { createOrder, updateOrder, getBookedRoomUnitIdsAction } from "@/app/actions/orders";
 import { formatBaht } from "@/lib/format";
 import { toThaiDateStr, addDaysThai, daysBetween, todayThaiStr } from "@/lib/slots";
 import { cn } from "@/lib/utils";
+import { roomDimensionLabel, roomDisplayName, roomUnitDisplayName } from "@/lib/room-label";
 import { SpeciesIcon } from "@/components/species-icon";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -36,6 +42,7 @@ import {
   SelectGroup,
   SelectItem,
   SelectLabel,
+  SelectSeparator,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
@@ -50,6 +57,8 @@ type Service = {
   defaultOn: boolean;
   price: number;
 };
+const EMPTY_UNIT_SET: Set<string> = new Set();
+
 type Room = {
   id: string;
   categoryId: string;
@@ -60,6 +69,8 @@ type Room = {
   hasAir: boolean;
   hasFan: boolean;
   equipment: string | null;
+  /** ห้องย่อยภายในประเภทห้อง (ว่าง = ไม่มีห้องย่อย เช่น คอกพลาสติก) */
+  units?: { id: string; name: string }[];
 };
 type Product = {
   id: string;
@@ -88,6 +99,7 @@ type OrderInitial = {
   petId?: string | null;
   serviceIds?: string[];
   roomId?: string | null;
+  roomUnitId?: string | null;
   checkInDate?: string;
   checkInTime?: string;
   checkOutDate?: string;
@@ -101,10 +113,45 @@ type OrderInitial = {
 };
 
 const todayStr = () => toThaiDateStr(new Date());
+
+/** "2026-12-20" → "20 ธ.ค. 2569" (en: "20 Dec 2026") — อ่านวันจากสตริงตรงๆ ไม่ผ่านโซนเวลาของเครื่อง */
+function formatStayDateShort(ymd: string, locale: string): string {
+  const [y, m, d] = ymd.split("-").map(Number);
+  if (!y || !m || !d) return ymd;
+  return new Intl.DateTimeFormat(locale === "en" ? "en-GB" : "th-TH", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(y, m - 1, d)));
+}
+/**
+ * ลำดับรายการใน "สรุปออเดอร์" — คีย์: "room" | "nanny" | "cctv" | "service:<id>" | "product:<id>"
+ * ใช้ตั้งค่าเริ่มต้นจากรายการที่ถูกเลือกไว้แล้ว (แก้ไขออเดอร์ / มาจากปฏิทินห้องพัก)
+ */
+function initialSelectionOrder(
+  initial: OrderInitial | undefined,
+  rooms: Room[],
+  isBathQueueBooking: boolean,
+): string[] {
+  const keys: string[] = [];
+  for (const id of initial?.serviceIds ?? []) keys.push(`service:${id}`);
+  const room = initial?.roomId ? rooms.find((r) => r.id === initial.roomId) : undefined;
+  if (room && !isBathQueueBooking) {
+    keys.push("room");
+    if (initial?.nannyType && initial.nannyType !== "NONE") keys.push("nanny");
+    if (initial?.cctvRequested) keys.push("cctv");
+  }
+  for (const [id, qty] of Object.entries(initial?.productQty ?? {})) {
+    if (qty > 0) keys.push(`product:${id}`);
+  }
+  return keys;
+}
+
 const GROUP_ORDER = ["BATH", "GROOMING", "ADDON", "TREATMENT", "SPA", "OTHER", "BOARDING"];
 const BATH_DEPOSIT_AMOUNT = 300; // มัดจำจองอาบน้ำ บังคับ 300 ต่อออเดอร์เสมอ (เซิร์ฟเวอร์เป็นคนตัดสินจริง — ค่านี้ใช้แค่แสดงผล)
 const NANNY_REGULAR_RATE = 300; // พี่เลี้ยงดูแลพิเศษ ต่อคืนต่อตัว
-const NANNY_VIP_RATE = 400; // พี่เลี้ยงดูแลพิเศษ VIP ต่อตัวต่อการเข้าพัก
+const NANNY_VIP_RATE = 400; // พี่เลี้ยงดูแลพิเศษ VIP ต่อคืนต่อตัว (คิดเหมือนแบบปกติ)
 const CCTV_ROOM_RATE = 100; // ห้องกล้องวงจรปิด
 
 /** เลือกสินค้า/ขนม: พิมพ์ค้นหา → กดแถวเพื่อเพิ่ม (กดซ้ำ/ใช้ปุ่ม +/− ปรับจำนวนได้) แล้วรายการที่เลือกแสดงสรุปด้านล่าง
@@ -284,7 +331,7 @@ export function OrderForm({
   appointmentTime?: string;
   queueType?: "BATH" | "OTHER";
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const isEdit = mode === "edit";
@@ -308,6 +355,17 @@ export function OrderForm({
   );
   const [roomId, setRoomId] = useState<string>(initial?.roomId ?? "");
   const initialRoom = rooms.find((r) => r.id === initial?.roomId);
+  const [roomUnitId, setRoomUnitId] = useState<string>(() => {
+    const units = initialRoom?.units ?? [];
+    if (units.length === 0) return "";
+    return units.some((u) => u.id === initial?.roomUnitId) ? initial!.roomUnitId! : units[0].id;
+  });
+  // ห้องย่อยที่ถูกจองแล้วในช่วงเช็คอิน–เช็คเอาท์ที่เลือก (เช็คจาก server ด้วยตรรกะเดียวกับตอนบันทึก)
+  const [bookedUnitIds, setBookedUnitIds] = useState<Set<string>>(EMPTY_UNIT_SET);
+  // ผู้ใช้/ลิงก์ระบุห้องย่อยมาเอง → ไม่สลับห้องให้อัตโนมัติเมื่อห้องนั้นไม่ว่าง แต่แสดงคำเตือนแทน
+  const unitLockedRef = useRef<boolean>(
+    !!(initialRoom?.units ?? []).some((u) => u.id === initial?.roomUnitId)
+  );
   const [checkInDate, setCheckInDate] = useState(initial?.checkInDate || todayStr());
   const [checkInTime, setCheckInTime] = useState(initial?.checkInTime || "13:00");
   const [checkOutDate, setCheckOutDate] = useState(
@@ -328,6 +386,10 @@ export function OrderForm({
     initial?.productQty ?? {}
   );
   const [note, setNote] = useState(initial?.note ?? "");
+  // ลำดับที่ผู้ใช้เลือกรายการ — ใช้เรียงรายการใน "สรุปออเดอร์" ตามลำดับการเลือก
+  const [selectionOrder, setSelectionOrder] = useState<string[]>(() =>
+    initialSelectionOrder(initial, rooms, isBathQueueBooking),
+  );
 
   const selectedRoom = rooms.find((r) => r.id === roomId) ?? null;
   const isPerVisit = selectedRoom?.billingUnit === "PER_VISIT";
@@ -335,9 +397,9 @@ export function OrderForm({
     selectedRoom && !isPerVisit ? Math.max(1, daysBetween(checkInDate, checkOutDate)) : 0;
 
   const roomsByCategory = useMemo(() => {
-    const map = new Map<string, { categoryName: string; rooms: Room[] }>();
+    const map = new Map<string, { categoryId: string; categoryName: string; rooms: Room[] }>();
     for (const r of rooms) {
-      const entry = map.get(r.categoryId) ?? { categoryName: r.categoryName, rooms: [] };
+      const entry = map.get(r.categoryId) ?? { categoryId: r.categoryId, categoryName: r.categoryName, rooms: [] };
       entry.rooms.push(r);
       map.set(r.categoryId, entry);
     }
@@ -349,7 +411,7 @@ export function OrderForm({
     : nannyType === "REGULAR"
       ? NANNY_REGULAR_RATE * (nights > 0 ? nights : 1)
       : nannyType === "VIP"
-        ? NANNY_VIP_RATE
+        ? NANNY_VIP_RATE * (nights > 0 ? nights : 1)
         : 0;
   const cctvFee = selectedRoom && cctvRequested ? CCTV_ROOM_RATE : 0;
 
@@ -363,6 +425,39 @@ export function OrderForm({
 
   // นโยบายมัดจำ: ห้องพัก/บริการอื่นๆ ไม่มีมัดจำ (จ่ายเต็มจำนวนเสมอ) — จองอาบน้ำบังคับมัดจำ 300 ต่อออเดอร์เสมอ
   const depositAmount = isBathQueueBooking && !selectedRoom ? Math.min(BATH_DEPOSIT_AMOUNT, total) : 0;
+
+  // รายการที่แสดงใน "สรุปออเดอร์" เรียงตามลำดับที่ผู้ใช้เลือก
+  // (รายการที่ถูกเลือกอัตโนมัติ เช่น บริการที่รวมในอาบน้ำ จะต่อท้ายตามลำดับที่พบ)
+  const activeSummaryKeys: string[] = [];
+  for (const id of serviceIds) {
+    if (services.some((s) => s.id === id)) activeSummaryKeys.push(`service:${id}`);
+  }
+  if (selectedRoom) activeSummaryKeys.push("room");
+  if (nannyFee > 0) activeSummaryKeys.push("nanny");
+  if (cctvFee > 0) activeSummaryKeys.push("cctv");
+  for (const p of products) {
+    if ((productQty[p.id] ?? 0) > 0) activeSummaryKeys.push(`product:${p.id}`);
+  }
+  const activeSummaryKeySet = new Set(activeSummaryKeys);
+  const summaryKeys = [
+    ...selectionOrder.filter((k) => activeSummaryKeySet.has(k)),
+    ...activeSummaryKeys.filter((k) => !selectionOrder.includes(k)),
+  ];
+
+  // บันทึกลำดับของรายการที่ถูกเลือก/ถอนอัตโนมัติ (เช่น บริการที่รวมในอาบน้ำเมื่อเลือกลูกค้า/สัตว์เลี้ยง)
+  // และตัดรายการที่ไม่แสดงแล้วออกจากลำดับ (เช่น พี่เลี้ยง/กล้อง เมื่อล้างห้อง)
+  // (ปรับ state ระหว่าง render ตามแบบแผนของ React เมื่อรายการที่แสดงเปลี่ยน)
+  const activeSummarySignature = activeSummaryKeys.join("|");
+  const [prevSummarySignature, setPrevSummarySignature] = useState(activeSummarySignature);
+  if (prevSummarySignature !== activeSummarySignature) {
+    setPrevSummarySignature(activeSummarySignature);
+    const kept = selectionOrder.filter((k) => activeSummaryKeySet.has(k));
+    const keptSet = new Set(kept);
+    const added = activeSummaryKeys.filter((k) => !keptSet.has(k));
+    if (added.length > 0 || kept.length !== selectionOrder.length) {
+      setSelectionOrder([...kept, ...added]);
+    }
+  }
 
   // ค้นหาลูกค้าแบบ autocomplete — เด้งรายการให้เลือกทีละตัวอักษร (debounce กันยิงถี่เกินไป)
   useEffect(() => {
@@ -419,6 +514,24 @@ export function OrderForm({
 
   function toggleService(id: string) {
     const svc = services.find((x) => x.id === id);
+    const wasActive = serviceIds.has(id);
+    const removedByExclusive: string[] = [];
+    if (!wasActive) {
+      const exKey = svc ? exclusiveKey(svc) : null;
+      if (exKey) {
+        for (const other of services) {
+          if (other.id !== id && exclusiveKey(other) === exKey && serviceIds.has(other.id)) {
+            removedByExclusive.push(other.id);
+          }
+        }
+      }
+    }
+    setSelectionOrder((prev) => {
+      const key = `service:${id}`;
+      if (wasActive) return prev.filter((k) => k !== key);
+      const kept = prev.filter((k) => !removedByExclusive.some((rid) => k === `service:${rid}`));
+      return kept.includes(key) ? kept : [...kept, key];
+    });
     setServiceIds((prev) => {
       const next = new Set(prev);
       if (next.has(id)) {
@@ -437,8 +550,16 @@ export function OrderForm({
   }
 
   function onRoomChange(id: string) {
+    // เปลี่ยนห้อง (A → B) คงตำแหน่งเดิม, เลือกห้องครั้งแรกต่อท้าย, ล้างห้องออกจากลำดับ
+    setSelectionOrder((prev) => {
+      if (!id) return prev.filter((k) => k !== "room");
+      return prev.includes("room") ? prev : [...prev, "room"];
+    });
     setRoomId(id);
     const room = rooms.find((r) => r.id === id);
+    // เปลี่ยนประเภทห้อง → เลือกห้องย่อยแรกให้อัตโนมัติ (ห้องที่ไม่มีห้องย่อย = ล้างค่า) — ถ้าห้องแรกไม่ว่างจะเลื่อนไปห้องที่ว่างให้
+    unitLockedRef.current = false;
+    setRoomUnitId(room?.units?.[0]?.id ?? "");
     if (room?.billingUnit === "PER_VISIT") {
       setCheckOutDate(checkInDate);
     } else if (checkOutDate <= checkInDate) {
@@ -453,6 +574,14 @@ export function OrderForm({
   }
 
   function setQty(id: string, delta: number) {
+    const currentQty = productQty[id] ?? 0;
+    const nextQty = Math.max(0, currentQty + delta);
+    setSelectionOrder((prev) => {
+      const key = `product:${id}`;
+      if (nextQty === 0) return prev.filter((k) => k !== key);
+      if (currentQty === 0 && !prev.includes(key)) return [...prev, key];
+      return prev;
+    });
     setProductQty((prev) => {
       const current = prev[id] ?? 0;
       const next = Math.max(0, current + delta);
@@ -463,7 +592,115 @@ export function OrderForm({
     });
   }
 
+  // ลบรายการออกจาก "สรุปออเดอร์" ทีละรายการ
+  function removeSummaryItem(key: string) {
+    if (key === "room") {
+      // ล้างห้อง → พี่เลี้ยง/กล้องที่ผูกกับห้องจะหายไปจากสรุปด้วย (ลำดับถูกตัดออกให้อัตโนมัติ)
+      setRoomId("");
+      setNannyType("NONE");
+      setCctvRequested(false);
+      setSelectionOrder((prev) => prev.filter((k) => k !== "room" && k !== "nanny" && k !== "cctv"));
+    } else if (key === "nanny") {
+      setNannyType("NONE");
+      setSelectionOrder((prev) => prev.filter((k) => k !== "nanny"));
+    } else if (key === "cctv") {
+      setCctvRequested(false);
+      setSelectionOrder((prev) => prev.filter((k) => k !== "cctv"));
+    } else if (key.startsWith("service:")) {
+      const id = key.slice("service:".length);
+      setServiceIds((prev) => {
+        const next = new Set(prev);
+        next.delete(id);
+        return next;
+      });
+      setSelectionOrder((prev) => prev.filter((k) => k !== key));
+    } else if (key.startsWith("product:")) {
+      const id = key.slice("product:".length);
+      setProductQty((prev) => {
+        const copy = { ...prev };
+        delete copy[id];
+        return copy;
+      });
+      setSelectionOrder((prev) => prev.filter((k) => k !== key));
+    }
+  }
+
+  // ล้างรายการทั้งหมดในออเดอร์ (คงลูกค้า/สัตว์เลี้ยงและหมายเหตุไว้)
+  function clearAllSummaryItems() {
+    setRoomId("");
+    setNannyType("NONE");
+    setCctvRequested(false);
+    setServiceIds(new Set());
+    setProductQty({});
+    setSelectionOrder([]);
+  }
+
+  const removeItemLabel = locale === "en" ? "Remove this item" : "ลบรายการนี้";
+  const renderRemoveButton = (key: string) => (
+    <button
+      type="button"
+      onClick={() => removeSummaryItem(key)}
+      aria-label={removeItemLabel}
+      title={removeItemLabel}
+      className="-my-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-gray-400 transition-colors hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950/40"
+    >
+      <X className="h-3.5 w-3.5" />
+    </button>
+  );
+
+  const unitRoomId = selectedRoom && (selectedRoom.units?.length ?? 0) > 0 ? selectedRoom.id : "";
+  const unitsKey = (selectedRoom?.units ?? []).map((u) => u.id).join(",");
+  useEffect(() => {
+    if (!unitRoomId) return;
+    let cancelled = false;
+    getBookedRoomUnitIdsAction(
+      unitRoomId,
+      checkInDate,
+      checkInTime,
+      checkOutDate,
+      checkOutTime,
+      isEdit ? orderId : undefined
+    )
+      .then((ids) => {
+        if (cancelled) return;
+        const booked = new Set(ids);
+        setBookedUnitIds(booked);
+        // ห้องย่อยที่ระบบเลือกให้ (ไม่ได้ระบุมาเอง) ถ้าไม่ว่าง → เลื่อนไปห้องย่อยแรกที่ว่าง
+        if (unitLockedRef.current) return;
+        const unitIds = unitsKey ? unitsKey.split(",") : [];
+        setRoomUnitId((cur) => {
+          if (!cur || !booked.has(cur)) return cur;
+          return unitIds.find((id) => !booked.has(id)) ?? cur;
+        });
+      })
+      .catch(() => {
+        if (!cancelled) setBookedUnitIds(new Set());
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [unitRoomId, unitsKey, checkInDate, checkInTime, checkOutDate, checkOutTime, isEdit, orderId]);
+
+  const roomUnits = selectedRoom?.units ?? [];
+  // ใช้ผลเช็คเฉพาะเมื่อยังเลือกประเภทห้องที่มีห้องย่อยอยู่
+  const activeBookedUnitIds = unitRoomId ? bookedUnitIds : EMPTY_UNIT_SET;
+  const selectedUnitBooked = !!unitRoomId && !!roomUnitId && activeBookedUnitIds.has(roomUnitId);
+  const allUnitsBooked =
+    !!unitRoomId && roomUnits.length > 0 && roomUnits.every((u) => activeBookedUnitIds.has(u.id));
+
   function submit() {
+    if (selectedUnitBooked || allUnitsBooked) {
+      toast.error(
+        allUnitsBooked
+          ? locale === "en"
+            ? "No rooms available for the selected dates"
+            : "ไม่มีห้องว่างในช่วงเวลาดังกล่าว"
+          : locale === "en"
+            ? "This room is already booked for the selected dates. Please choose another room."
+            : "ห้องนี้ถูกจองแล้วในช่วงเวลาดังกล่าว กรุณาเลือกห้องอื่น"
+      );
+      return;
+    }
     if (!customer) {
       toast.error(t.orders.form.selectCustomerError);
       return;
@@ -476,6 +713,7 @@ export function OrderForm({
       customerId: customer.id,
       petId: petId || null,
       roomId: roomId || null,
+      roomUnitId: roomId && roomUnitId ? roomUnitId : null,
       checkInDate: roomId ? checkInDate : undefined,
       checkInTime: roomId ? checkInTime : undefined,
       checkOutDate: roomId ? checkOutDate : undefined,
@@ -602,10 +840,14 @@ export function OrderForm({
                 )}
               </div>
             ) : (
-              <div className="relative space-y-3">
-                <Label>{t.orders.form.searchPlaceholder}</Label>
+              <div className="relative">
                 <div className="flex gap-2">
-                  <Input value={query} onChange={(e) => setQuery(e.target.value)} />
+                  <Input
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder={t.orders.form.searchPlaceholder}
+                    aria-label={t.orders.form.searchPlaceholder}
+                  />
                   {/* ปุ่มค้นหาคอมเม้นปิดไว้ก่อน — เปลี่ยนเป็น autocomplete เด้งผลอัตโนมัติแทน
                   <Button type="button" variant="secondary" onClick={doSearch} disabled={searching}>
                     {searching ? <Loader2 className="animate-spin" /> : <Search />}
@@ -686,28 +928,89 @@ export function OrderForm({
               onValueChange={(v) => onRoomChange(v ?? "")}
               items={rooms.map((r) => ({
                 value: r.id,
-                label: `${r.categoryName} · ${r.name} · ${formatBaht(r.pricePerNight)}/${
-                  r.billingUnit === "PER_NIGHT" ? t.orders.form.perNightUnit : t.orders.form.perVisitUnit
-                }`,
+                label: r.name.startsWith("ห้อง ") ? r.name : `${r.categoryName} · ${r.name}`,
               }))}
             >
               <SelectTrigger className="w-full">
                 <SelectValue placeholder={t.orders.form.selectRoomPlaceholder} />
               </SelectTrigger>
               <SelectContent>
-                {roomsByCategory.map(({ categoryName, rooms: roomsInCat }) => (
-                  <SelectGroup key={categoryName}>
-                    <SelectLabel>{categoryName}</SelectLabel>
-                    {roomsInCat.map((r) => (
-                      <SelectItem key={r.id} value={r.id}>
-                        {r.name} · {formatBaht(r.pricePerNight)}/
-                        {r.billingUnit === "PER_NIGHT" ? t.orders.form.perNightUnit : t.orders.form.perVisitUnit}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
+                {roomsByCategory.map(({ categoryId, categoryName, rooms: roomsInCat }, groupIndex) => (
+                  <Fragment key={categoryId}>
+                    {groupIndex > 0 && <SelectSeparator className="my-1.5" />}
+                    <SelectGroup>
+                      <SelectLabel className="mx-0.5 mb-1 rounded-md bg-primary/10 px-2 py-1.5 text-xs font-semibold text-primary">
+                        {categoryName}
+                      </SelectLabel>
+                      {roomsInCat.map((r) => {
+                        const dimension = roomDimensionLabel(r.equipment);
+                        return (
+                          <SelectItem key={r.id} value={r.id} className="py-1.5">
+                            <span className="flex w-full min-w-0 items-center">
+                              <span className="flex min-w-0 flex-col">
+                                <span className="truncate">{r.name}</span>
+                                {dimension && (
+                                  <span className="text-[11px] leading-tight text-muted-foreground">
+                                    {dimension}
+                                  </span>
+                                )}
+                              </span>
+                            </span>
+                          </SelectItem>
+                        );
+                      })}
+                    </SelectGroup>
+                  </Fragment>
                 ))}
               </SelectContent>
             </Select>
+
+            {/* ห้องย่อย — แสดงเฉพาะประเภทห้องที่มีห้องย่อย */}
+            {selectedRoom && (selectedRoom.units?.length ?? 0) > 0 && (
+              <Select
+                value={roomUnitId}
+                onValueChange={(v) => {
+                  unitLockedRef.current = true;
+                  setRoomUnitId(v ?? "");
+                }}
+                items={selectedRoom.units!.map((u) => ({
+                  value: u.id,
+                  label: roomUnitDisplayName(u.name),
+                }))}
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder={locale === "en" ? "Select sub-room" : "เลือกห้อง"} />
+                </SelectTrigger>
+                <SelectContent>
+                  {selectedRoom.units!.map((u) => {
+                    const booked = activeBookedUnitIds.has(u.id);
+                    return (
+                      <SelectItem key={u.id} value={u.id} disabled={booked} className="py-1.5">
+                        <span className="flex w-full items-center justify-between gap-3">
+                          <span>{roomUnitDisplayName(u.name)}</span>
+                          {booked && (
+                            <span className="rounded-full bg-red-50 px-2 py-px text-[10px] font-semibold text-red-600 dark:bg-red-950/40 dark:text-red-300">
+                              {locale === "en" ? "Booked" : "ไม่ว่าง"}
+                            </span>
+                          )}
+                        </span>
+                      </SelectItem>
+                    );
+                  })}
+                </SelectContent>
+              </Select>
+            )}
+            {selectedRoom && (selectedRoom.units?.length ?? 0) > 0 && (allUnitsBooked || selectedUnitBooked) && (
+              <p className="-mt-2 text-xs font-medium text-red-600 dark:text-red-400">
+                {allUnitsBooked
+                  ? locale === "en"
+                    ? "No rooms available for the selected dates"
+                    : "ไม่มีห้องว่างในช่วงเวลาดังกล่าว"
+                  : locale === "en"
+                    ? "This room is already booked for the selected dates. Please choose another room."
+                    : "ห้องนี้ถูกจองแล้วในช่วงเวลาดังกล่าว กรุณาเลือกห้องอื่น"}
+              </p>
+            )}
 
             {selectedRoom && (
               <>
@@ -717,45 +1020,65 @@ export function OrderForm({
                   {selectedRoom.hasFan && <Badge variant="secondary">{t.settings.rooms.hasFan}</Badge>}
                   {selectedRoom.equipment
                     ?.split(",")
+                    .map((e) => e.trim())
                     .filter(Boolean)
                     .map((e) => (
-                      <Badge key={e} variant="outline">
-                        {e.trim()}
+                      <Badge
+                        key={e}
+                        variant="outline"
+                        className={cn(
+                          "h-auto max-w-full whitespace-normal",
+                          e.startsWith("*") && "border-amber-300 text-amber-700 dark:border-amber-700 dark:text-amber-300"
+                        )}
+                      >
+                        {e}
                       </Badge>
                     ))}
                 </div>
 
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <Label className="text-xs">{t.orders.form.checkInLabel}</Label>
+                  <div>
                     <div className="grid grid-cols-[1fr_auto] gap-2">
-                      <Input
-                        type="date"
-                        className="min-w-0"
-                        value={checkInDate}
-                        onChange={(e) => onCheckInDateChange(e.target.value)}
-                      />
+                      <div className="flex h-8 min-w-0 items-center gap-1.5 rounded-lg border border-input bg-transparent pr-1 pl-2.5 transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 has-[input:disabled]:bg-input/50 has-[input:disabled]:opacity-50 dark:bg-input/30 dark:has-[input:disabled]:bg-input/80">
+                        <span aria-hidden="true" className="shrink-0 text-xs text-muted-foreground">
+                          {t.orders.form.checkInLabel}
+                        </span>
+                        <Input
+                          type="date"
+                          className="h-full min-w-0 flex-1 rounded-none border-0 bg-transparent px-0 focus-visible:border-0 focus-visible:ring-0 disabled:bg-transparent disabled:opacity-100 dark:bg-transparent dark:disabled:bg-transparent"
+                          aria-label={t.orders.form.checkInLabel}
+                          value={checkInDate}
+                          onChange={(e) => onCheckInDateChange(e.target.value)}
+                        />
+                      </div>
                       <Input
                         type="time"
+                        aria-label={t.orders.form.checkInLabel}
                         value={checkInTime}
                         onChange={(e) => setCheckInTime(e.target.value)}
                         className="w-32"
                       />
                     </div>
                   </div>
-                  <div className="space-y-1.5">
-                    <Label className="text-xs">{t.orders.form.checkOutLabel}</Label>
+                  <div>
                     <div className="grid grid-cols-[1fr_auto] gap-2">
-                      <Input
-                        type="date"
-                        className="min-w-0"
-                        value={checkOutDate}
-                        min={checkInDate}
-                        disabled={isPerVisit}
-                        onChange={(e) => setCheckOutDate(e.target.value)}
-                      />
+                      <div className="flex h-8 min-w-0 items-center gap-1.5 rounded-lg border border-input bg-transparent pr-1 pl-2.5 transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 has-[input:disabled]:bg-input/50 has-[input:disabled]:opacity-50 dark:bg-input/30 dark:has-[input:disabled]:bg-input/80">
+                        <span aria-hidden="true" className="shrink-0 text-xs text-muted-foreground">
+                          {t.orders.form.checkOutLabel}
+                        </span>
+                        <Input
+                          type="date"
+                          className="h-full min-w-0 flex-1 rounded-none border-0 bg-transparent px-0 focus-visible:border-0 focus-visible:ring-0 disabled:bg-transparent disabled:opacity-100 dark:bg-transparent dark:disabled:bg-transparent"
+                          aria-label={t.orders.form.checkOutLabel}
+                          value={checkOutDate}
+                          min={checkInDate}
+                          disabled={isPerVisit}
+                          onChange={(e) => setCheckOutDate(e.target.value)}
+                        />
+                      </div>
                       <Input
                         type="time"
+                        aria-label={t.orders.form.checkOutLabel}
                         value={checkOutTime}
                         onChange={(e) => setCheckOutTime(e.target.value)}
                         className="w-32"
@@ -763,9 +1086,54 @@ export function OrderForm({
                     </div>
                   </div>
                 </div>
-                {!isPerVisit && (
-                  <p className="text-xs text-muted-foreground">{t.orders.form.nightsCount(nights)}</p>
-                )}
+                <div className="flex items-center justify-between gap-4 rounded-2xl bg-[#FFEBF2] px-5 py-3.5 dark:bg-primary/10">
+                  <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2">
+                    <span className="flex shrink-0 items-center gap-2.5">
+                      {isPerVisit ? (
+                        <Sun className="h-6 w-6 shrink-0 text-[#C84B7A]" strokeWidth={1.75} aria-hidden="true" />
+                      ) : (
+                        <BedDouble className="h-6 w-6 shrink-0 text-[#C84B7A]" strokeWidth={1.75} aria-hidden="true" />
+                      )}
+                      <span className="text-[15px] font-bold whitespace-nowrap text-gray-900 tabular-nums dark:text-foreground">
+                        {isPerVisit ? `1 ${t.orders.form.perVisitUnit}` : t.orders.form.nightsCount(nights)}
+                      </span>
+                    </span>
+                    <span aria-hidden="true" className="hidden h-7 w-px shrink-0 bg-[#F2C3D4] sm:block" />
+                    <span className="flex min-w-0 items-center gap-3">
+                      <CalendarDays className="h-6 w-6 shrink-0 text-[#C84B7A]" strokeWidth={1.75} aria-hidden="true" />
+                      <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[15px] font-semibold tracking-tight text-gray-900 tabular-nums dark:text-foreground">
+                        {isPerVisit ? (
+                          <>
+                            <span className="whitespace-nowrap">{formatStayDateShort(checkInDate, locale)}</span>
+                            <span aria-hidden="true" className="text-[#C84B7A]/70">·</span>
+                            <span className="whitespace-nowrap">
+                              {checkInTime} – {checkOutTime}
+                            </span>
+                          </>
+                        ) : (
+                          <>
+                            <span className="whitespace-nowrap">
+                              {formatStayDateShort(checkInDate, locale)} {checkInTime}
+                            </span>
+                            <ArrowRight
+                              className="h-4 w-4 shrink-0 text-gray-600 dark:text-foreground"
+                              strokeWidth={1.8}
+                              aria-hidden="true"
+                            />
+                            <span className="whitespace-nowrap">
+                              {formatStayDateShort(checkOutDate, locale)} {checkOutTime}
+                            </span>
+                          </>
+                        )}
+                      </span>
+                    </span>
+                  </div>
+                  <PawPrint
+                    className="h-7 w-7 shrink-0 rotate-12 fill-[#F5B7CC] text-[#F5B7CC]"
+                    strokeWidth={1.5}
+                    aria-hidden="true"
+                  />
+                </div>
 
                 <div className="space-y-1.5">
                   <Label className="text-xs">{t.orders.form.nannyCheckbox}</Label>
@@ -774,7 +1142,14 @@ export function OrderForm({
                       <button
                         key={opt}
                         type="button"
-                        onClick={() => setNannyType(opt)}
+                        onClick={() => {
+                            setNannyType(opt);
+                            // ปกติ ↔ VIP คงตำแหน่งเดิม, เลือกครั้งแรกต่อท้าย, "ไม่มี" ออกจากลำดับ
+                            setSelectionOrder((prev) => {
+                              if (opt === "NONE") return prev.filter((k) => k !== "nanny");
+                              return prev.includes("nanny") ? prev : [...prev, "nanny"];
+                            });
+                          }}
                         className={cn(
                           "rounded-lg border p-2.5 text-center text-xs transition-colors",
                           nannyType === opt ? "border-primary bg-primary/10 font-medium" : "hover:bg-accent"
@@ -790,7 +1165,7 @@ export function OrderForm({
                         {opt !== "NONE" && (
                           <div className="text-muted-foreground">
                             {formatBaht(opt === "REGULAR" ? NANNY_REGULAR_RATE : NANNY_VIP_RATE)}
-                            {opt === "REGULAR" ? t.orders.form.perNightUnitSuffix : ""}
+                            {t.orders.form.perNightUnitSuffix}
                           </div>
                         )}
                       </button>
@@ -802,7 +1177,14 @@ export function OrderForm({
                   <input
                     type="checkbox"
                     checked={cctvRequested}
-                    onChange={(e) => setCctvRequested(e.target.checked)}
+                    onChange={(e) => {
+                    const checked = e.target.checked;
+                    setCctvRequested(checked);
+                    setSelectionOrder((prev) => {
+                      if (!checked) return prev.filter((k) => k !== "cctv");
+                      return prev.includes("cctv") ? prev : [...prev, "cctv"];
+                    });
+                  }}
                     className="h-4 w-4 accent-primary"
                   />
                   <Video className="h-4 w-4 text-muted-foreground" />
@@ -904,57 +1286,121 @@ export function OrderForm({
       {/* สรุป */}
       <div className="lg:col-span-1">
         <Card className="lg:sticky lg:top-20">
-          <CardHeader>
+          <CardHeader className="flex flex-row items-center justify-between gap-2">
             <CardTitle className="text-base">{t.orders.form.orderSummary}</CardTitle>
+            {summaryKeys.length > 0 && (
+              <button
+                type="button"
+                onClick={clearAllSummaryItems}
+                className="-mr-1 inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                {locale === "en" ? "Clear all" : "ล้างทั้งหมด"}
+              </button>
+            )}
           </CardHeader>
           <CardContent className="space-y-3">
             <div className="space-y-1.5 text-sm">
-              {[...serviceIds].map((id) => {
-                const s = services.find((x) => x.id === id);
-                if (!s) return null;
-                return (
-                  <div key={id} className="flex justify-between">
-                    <span className="text-muted-foreground">{s.name}</span>
-                    <span>{formatBaht(s.price)}</span>
-                  </div>
-                );
-              })}
-              {selectedRoom && (
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">
-                    {selectedRoom.categoryName} {selectedRoom.name}
-                    {nights > 0 ? ` × ${t.orders.form.nightsCount(nights)}` : ` × 1 ${t.orders.form.perVisitUnit}`}
-                  </span>
-                  <span>{formatBaht(selectedRoom.pricePerNight * (nights > 0 ? nights : 1))}</span>
-                </div>
-              )}
-              {nannyFee > 0 && (
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">
-                    {nannyType === "VIP" ? t.orders.form.nannyVipFull : t.orders.form.nannyRegularFull}
-                  </span>
-                  <span>{formatBaht(nannyFee)}</span>
-                </div>
-              )}
-              {cctvFee > 0 && (
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">{t.orders.form.cctvCheckbox}</span>
-                  <span>{formatBaht(cctvFee)}</span>
-                </div>
-              )}
-              {Object.entries(productQty).map(([id, qty]) => {
-                const p = products.find((x) => x.id === id);
-                if (!p || qty === 0) return null;
-                return (
-                  <div key={id} className="flex justify-between">
-                    <span className="text-muted-foreground">
-                      {p.name} × {qty}
+              {summaryKeys.map((key) => {
+                if (key.startsWith("service:")) {
+                  const id = key.slice("service:".length);
+                  const s = services.find((x) => x.id === id);
+                  if (!s) return null;
+                  return (
+                    <div key={id} className="flex items-start justify-between gap-3">
+                      <span className="min-w-0 text-muted-foreground">{s.name}</span>
+                      <span className="flex shrink-0 items-center gap-1.5">
+                        <span className="tabular-nums">{formatBaht(s.price)}</span>
+                        {renderRemoveButton(key)}
+                      </span>
+                    </div>
+                  );
+                }
+                if (key === "room") {
+                  if (!selectedRoom) return null;
+                  return (
+                  <div key="room" className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="leading-snug text-muted-foreground">
+                        {roomDisplayName(selectedRoom.categoryName, selectedRoom.name)}
+                        {(() => {
+                          const unit = selectedRoom.units?.find((u) => u.id === roomUnitId);
+                          return unit ? " · " + roomUnitDisplayName(unit.name) : "";
+                        })()}
+                      </div>
+                      <div className="mt-0.5 text-xs text-muted-foreground/80 tabular-nums">
+                        {nights > 1
+                          ? `${t.orders.form.nightsCount(nights)} × ${formatBaht(selectedRoom.pricePerNight)}`
+                          : nights === 1
+                            ? t.orders.form.nightsCount(1)
+                            : `1 ${t.orders.form.perVisitUnit}`}
+                      </div>
+                    </div>
+                    <span className="flex shrink-0 items-center gap-1.5">
+                      <span className="tabular-nums">
+                        {formatBaht(selectedRoom.pricePerNight * (nights > 0 ? nights : 1))}
+                      </span>
+                      {renderRemoveButton("room")}
                     </span>
-                    <span>{formatBaht(p.price * qty)}</span>
                   </div>
-                );
+                  );
+                }
+                if (key === "nanny") {
+                  if (nannyFee <= 0) return null;
+                  return (
+                  <div key="nanny" className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="leading-snug text-muted-foreground">
+                        {nannyType === "VIP" ? t.orders.form.nannyVipFull : t.orders.form.nannyRegularFull}
+                      </div>
+                      <div className="mt-0.5 text-xs text-muted-foreground/80 tabular-nums">
+                        {nights > 1
+                          ? `${t.orders.form.nightsCount(nights)} × ${formatBaht(nannyType === "VIP" ? NANNY_VIP_RATE : NANNY_REGULAR_RATE)}`
+                          : nights === 1
+                            ? t.orders.form.nightsCount(1)
+                            : `1 ${t.orders.form.perVisitUnit}`}
+                      </div>
+                    </div>
+                    <span className="flex shrink-0 items-center gap-1.5">
+                      <span className="tabular-nums">{formatBaht(nannyFee)}</span>
+                      {renderRemoveButton("nanny")}
+                    </span>
+                  </div>
+                  );
+                }
+                if (key === "cctv") {
+                  if (cctvFee <= 0) return null;
+                  return (
+                  <div key="cctv" className="flex items-start justify-between gap-3">
+                    <span className="min-w-0 text-muted-foreground">{t.orders.form.cctvCheckbox}</span>
+                    <span className="flex shrink-0 items-center gap-1.5">
+                      <span className="tabular-nums">{formatBaht(cctvFee)}</span>
+                      {renderRemoveButton("cctv")}
+                    </span>
+                  </div>
+                  );
+                }
+                if (key.startsWith("product:")) {
+                  const id = key.slice("product:".length);
+                  const qty = productQty[id] ?? 0;
+                  const p = products.find((x) => x.id === id);
+                  if (!p || qty === 0) return null;
+                  return (
+                    <div key={id} className="flex items-start justify-between gap-3">
+                      <span className="min-w-0 text-muted-foreground">
+                        {p.name} × {qty}
+                      </span>
+                      <span className="flex shrink-0 items-center gap-1.5">
+                        <span className="tabular-nums">{formatBaht(p.price * qty)}</span>
+                        {renderRemoveButton(key)}
+                      </span>
+                    </div>
+                  );
+                }
+                return null;
               })}
-              {total === 0 && (
+              {summaryKeys.length === 0 && (
+
                 <p className="py-4 text-center text-sm text-muted-foreground">
                   {t.orders.form.noItemsSelected}
                 </p>
@@ -1000,7 +1446,7 @@ export function OrderForm({
               className="w-full"
               size="lg"
               onClick={submit}
-              disabled={isPending || total === 0 || !customer}
+              disabled={isPending || total === 0 || !customer || selectedUnitBooked || allUnitsBooked}
             >
               {isPending ? <Loader2 className="animate-spin" /> : <ClipboardCheck />}
               {isEdit ? t.orders.form.submitEdit : t.orders.form.submitCreate}

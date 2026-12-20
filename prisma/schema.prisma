@@ -417,9 +417,27 @@ model Room {
   updatedAt     DateTime     @updatedAt
 
   orders Order[]
+  units  RoomUnit[]
 
   @@unique([categoryId, name])
   @@index([categoryId])
+}
+
+// ห้องย่อยภายในประเภทห้อง (Room) เช่น "ห้อง A Size S คอกกระจก" มีห้องย่อย 1–9
+model RoomUnit {
+  id        String   @id @default(cuid())
+  room      Room     @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  roomId    String
+  name      String // เช่น "1", "Private I (มีห้องน้ำ)"
+  sortOrder Int      @default(0)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  orders Order[]
+
+  @@unique([roomId, name])
+  @@index([roomId])
 }
 
 model Product {
@@ -488,6 +506,8 @@ model Order {
   petId            String?
   room             Room?           @relation(fields: [roomId], references: [id])
   roomId           String? // ห้องที่จัดให้ (กรณีฝากเลี้ยง)
+  roomUnit         RoomUnit?       @relation(fields: [roomUnitId], references: [id], onDelete: SetNull)
+  roomUnitId       String? // ห้องย่อยภายในประเภทห้อง (เช่น ห้อง A → ห้อง 1..9) — null = ไม่ได้ระบุ/ประเภทที่ไม่มีห้องย่อย
   orderType        OrderType       @default(SERVICE) // SERVICE = อาบน้ำ/บริการ/โรงแรม, SHOP = บิลร้านอาหาร
   status           OrderStatus     @default(PENDING_PAYMENT)
   appointmentAt    DateTime? // วัน-เวลาคิวที่จอง (slot) — ใช้กับคิวอาบน้ำ/ตัดขนแบบ walk-in

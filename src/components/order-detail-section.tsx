@@ -14,9 +14,9 @@ export function DetailSection({
   children: React.ReactNode;
 }) {
   return (
-    <section className={cn("rounded-xl border bg-muted/20 p-4", className)}>
+    <section className={cn("rounded-2xl border border-pink-100 bg-[#FFFBFD] p-4 dark:border-pink-900/40 dark:bg-muted/20", className)}>
       <div className="mb-3 flex items-center gap-2">
-        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-pink-100/80 text-[#E93E8A] dark:bg-pink-950/40">
           <Icon className="h-4 w-4" />
         </span>
         <h3 className="text-sm font-semibold">{title}</h3>

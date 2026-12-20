@@ -59,34 +59,108 @@ type NavItem = {
   icon: LucideIcon;
   adminOnly?: boolean;
   hiddenForGroomer?: boolean;
+  /** เส้นทางอื่นที่ถือว่าอยู่ในเมนูนี้ด้วย (ใช้ไฮไลต์ + กางกลุ่มอัตโนมัติ) */
+  match?: string[];
 };
 
-function getNavGroups(t: Dictionary): NavItem[][] {
+type NavEntry =
+  | { type: "link"; item: NavItem }
+  | { type: "group"; id: string; label: string; icon: LucideIcon; items: NavItem[] };
+
+function getNavEntries(t: Dictionary): NavEntry[][] {
   return [
     [
-      { href: "/", label: t.nav.dashboard, icon: House, hiddenForGroomer: true },
-      { href: "/register", label: t.nav.register, icon: PawPrint, hiddenForGroomer: true },
-      { href: "/boarding", label: t.nav.boardingCalendar, icon: BedDouble, hiddenForGroomer: true },
-      { href: "/orders/boarding", label: t.nav.ordersBoarding, icon: ClipboardList, hiddenForGroomer: true },
-      { href: "/calendar", label: t.nav.queueCalendar, icon: Scissors },
-      { href: "/orders/bath", label: t.nav.ordersBath, icon: ClipboardList },
-      { href: "/calendar-other", label: t.nav.otherServiceCalendar, icon: CalendarDays },
-      { href: "/orders/other", label: t.nav.ordersOther, icon: ClipboardList },
-      { href: "/shop", label: t.nav.shopCafe, icon: Coffee, hiddenForGroomer: true },
-      { href: "/customers", label: t.nav.customers, icon: Users, hiddenForGroomer: true },
-      { href: "/reports", label: t.nav.reports, icon: ChartColumn, adminOnly: true },
+      {
+        type: "link",
+        item: { href: "/", label: t.nav.dashboard, icon: House, hiddenForGroomer: true },
+      },
+      {
+        type: "group",
+        id: "hotel",
+        label: t.nav.groupHotel,
+        icon: Hotel,
+        items: [
+          { href: "/register", label: t.nav.register, icon: PawPrint, hiddenForGroomer: true },
+          {
+            href: "/boarding",
+            label: t.nav.boardingCalendar,
+            icon: BedDouble,
+            hiddenForGroomer: true,
+            // The "Booking Status" tab lives inside the hotel page, so keep this item active there
+            match: ["/orders/boarding"],
+          },
+        ],
+      },
+      {
+        type: "group",
+        id: "grooming",
+        label: t.nav.groupGrooming,
+        icon: Scissors,
+        items: [
+          { href: "/calendar", label: t.nav.queueCalendar, icon: Scissors },
+          { href: "/orders/bath", label: t.nav.ordersBath, icon: ClipboardList },
+        ],
+      },
+      {
+        type: "group",
+        id: "other",
+        label: t.nav.groupOther,
+        icon: CalendarDays,
+        items: [
+          { href: "/calendar-other", label: t.nav.otherServiceCalendar, icon: CalendarDays },
+          { href: "/orders/other", label: t.nav.ordersOther, icon: ClipboardList },
+        ],
+      },
+      {
+        type: "group",
+        id: "restaurant",
+        label: t.nav.groupRestaurant,
+        icon: Coffee,
+        items: [
+          { href: "/shop", label: t.nav.shopCafe, icon: Coffee, hiddenForGroomer: true },
+          { href: "/customers", label: t.nav.customers, icon: Users, hiddenForGroomer: true },
+        ],
+      },
+      {
+        type: "link",
+        item: { href: "/reports", label: t.nav.reports, icon: ChartColumn, adminOnly: true },
+      },
     ],
     [
-      { href: "/settings/services", label: t.nav.services, icon: Settings, hiddenForGroomer: true },
-      { href: "/settings/rooms", label: t.nav.rooms, icon: Hotel, hiddenForGroomer: true },
-      { href: "/settings/stock", label: t.nav.stock, icon: Package, hiddenForGroomer: true },
-      { href: "/settings/bank-accounts", label: t.nav.bankAccounts, icon: Landmark, adminOnly: true },
-      { href: "/settings/users", label: t.nav.users, icon: UserCog, adminOnly: true },
-      { href: "/settings/holidays", label: t.nav.holidays, icon: CalendarOff, adminOnly: true },
-      { href: "/settings/flea-tick", label: t.nav.fleaTick, icon: Bug, hiddenForGroomer: true },
-      { href: "/settings/shop-info", label: t.nav.shopInfo, icon: Store, adminOnly: true },
+      {
+        type: "group",
+        id: "settings",
+        label: t.nav.groupSettings,
+        icon: Settings,
+        items: [
+          { href: "/settings/services", label: t.nav.services, icon: Settings, hiddenForGroomer: true },
+          { href: "/settings/rooms", label: t.nav.rooms, icon: Hotel, hiddenForGroomer: true },
+          { href: "/settings/stock", label: t.nav.stock, icon: Package, hiddenForGroomer: true },
+          { href: "/settings/bank-accounts", label: t.nav.bankAccounts, icon: Landmark, adminOnly: true },
+          { href: "/settings/users", label: t.nav.users, icon: UserCog, adminOnly: true },
+          { href: "/settings/holidays", label: t.nav.holidays, icon: CalendarOff, adminOnly: true },
+          { href: "/settings/flea-tick", label: t.nav.fleaTick, icon: Bug, hiddenForGroomer: true },
+          { href: "/settings/shop-info", label: t.nav.shopInfo, icon: Store, adminOnly: true },
+        ],
+      },
     ],
   ];
+}
+
+/** ตรงกับหน้านี้ไหม — เทียบทั้ง path พอดีหรือเป็นหน้าลูก (กัน /calendar ไปติด /calendar-other) */
+function isActivePath(pathname: string, href: string) {
+  if (href === "/") return pathname === "/";
+  return pathname === href || pathname.startsWith(href + "/");
+}
+
+function isItemActive(pathname: string, item: NavItem) {
+  return (
+    isActivePath(pathname, item.href) || (item.match ?? []).some((m) => isActivePath(pathname, m))
+  );
+}
+
+function canSee(item: NavItem, role: Role) {
+  return (!item.adminOnly || role === "ADMIN") && (!item.hiddenForGroomer || role !== "GROOMER");
 }
 
 type User = {
@@ -214,6 +288,116 @@ function ShopPill({ name, canEdit }: { name: string; canEdit: boolean }) {
   );
 }
 
+const NAV_LINK_BASE =
+  "flex items-center gap-3.5 rounded-xl px-4 py-2.5 text-[15px] transition-colors";
+const NAV_LINK_ACTIVE =
+  "bg-sidebar-primary font-semibold text-sidebar-primary-foreground shadow-[0_8px_18px_-8px] shadow-sidebar-primary";
+const NAV_LINK_IDLE =
+  "font-medium text-sidebar-foreground/85 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground";
+
+function NavLink({
+  item,
+  active,
+  onNavigate,
+  nested,
+}: {
+  item: NavItem;
+  active: boolean;
+  onNavigate?: () => void;
+  nested?: boolean;
+}) {
+  const Icon = item.icon;
+  return (
+    <Link
+      href={item.href}
+      onClick={onNavigate}
+      aria-current={active ? "page" : undefined}
+      className={cn(
+        NAV_LINK_BASE,
+        nested && "gap-3 py-2 pl-3 text-[14px]",
+        active ? NAV_LINK_ACTIVE : NAV_LINK_IDLE
+      )}
+    >
+      <Icon className={cn("shrink-0", nested ? "h-[18px] w-[18px]" : "h-5 w-5")} strokeWidth={1.8} />
+      {item.label}
+    </Link>
+  );
+}
+
+/** กลุ่มเมนูแบบกาง/พับได้ — กางเองอัตโนมัติเมื่อหน้าปัจจุบันอยู่ในกลุ่มนี้ */
+function NavGroup({
+  id,
+  label,
+  icon: Icon,
+  items,
+  pathname,
+  onNavigate,
+}: {
+  id: string;
+  label: string;
+  icon: LucideIcon;
+  items: NavItem[];
+  pathname: string;
+  onNavigate?: () => void;
+}) {
+  const hasActive = items.some((it) => isItemActive(pathname, it));
+  const [open, setOpen] = useState(hasActive);
+
+  // เปลี่ยนหน้าแล้วเข้ามาอยู่ในกลุ่มนี้ — กางให้เห็นเมนูที่เปิดอยู่ (ปรับ state ระหว่าง render ตามแพทเทิร์นของ React)
+  const [prevPathname, setPrevPathname] = useState(pathname);
+  if (prevPathname !== pathname) {
+    setPrevPathname(pathname);
+    if (hasActive) setOpen(true);
+  }
+
+  const panelId = "sidebar-group-" + id;
+
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        aria-controls={panelId}
+        className={cn(
+          "flex w-full cursor-pointer items-center gap-3.5 rounded-xl px-4 py-2.5 text-[15px] font-medium transition-colors",
+          hasActive && !open
+            ? "bg-sidebar-primary/15 font-semibold text-sidebar-primary"
+            : "text-sidebar-foreground/85 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+        )}
+      >
+        <Icon className="h-5 w-5 shrink-0" strokeWidth={1.8} />
+        <span className="flex-1 text-left">{label}</span>
+        <ChevronDown
+          className={cn("h-4 w-4 shrink-0 transition-transform duration-200", open && "rotate-180")}
+        />
+      </button>
+      <div
+        id={panelId}
+        className={cn(
+          "grid transition-[grid-template-rows] duration-200 ease-out",
+          open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
+        )}
+      >
+        <div className="overflow-hidden" inert={!open}>
+          <ul className="mt-1 ml-5 space-y-0.5 border-l border-sidebar-border pl-2">
+            {items.map((item) => (
+              <li key={item.href}>
+                <NavLink
+                  item={item}
+                  active={isItemActive(pathname, item)}
+                  onNavigate={onNavigate}
+                  nested
+                />
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </li>
+  );
+}
+
 function SidebarContent({
   user,
   pathname,
@@ -224,26 +408,39 @@ function SidebarContent({
   onNavigate?: () => void;
 }) {
   const { t } = useI18n();
-  const groups = getNavGroups(t)
-    .map((items) =>
-      items.filter(
-        (it) =>
-          (!it.adminOnly || user.role === "ADMIN") &&
-          (!it.hiddenForGroomer || user.role !== "GROOMER")
-      )
+  const sections = getNavEntries(t)
+    .map((entries) =>
+      entries
+        .map((entry): NavEntry | null => {
+          if (entry.type === "link") return canSee(entry.item, user.role) ? entry : null;
+          const items = entry.items.filter((it) => canSee(it, user.role));
+          return items.length > 0 ? { ...entry, items } : null;
+        })
+        .filter((entry): entry is NavEntry => entry !== null)
     )
-    .filter((items) => items.length > 0);
+    .filter((entries) => entries.length > 0);
 
-  // เมนูยาวกว่าจอ — เลื่อนให้เห็นหน้าที่เปิดอยู่เสมอ (หน้าตั้งค่าอยู่ท้ายเมนู โดนรูปบีเกิ้ลบัง)
+  // เมนูยาวกว่าจอ — เลื่อนให้เห็นหน้าที่เปิดอยู่เสมอ
   const navRef = useRef<HTMLElement>(null);
   useEffect(() => {
     navRef.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: "nearest" });
   }, [pathname]);
 
+  // ช่างอาบน้ำเข้าหน้าแรกไม่ได้ (ถูกเด้งไป /calendar) — โลโก้พาไปหน้าแรกที่เขาใช้ได้แทน
+  const homeHref = user.role === "GROOMER" ? "/calendar" : "/";
+
   return (
     <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
       <div className="px-5 pt-4 pb-3">
-        <BrandLogo tagline={t.nav.brandSubtitle} />
+        {/* โลโก้กดแล้วกลับหน้าแรกได้จากทุกหน้า */}
+        <Link
+          href={homeHref}
+          onClick={onNavigate}
+          aria-label={t.nav.dashboard}
+          className="block cursor-pointer rounded-2xl transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:ring-sidebar-primary/50 focus-visible:outline-none"
+        >
+          <BrandLogo tagline={t.nav.brandSubtitle} />
+        </Link>
       </div>
 
       {/* ขอบล่างจางลง เมนูที่เลื่อนต่อได้จะไม่โดนรูปบีเกิ้ลตัดเป็นเส้นแข็ง */}
@@ -251,33 +448,31 @@ function SidebarContent({
         ref={navRef}
         className="flex-1 overflow-y-auto px-3.5 pb-6 [mask-image:linear-gradient(to_bottom,black_calc(100%-2.5rem),transparent)]"
       >
-        {groups.map((items, gi) => (
-          <Fragment key={gi}>
-            {gi > 0 && <div className="mx-3 my-4 h-px bg-sidebar-border" />}
+        {sections.map((entries, si) => (
+          <Fragment key={si}>
+            {si > 0 && <div className="mx-3 my-4 h-px bg-sidebar-border" />}
             <ul className="space-y-1">
-              {items.map((item) => {
-                const active =
-                  item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
-                const Icon = item.icon;
-                return (
-                  <li key={item.href}>
-                    <Link
-                      href={item.href}
-                      onClick={onNavigate}
-                      aria-current={active ? "page" : undefined}
-                      className={cn(
-                        "flex items-center gap-3.5 rounded-xl px-4 py-2.5 text-[15px] transition-colors",
-                        active
-                          ? "bg-sidebar-primary font-semibold text-sidebar-primary-foreground shadow-[0_8px_18px_-8px] shadow-sidebar-primary"
-                          : "font-medium text-sidebar-foreground/85 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-                      )}
-                    >
-                      <Icon className="h-5 w-5 shrink-0" strokeWidth={1.8} />
-                      {item.label}
-                    </Link>
+              {entries.map((entry) =>
+                entry.type === "link" ? (
+                  <li key={entry.item.href}>
+                    <NavLink
+                      item={entry.item}
+                      active={isItemActive(pathname, entry.item)}
+                      onNavigate={onNavigate}
+                    />
                   </li>
-                );
-              })}
+                ) : (
+                  <NavGroup
+                    key={entry.id}
+                    id={entry.id}
+                    label={entry.label}
+                    icon={entry.icon}
+                    items={entry.items}
+                    pathname={pathname}
+                    onNavigate={onNavigate}
+                  />
+                )
+              )}
             </ul>
           </Fragment>
         ))}

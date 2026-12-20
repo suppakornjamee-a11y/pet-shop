@@ -135,7 +135,7 @@ export function estimateDraft(draft: ItemDraft, services: Service[], rooms: Room
   if (room) {
     estimate += room.pricePerNight * (nights > 0 ? nights : 1);
     if (draft.nannyType === "REGULAR") estimate += NANNY_REGULAR_RATE * (nights > 0 ? nights : 1);
-    if (draft.nannyType === "VIP") estimate += NANNY_VIP_RATE;
+    if (draft.nannyType === "VIP") estimate += NANNY_VIP_RATE * (nights > 0 ? nights : 1);
     if (draft.cctvRequested) estimate += CCTV_ROOM_RATE;
   }
   const deposit = draft.kind === "BATH" ? Math.min(BATH_DEPOSIT_AMOUNT, estimate) : 0;

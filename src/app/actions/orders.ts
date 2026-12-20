@@ -8,9 +8,12 @@ import { buildPromptPayPayload } from "@/lib/promptpay";
 import { sendLinePush, buildLiffDeepLink } from "@/lib/line";
 import { CUSTOMER_CONFIRMED_LOG_SUFFIX, QUEUE_REJECT_LOG_PREFIX, SCHEDULE_CHANGED_LOG } from "@/lib/order-log";
 import { buildBookingConfirmedText } from "@/lib/booking-messages";
-import { formatBaht, formatDateLong, formatTime } from "@/lib/format";
+import { formatBaht, formatDateLong, formatDateTime, formatTime } from "@/lib/format";
+import { roomDisplayName, roomUnitDisplayName } from "@/lib/room-label";
 import { getOrderKind, isOrderFullyPaid, canCheckoutOrder, canStartOrder, isBeforeServiceDay } from "@/lib/order-kind";
 import { buildOrderPlan, createOrderSchema, persistOrder, petFleaTickSnapshot } from "@/lib/order-plan";
+import { lockAndCheckRoomUnit, getBookedRoomUnitIds } from "@/lib/room-availability";
+import { buildSlotDate, isValidDateStr, isValidTimeStr } from "@/lib/slots";
 import { REQUEST_PAYMENT_TTL_MS, syncBookingRequestForOrder, syncBookingRequestStatus } from "@/lib/booking-request";
 import type { Role } from "@/generated/prisma/enums";
 import type { ActionResult } from "./customers";
@@ -146,7 +149,12 @@ export async function updateOrder(orderId: string, input: unknown): Promise<Acti
   const sameTime = (a: Date | null, b: Date | null) => (a?.getTime() ?? null) === (b?.getTime() ?? null);
   const scheduleMoved = !sameTime(existing.appointmentAt, plan.appointmentAt) || !sameTime(existing.checkInAt, plan.checkInAt);
 
+  let unitConflictError: string | null = null;
   await prisma.$transaction(async (tx) => {
+    if (plan.roomUnitId && plan.room && plan.checkInAt && plan.checkOutAt) {
+      unitConflictError = await lockAndCheckRoomUnit(tx, plan.room.id, plan.roomUnitId, plan.checkInAt, plan.checkOutAt, orderId);
+      if (unitConflictError) return;
+    }
     await tx.orderItem.deleteMany({ where: { orderId } });
     // สถานะยังเป็น PENDING_PAYMENT แน่นอน (เช็คไว้ข้างบน) จึงยังไม่มี payment ที่ VERIFIED
     await tx.payment.deleteMany({ where: { orderId, status: { not: "VERIFIED" } } });
@@ -158,6 +166,7 @@ export async function updateOrder(orderId: string, input: unknown): Promise<Acti
       data: {
         petId: data.petId || null,
         roomId: plan.room?.id ?? null,
+        roomUnitId: plan.roomUnitId,
         nights: plan.nights,
         appointmentAt: plan.appointmentAt,
         queueType: plan.appointmentAt ? data.queueType : null,
@@ -178,6 +187,7 @@ export async function updateOrder(orderId: string, input: unknown): Promise<Acti
       },
     });
   });
+  if (unitConflictError) return { ok: false, error: unitConflictError };
 
   if (data.petId) {
     await prisma.pet.update({
@@ -327,6 +337,150 @@ export async function regeneratePayment(paymentId: string): Promise<ActionResult
   });
   revalidatePath(`/orders/${payment.orderId}`);
   return { ok: true, message: "สร้าง QR ใหม่เรียบร้อย (มีเวลา 15 นาที)" };
+}
+
+/**
+ * ส่งยอดชำระเงินของออเดอร์ไปที่ LINE ของลูกค้า — สำหรับลูกค้าที่ให้พนักงานคีย์การจองให้แทนการจองเองผ่าน LINE
+ * ส่งได้เฉพาะลูกค้าที่ผูก LINE (lineUserId) ไว้ในระบบแล้ว · ข้อความเป็นแบบข้อความธรรมดาเหมือนการแจ้งเตือน LINE อื่นๆ ของร้าน
+ * ถ้า QR ของรายการที่ค้างอยู่หมดอายุ (หรือยังไม่มี QR) จะต่ออายุให้อัตโนมัติ 15 นาที ลูกค้าจะได้เปิดหน้าชำระเงินใน LINE แล้วจ่ายได้ทันที
+ */
+export async function sendPaymentToLineAction(orderId: string): Promise<ActionResult> {
+  const user = await requireUser();
+  if (user.role === "GROOMER") return { ok: false, error: "ไม่มีสิทธิ์ส่งยอดชำระเงิน" };
+
+  const order = await prisma.order.findUnique({
+    where: { id: orderId },
+    include: {
+      customer: { select: { name: true, lineUserId: true } },
+      pet: { select: { name: true } },
+      room: { select: { name: true, category: { select: { name: true } } } },
+      roomUnit: { select: { name: true } },
+      items: { orderBy: { createdAt: "asc" } },
+      extraCharges: { orderBy: { createdAt: "asc" } },
+      payments: { orderBy: { createdAt: "asc" }, include: { bankAccount: true } },
+    },
+  });
+  if (!order) return { ok: false, error: "ไม่พบออเดอร์" };
+  if (order.status === "CANCELLED") return { ok: false, error: "ออเดอร์นี้ถูกยกเลิกแล้ว" };
+  if (order.status === "PENDING_APPROVAL" || order.status === "RESCHEDULE_REQUIRED") {
+    return { ok: false, error: "ต้องยืนยันคิวก่อนจึงจะส่งยอดให้ลูกค้าชำระเงินได้" };
+  }
+
+  const lineUserId = order.customer?.lineUserId;
+  if (!order.customer || !lineUserId) {
+    return { ok: false, error: "ลูกค้ายังไม่ได้เชื่อมต่อ LINE ในระบบ" };
+  }
+  if (!process.env.LINE_CHANNEL_ACCESS_TOKEN) {
+    return { ok: false, error: "ยังไม่ได้ตั้งค่าการเชื่อมต่อ LINE ของร้าน" };
+  }
+
+  // ใช้รายการชำระเงินล่าสุดแบบเดียวกับการ์ด "รายการชำระเงิน" ฝั่งพนักงาน
+  const latest = order.payments[order.payments.length - 1] ?? null;
+  if (!latest || latest.status === "VERIFIED") {
+    return { ok: false, error: "ไม่มีรายการชำระเงินที่ค้างอยู่ให้ส่ง" };
+  }
+  if (latest.status === "SUBMITTED") {
+    return { ok: false, error: "ลูกค้าแนบสลิปมาแล้ว รอตรวจสอบการชำระเงิน" };
+  }
+
+  let payment = latest;
+  let refreshed = false;
+  const expired = payment.expiresAt !== null && payment.expiresAt.getTime() <= Date.now();
+  // สลิปที่ถูกปฏิเสธ ลูกค้าแนบใหม่ได้แม้ QR หมดอายุ จึงไม่ต้องแตะรายการ (กันล้างเหตุผลที่ปฏิเสธทิ้ง)
+  if (payment.status !== "REJECTED" && (expired || payment.status === "EXPIRED" || !payment.qrPayload)) {
+    const account = await defaultPromptPayAccount();
+    const qrPayload = account?.promptpayId ? buildPromptPayPayload(account.promptpayId, payment.amount) : null;
+    payment = await prisma.payment.update({
+      where: { id: payment.id },
+      data: {
+        status: "PENDING",
+        bankAccountId: account?.id ?? payment.bankAccountId,
+        qrPayload,
+        expiresAt: new Date(Date.now() + PAYMENT_TTL_MS),
+      },
+      include: { bankAccount: true },
+    });
+    refreshed = true;
+  }
+
+  const lines: string[] = ["💳 แจ้งยอดชำระเงิน", "เลขที่การจอง " + order.code];
+  lines.push("คุณ" + order.customer.name);
+  if (order.pet?.name) lines.push("น้อง " + order.pet.name);
+  if (order.room) lines.push(
+        "ห้อง: " +
+          roomDisplayName(order.room.category.name, order.room.name) +
+          (order.roomUnit ? " · " + roomUnitDisplayName(order.roomUnit.name) : "")
+      );
+  if (order.checkInAt && order.checkOutAt) {
+    lines.push(
+      "เช็คอิน: " + formatDateTime(order.checkInAt),
+      "เช็คเอาท์: " + formatDateTime(order.checkOutAt) + (order.nights > 0 ? " (" + order.nights + " คืน)" : "")
+    );
+  } else if (order.appointmentAt) {
+    lines.push("วัน-เวลานัด: " + formatDateTime(order.appointmentAt));
+  }
+  lines.push("");
+  for (const it of order.items) {
+    lines.push(it.name + (it.quantity > 1 ? " x" + it.quantity : "") + "  " + formatBaht(it.subtotal));
+  }
+  if (order.discount > 0) lines.push("ส่วนลด  -" + formatBaht(order.discount));
+  if (order.holidaySurcharge > 0) {
+    lines.push("ค่าธรรมเนียมวันหยุด" + (order.holidayLabel ? " (" + order.holidayLabel + ")" : "") + "  +" + formatBaht(order.holidaySurcharge));
+  }
+  for (const c of order.extraCharges) {
+    lines.push(c.description + " (ค่าใช้จ่ายเพิ่มเติม)  " + formatBaht(c.amount));
+  }
+  const extraSum = order.extraCharges.reduce((sum, c) => sum + c.amount, 0);
+  if (extraSum > 0 || order.depositAmount > 0) {
+    lines.push("ยอดรวมทั้งสิ้น: " + formatBaht(order.total + extraSum));
+  }
+  const verifiedSum = order.payments.filter((p) => p.status === "VERIFIED").reduce((sum, p) => sum + p.amount, 0);
+  if (verifiedSum > 0) lines.push("ชำระแล้ว: " + formatBaht(verifiedSum));
+  lines.push(
+    "",
+    (payment.purpose === "DEPOSIT" ? "ยอดมัดจำที่ต้องชำระ: " : verifiedSum > 0 ? "ยอดคงเหลือที่ต้องชำระ: " : "ยอดที่ต้องชำระ: ") +
+      formatBaht(payment.amount)
+  );
+
+  const account = payment.bankAccount;
+  if (account) {
+    lines.push("", "ชำระผ่านพร้อมเพย์ / โอนเงิน");
+    if (account.promptpayId) lines.push("พร้อมเพย์: " + account.promptpayId);
+    lines.push("ชื่อบัญชี: " + account.accountName);
+    if (account.bankName) lines.push("ธนาคาร: " + account.bankName);
+    lines.push("เลขบัญชี: " + account.accountNumber);
+  }
+
+  const link = buildLiffDeepLink("/pay/" + order.id);
+  if (link) {
+    lines.push("", "กดลิงก์เพื่อดู QR และแนบสลิปการโอน:", link);
+  } else {
+    lines.push("", "โอนแล้วกรุณาส่งสลิปกลับมาทางแชทนี้ได้เลยค่ะ");
+  }
+  if (payment.status !== "REJECTED" && payment.expiresAt) {
+    lines.push("QR ใช้ได้ถึง " + formatTime(payment.expiresAt) + " น.");
+  }
+  lines.push("", "ขอบคุณที่ใช้บริการค่ะ");
+
+  try {
+    await sendLinePush(lineUserId, lines.join("\n"));
+  } catch (e) {
+    console.error("[LINE] send payment failed:", e);
+    return { ok: false, error: "ส่งยอดไปทางไลน์ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง" };
+  }
+
+  await prisma.orderActivityLog.create({
+    data: {
+      orderId: order.id,
+      action: "ส่งยอดชำระเงิน " + formatBaht(payment.amount) + " ไปทาง LINE" + (refreshed ? " (ต่ออายุ QR 15 นาที)" : ""),
+      createdById: user.id,
+    },
+  });
+  revalidatePath("/orders/" + order.id);
+  return {
+    ok: true,
+    message: refreshed ? "ส่งยอดไปทางไลน์เรียบร้อยแล้ว (ต่ออายุ QR ให้ 15 นาที)" : "ส่งยอดไปทางไลน์เรียบร้อยแล้ว",
+  };
 }
 
 export async function verifyPayment(paymentId: string): Promise<ActionResult> {
@@ -998,4 +1152,32 @@ export async function removeOrderItem(itemId: string): Promise<ActionResult> {
   await syncPendingBalancePayment(item.orderId);
   revalidatePath(`/orders/${item.orderId}`);
   return { ok: true, message: "ลบรายการเรียบร้อย" };
+}
+
+/**
+ * ห้องย่อยของห้องนี้ที่ถูกจองแล้ว (ทับช่วงเช็คอิน–เช็คเอาท์ที่ระบุ) — ใช้ในฟอร์มสร้าง/แก้ไขออเดอร์
+ * เพื่อปิดตัวเลือกห้องที่ไม่ว่าง ตรรกะเดียวกับที่ server ใช้กันจองซ้ำตอนบันทึก
+ */
+export async function getBookedRoomUnitIdsAction(
+  roomId: string,
+  checkInDate: string,
+  checkInTime: string,
+  checkOutDate: string,
+  checkOutTime: string,
+  excludeOrderId?: string
+): Promise<string[]> {
+  await requireUser();
+  if (
+    !roomId ||
+    !isValidDateStr(checkInDate) ||
+    !isValidTimeStr(checkInTime) ||
+    !isValidDateStr(checkOutDate) ||
+    !isValidTimeStr(checkOutTime)
+  ) {
+    return [];
+  }
+  const checkInAt = buildSlotDate(checkInDate, checkInTime);
+  const checkOutAt = buildSlotDate(checkOutDate, checkOutTime);
+  if (checkOutAt.getTime() <= checkInAt.getTime()) return [];
+  return getBookedRoomUnitIds(roomId, checkInAt, checkOutAt, excludeOrderId || undefined);
 }

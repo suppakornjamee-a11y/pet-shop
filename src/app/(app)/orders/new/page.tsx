@@ -16,6 +16,7 @@ export default async function NewOrderPage(props: PageProps<"/orders/new">) {
   const date = typeof searchParams.date === "string" ? searchParams.date : "";
   const time = typeof searchParams.time === "string" ? searchParams.time : "";
   const roomId = typeof searchParams.roomId === "string" ? searchParams.roomId : "";
+  const roomUnitId = typeof searchParams.roomUnitId === "string" ? searchParams.roomUnitId : "";
   const checkIn = typeof searchParams.checkIn === "string" ? searchParams.checkIn : "";
   const queueType = searchParams.queueType === "OTHER" ? "OTHER" : "BATH";
   const calendarPath = queueType === "OTHER" ? "/calendar-other" : "/calendar";
@@ -50,8 +51,8 @@ export default async function NewOrderPage(props: PageProps<"/orders/new">) {
       orderBy: { category: "asc" },
     }),
     prisma.room.findMany({
-      where: { active: true },
-      include: { category: true },
+      where: { active: true, category: { active: true } },
+      include: { category: true, units: { where: { active: true }, orderBy: { sortOrder: "asc" } } },
       orderBy: [{ category: { sortOrder: "asc" } }, { sortOrder: "asc" }],
     }),
     prisma.product.findMany({
@@ -81,6 +82,7 @@ export default async function NewOrderPage(props: PageProps<"/orders/new">) {
           hasAir: r.hasAir,
           hasFan: r.hasFan,
           equipment: r.equipment,
+          units: r.units.map((u) => ({ id: u.id, name: u.name })),
         }))}
         products={products}
         preselected={
@@ -99,7 +101,7 @@ export default async function NewOrderPage(props: PageProps<"/orders/new">) {
         queueType={queueType}
         initial={
           hasRoomEntry
-            ? { roomId, checkInDate: isValidDateStr(checkIn) ? checkIn : undefined }
+            ? { roomId, roomUnitId: roomUnitId || undefined, checkInDate: isValidDateStr(checkIn) ? checkIn : undefined }
             : undefined
         }
       />
