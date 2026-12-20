@@ -7,7 +7,7 @@ import {
   thaiMonthRange,
   isValidDateStr,
 } from "@/lib/slots";
-import { firstOpenSlot, isSlotHolding } from "@/lib/booking";
+import { isSlotHolding } from "@/lib/booking";
 import { requireUser } from "@/lib/auth-helpers";
 import { cn } from "@/lib/utils";
 import { PageHeader } from "@/components/page-header";
@@ -83,12 +83,6 @@ export default async function CalendarPage(props: PageProps<"/calendar">) {
     dateStyle: "full",
     timeZone: "UTC",
   }).format(new Date(`${selectedDate}T00:00:00Z`));
-
-  const isPastDate = selectedDate < today;
-  // /orders/new ต้องได้ทั้งวันและเวลา ไม่งั้นเด้งกลับมาที่นี่ — ส่งช่วงเวลาว่างช่วงแรกของวันไปให้
-  // เป็นค่าตั้งต้น (พนักงานแก้เวลาในฟอร์มต่อได้) ถ้าเต็มทั้งวันก็บอกไปตรงๆ แทนที่จะให้กดแล้วเด้ง
-  const openSlot = isPastDate ? null : await firstOpenSlot(selectedDate, "BATH");
-
   return (
     <div className="mx-auto max-w-5xl">
       <PageHeader title={t.calendar.title} />
@@ -123,14 +117,6 @@ export default async function CalendarPage(props: PageProps<"/calendar">) {
           {/* วันที่เลือกไว้ + ปุ่มเปิดออเดอร์ อยู่บนสุด เห็นก่อนต้องเลื่อนดูปฏิทิน */}
           <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
             <p className="text-sm font-medium">{selectedLabel}</p>
-            {isPastDate || !openSlot ? null : (
-              <Button
-                render={<Link href={`/orders/new?date=${selectedDate}&time=${openSlot}${cq}`} />}
-                nativeButton={false}
-              >
-                {t.calendar.openOrder}
-              </Button>
-            )}
           </div>
           <div className="grid grid-cols-7 gap-1 text-center">
             {WEEKDAYS.map((w) => (
@@ -198,7 +184,7 @@ export default async function CalendarPage(props: PageProps<"/calendar">) {
         </CardContent>
       </Card>
 
-      <CalendarSlotPanel dateStr={selectedDate} queueType="BATH" />
+      <CalendarSlotPanel dateStr={selectedDate} queueType="BATH" customerId={customerId} />
       </div>
     </div>
   );

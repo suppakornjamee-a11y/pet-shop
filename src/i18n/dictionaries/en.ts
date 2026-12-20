@@ -531,6 +531,7 @@ const en: Dictionary = {
   },
   customers: {
     title: "Customer History",
+    subtitle: "Manage customer information, view service history, and details",
     searchPlaceholder: "Search by customer name, pet name, or phone",
     searching: "Searching...",
     notFound: "No customers found",

@@ -443,6 +443,14 @@ export function OrderForm({
     ...selectionOrder.filter((k) => activeSummaryKeySet.has(k)),
     ...activeSummaryKeys.filter((k) => !selectionOrder.includes(k)),
   ];
+  const isDefaultFreeAddonKey = (key: string) => {
+    if (!key.startsWith("service:")) return false;
+    const id = key.slice("service:".length);
+    const s = services.find((x) => x.id === id);
+    return Boolean(s?.defaultOn && s.price === 0);
+  };
+  const primarySummaryKeys = summaryKeys.filter((k) => !isDefaultFreeAddonKey(k));
+  const defaultFreeSummaryKeys = summaryKeys.filter((k) => isDefaultFreeAddonKey(k));
 
   // บันทึกลำดับของรายการที่ถูกเลือก/ถอนอัตโนมัติ (เช่น บริการที่รวมในอาบน้ำเมื่อเลือกลูกค้า/สัตว์เลี้ยง)
   // และตัดรายการที่ไม่แสดงแล้วออกจากลำดับ (เช่น พี่เลี้ยง/กล้อง เมื่อล้างห้อง)
@@ -1301,7 +1309,7 @@ export function OrderForm({
           </CardHeader>
           <CardContent className="space-y-3">
             <div className="space-y-1.5 text-sm">
-              {summaryKeys.map((key) => {
+              {primarySummaryKeys.map((key) => {
                 if (key.startsWith("service:")) {
                   const id = key.slice("service:".length);
                   const s = services.find((x) => x.id === id);
@@ -1399,6 +1407,29 @@ export function OrderForm({
                 }
                 return null;
               })}
+              {defaultFreeSummaryKeys.length > 0 && (
+                <div
+                  className={cn(
+                    "space-y-1 text-xs text-muted-foreground/80",
+                    primarySummaryKeys.length > 0 && "mt-2 border-t border-dashed border-border/70 pt-2"
+                  )}
+                >
+                  {defaultFreeSummaryKeys.map((key) => {
+                    const id = key.slice("service:".length);
+                    const s = services.find((x) => x.id === id);
+                    if (!s) return null;
+                    return (
+                      <div key={id} className="flex items-center justify-between gap-3">
+                        <span className="min-w-0 truncate">{s.name}</span>
+                        <span className="flex shrink-0 items-center gap-1.5">
+                          <span className="tabular-nums">{formatBaht(s.price)}</span>
+                          {renderRemoveButton(key)}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
               {summaryKeys.length === 0 && (
 
                 <p className="py-4 text-center text-sm text-muted-foreground">
