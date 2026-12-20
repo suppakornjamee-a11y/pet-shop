@@ -1,0 +1,366 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import Link from "next/link";
+import {
+  Bath,
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  Eye,
+  House,
+  ReceiptText,
+  Scissors,
+  Search,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+import { useI18n } from "@/components/i18n-provider";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { useTablePagination } from "@/components/ui/table-pagination";
+
+export type StatusTone =
+  | "green"
+  | "amber"
+  | "blue"
+  | "purple"
+  | "teal"
+  | "fuchsia"
+  | "orange"
+  | "sky"
+  | "slate";
+
+export type BoardingStatusRow = {
+  id: string;
+  code: string;
+  customerName: string | null;
+  customerPhone: string | null;
+  petName: string | null;
+  roomLabel: string;
+  hasBath: boolean;
+  hasGrooming: boolean;
+  checkIn: string;
+  checkOut: string;
+  statusLabel: string;
+  statusTone: StatusTone;
+  total: number;
+  totalLabel: string;
+};
+
+const PAGE_SIZE_OPTIONS = [10, 20, 50] as const;
+
+const toneClass: Record<StatusTone, { pill: string; dot: string }> = {
+  green: { pill: "bg-emerald-50 text-emerald-700", dot: "bg-emerald-500" },
+  amber: { pill: "bg-amber-50 text-amber-700", dot: "bg-amber-500" },
+  blue: { pill: "bg-sky-50 text-sky-700", dot: "bg-sky-500" },
+  purple: { pill: "bg-violet-50 text-violet-700", dot: "bg-violet-500" },
+  teal: { pill: "bg-teal-50 text-teal-700", dot: "bg-teal-500" },
+  fuchsia: { pill: "bg-fuchsia-50 text-fuchsia-700", dot: "bg-fuchsia-500" },
+  orange: { pill: "bg-orange-50 text-orange-700", dot: "bg-orange-500" },
+  sky: { pill: "bg-blue-50 text-blue-700", dot: "bg-blue-500" },
+  slate: { pill: "bg-slate-100 text-slate-600", dot: "bg-slate-400" },
+};
+
+const servicePill =
+  "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium";
+
+function csvCell(v: string | number) {
+  const s = String(v);
+  return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+
+/** เลขหน้าแบบมีเลขหน้าปัจจุบันอยู่ตรงกลาง (สูงสุด 5 ปุ่ม) */
+function pageNumbers(page: number, totalPages: number): number[] {
+  const span = 5;
+  let start = Math.max(1, page - Math.floor(span / 2));
+  const end = Math.min(totalPages, start + span - 1);
+  start = Math.max(1, end - span + 1);
+  return Array.from({ length: end - start + 1 }, (_, i) => start + i);
+}
+
+/** ตารางสถานะการจองโรงแรม (/orders/boarding) — ค้นหา/ส่งออก CSV/แบ่งหน้า ฝั่ง client จากรายการที่เซิร์ฟเวอร์โหลดมาแล้ว (เรียงใหม่สุดก่อน) */
+export function BoardingStatusTable({ rows, fileDate }: { rows: BoardingStatusRow[]; fileDate: string }) {
+  const { t, locale } = useI18n();
+  const en = locale === "en";
+  const L = {
+    search: en
+      ? "Search customer name, booking no. or phone number..."
+      : "ค้นหาชื่อลูกค้า, เลขที่จอง หรือเบอร์โทรศัพท์...",
+    exportData: en ? "Export" : "ส่งออกข้อมูล",
+    colCode: en ? "Booking No." : "เลขที่จอง",
+    colCustomer: en ? "Customer" : "ชื่อลูกค้า",
+    colService: en ? "Service" : "บริการ",
+    colCheckIn: en ? "Check-in" : "วันที่เข้าพัก",
+    colCheckOut: en ? "Check-out" : "วันที่สิ้นสุด",
+    colStatus: en ? "Status" : "สถานะ",
+    colTotal: en ? "Total" : "ยอดรวม",
+    colActions: en ? "Actions" : "จัดการ",
+    bath: en ? "Bath" : "อาบน้ำ",
+    grooming: en ? "Grooming" : "ตัดขน",
+    bathGrooming: en ? "Bath & Grooming" : "อาบน้ำ & ตัดขน",
+    page: en ? "Page" : "หน้า",
+  };
+
+  const [query, setQuery] = useState("");
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return rows;
+    const digits = q.replace(/\D/g, "");
+    return rows.filter((r) => {
+      const hay = [r.code, r.customerName ?? "", r.petName ?? ""].join(" ").toLowerCase();
+      if (hay.includes(q)) return true;
+      const phone = (r.customerPhone ?? "").replace(/\D/g, "");
+      return digits.length > 0 && phone.includes(digits);
+    });
+  }, [rows, query]);
+
+  const pagination = useTablePagination(filtered, 10);
+  const { page, setPage, pageSize, changePageSize, totalPages, total } = pagination;
+  const from = total === 0 ? 0 : (page - 1) * pageSize + 1;
+  const to = Math.min(page * pageSize, total);
+
+  function serviceText(r: BoardingStatusRow) {
+    const extra = r.hasBath && r.hasGrooming ? L.bathGrooming : r.hasBath ? L.bath : r.hasGrooming ? L.grooming : "";
+    return extra ? `${r.roomLabel} + ${extra}` : r.roomLabel;
+  }
+
+  function exportCsv() {
+    const header = [L.colCode, L.colCustomer, en ? "Pet" : "สัตว์เลี้ยง", L.colService, L.colCheckIn, L.colCheckOut, L.colStatus, L.colTotal];
+    const lines = [
+      header,
+      ...filtered.map((r) => [
+        r.code,
+        r.customerName ?? "",
+        r.petName ?? "",
+        serviceText(r),
+        r.checkIn,
+        r.checkOut,
+        r.statusLabel,
+        r.total,
+      ]),
+    ].map((cols) => cols.map(csvCell).join(","));
+    const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `boarding-status-${fileDate}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  const headClass = "h-11 px-4 text-sm font-semibold text-foreground first:rounded-l-2xl last:rounded-r-2xl";
+
+  return (
+    <>
+      {/* แถบค้นหา + ส่งออกข้อมูล */}
+      <div className="flex flex-col gap-3 px-4 pt-1 pb-4 sm:flex-row sm:items-center sm:px-5">
+        <div className="relative flex-1">
+          <Search className="absolute top-1/2 left-4 h-4.5 w-4.5 -translate-y-1/2 text-muted-foreground/70" />
+          <Input
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setPage(1);
+            }}
+            placeholder={L.search}
+            aria-label={L.search}
+            className="h-11 rounded-full border-pink-100 bg-white pr-4 pl-11 shadow-none"
+          />
+        </div>
+        <button
+          type="button"
+          onClick={exportCsv}
+          disabled={filtered.length === 0}
+          className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#f05294] to-[#e1307c] px-6 text-sm font-semibold text-white shadow-[0_4px_12px_rgba(225,48,124,0.25)] transition-opacity hover:opacity-90 disabled:opacity-50"
+        >
+          <Download className="h-4 w-4" aria-hidden />
+          {L.exportData}
+        </button>
+      </div>
+
+      <div className="overflow-x-auto px-3 sm:px-4">
+        <Table>
+          <TableHeader className="[&_tr]:border-b-0">
+            <TableRow className="bg-[#fff3f7] hover:bg-[#fff3f7]">
+              <TableHead className={headClass}>{L.colCode}</TableHead>
+              <TableHead className={headClass}>{L.colCustomer}</TableHead>
+              <TableHead className={headClass}>{L.colService}</TableHead>
+              <TableHead className={cn(headClass, "text-center")}>{L.colCheckIn}</TableHead>
+              <TableHead className={cn(headClass, "text-center")}>{L.colCheckOut}</TableHead>
+              <TableHead className={cn(headClass, "text-center")}>{L.colStatus}</TableHead>
+              <TableHead className={cn(headClass, "text-right")}>{L.colTotal}</TableHead>
+              <TableHead className={cn(headClass, "text-center")}>{L.colActions}</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {filtered.length === 0 ? (
+              <TableRow className="hover:bg-transparent">
+                <TableCell colSpan={8} className="py-16 text-center text-muted-foreground">
+                  <div className="flex flex-col items-center gap-2">
+                    <ReceiptText className="h-10 w-10 opacity-40" />
+                    {t.orders.empty}
+                  </div>
+                </TableCell>
+              </TableRow>
+            ) : (
+              pagination.paged.map((r) => {
+                const tone = toneClass[r.statusTone];
+                const initial = (r.customerName ?? r.petName ?? "?").trim().charAt(0).toUpperCase();
+                return (
+                  <TableRow key={r.id} className="border-pink-100/60 hover:bg-pink-50/30">
+                    <TableCell className="px-4 py-2.5 font-medium tabular-nums">
+                      <Link href={`/orders/${r.id}`} className="hover:text-primary">
+                        {r.code}
+                      </Link>
+                    </TableCell>
+                    <TableCell className="px-4 py-2.5">
+                      <div className="flex items-center gap-3">
+                        <span
+                          aria-hidden
+                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-pink-50 text-xs font-semibold text-primary ring-1 ring-pink-100"
+                        >
+                          {initial}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="font-medium">
+                            {r.customerName ? t.orders.customerLine(r.customerName) : "—"}
+                          </div>
+                          {r.petName && (
+                            <div className="truncate text-xs text-muted-foreground">
+                              {t.orders.petLine(r.petName)}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </TableCell>
+                    <TableCell className="px-4 py-2.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className={cn(servicePill, "bg-violet-50 text-violet-700")}>
+                          <House className="h-3.5 w-3.5 text-violet-500" aria-hidden />
+                          {r.roomLabel}
+                        </span>
+                        {(r.hasBath || r.hasGrooming) && (
+                          <span className={cn(servicePill, "bg-sky-50 text-sky-700")}>
+                            {r.hasBath ? (
+                              <Bath className="h-3.5 w-3.5 text-sky-500" aria-hidden />
+                            ) : (
+                              <Scissors className="h-3.5 w-3.5 text-sky-500" aria-hidden />
+                            )}
+                            {r.hasBath && r.hasGrooming ? L.bathGrooming : r.hasBath ? L.bath : L.grooming}
+                          </span>
+                        )}
+                      </div>
+                    </TableCell>
+                    <TableCell className="px-4 py-2.5 text-center whitespace-nowrap tabular-nums">{r.checkIn}</TableCell>
+                    <TableCell className="px-4 py-2.5 text-center whitespace-nowrap tabular-nums">{r.checkOut}</TableCell>
+                    <TableCell className="px-4 py-2.5 text-center">
+                      <span
+                        className={cn(
+                          "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium",
+                          tone.pill
+                        )}
+                      >
+                        <span aria-hidden className={cn("h-2 w-2 rounded-full", tone.dot)} />
+                        {r.statusLabel}
+                      </span>
+                    </TableCell>
+                    <TableCell className="px-4 py-2.5 text-right font-bold tabular-nums">
+                      {r.totalLabel}
+                    </TableCell>
+                    <TableCell className="px-4 py-2.5 text-center">
+                      <Link
+                        href={`/orders/${r.id}`}
+                        className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-pink-200 bg-pink-50/60 px-3 py-1 text-xs font-medium text-[#e1307c] transition-colors hover:bg-pink-100"
+                      >
+                        <Eye className="h-3.5 w-3.5" aria-hidden />
+                        {t.dashboard.viewDetails}
+                      </Link>
+                    </TableCell>
+                  </TableRow>
+                );
+              })
+            )}
+          </TableBody>
+        </Table>
+      </div>
+
+      {/* แบ่งหน้า */}
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 text-sm sm:px-6">
+        <div className="flex items-center gap-2">
+          <span className="text-muted-foreground">{t.common.rowsPerPage}</span>
+          <Select
+            value={String(pageSize)}
+            onValueChange={(v) => changePageSize(Number(v ?? pageSize))}
+            items={Object.fromEntries(
+              Array.from(new Set<number>([...PAGE_SIZE_OPTIONS, pageSize]))
+                .sort((a, b) => a - b)
+                .map((n) => [String(n), String(n)])
+            )}
+          >
+            <SelectTrigger className="h-8! w-[72px] rounded-full border-pink-100 bg-white pl-3.5">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {Array.from(new Set<number>([...PAGE_SIZE_OPTIONS, pageSize]))
+                .sort((a, b) => a - b)
+                .map((n) => (
+                  <SelectItem key={n} value={String(n)}>
+                    {n}
+                  </SelectItem>
+                ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          <span className="mr-2 text-muted-foreground tabular-nums">{t.common.pageRange(from, to, total)}</span>
+          <button
+            type="button"
+            aria-label={t.common.previousPage}
+            disabled={page <= 1}
+            onClick={() => setPage(page - 1)}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#e1307c] transition-colors hover:bg-pink-50 disabled:text-muted-foreground disabled:opacity-50"
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+          {pageNumbers(page, totalPages).map((n) => (
+            <button
+              key={n}
+              type="button"
+              aria-label={`${L.page} ${n}`}
+              aria-current={n === page ? "page" : undefined}
+              onClick={() => setPage(n)}
+              className={cn(
+                "inline-flex h-8 min-w-8 items-center justify-center rounded-full px-2 text-sm tabular-nums transition-colors",
+                n === page
+                  ? "bg-gradient-to-r from-[#f05294] to-[#e1307c] font-semibold text-white shadow-sm"
+                  : "text-foreground/75 hover:bg-pink-50"
+              )}
+            >
+              {n}
+            </button>
+          ))}
+          <button
+            type="button"
+            aria-label={t.common.nextPage}
+            disabled={page >= totalPages}
+            onClick={() => setPage(page + 1)}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#e1307c] transition-colors hover:bg-pink-50 disabled:text-muted-foreground disabled:opacity-50"
+          >
+            <ChevronRight className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+    </>
+  );
+}
