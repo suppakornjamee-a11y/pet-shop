@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { Hourglass, Plus, Trash2 } from "lucide-react";
+import { useI18n } from "@/components/i18n-provider";
+import { Check, Hourglass, Plus, Trash2 } from "lucide-react";
 import type { FleaTickProductInfo } from "@/lib/flea-tick";
 import { assessFleaTick, fleaInfoChanged, validateFleaDeclaration, type FleaDeclaration } from "@/lib/flea-tick-check";
 import { VerifySeal } from "@/components/verify-seal";
@@ -475,7 +475,54 @@ export function PetFields({
   );
 }
 
-type InfoTab = "general" | "health" | "flea";
+export type InfoTab = "general" | "health" | "flea";
+
+export const INFO_TAB_ORDER: InfoTab[] = ["general", "health", "flea"];
+
+/** ยืนยันครบทั้ง 3 แท็บ (ข้อมูลทั่วไป / สุขภาพ / ยาเห็บหมัด) แล้วหรือยัง */
+export function allInfoTabsConfirmed(confirmed: Record<InfoTab, boolean>) {
+  return INFO_TAB_ORDER.every((k) => confirmed[k]);
+}
+
+/** ข้อความหน้ายืนยันข้อมูลสัตว์เลี้ยง 3 ส่วน — เก็บไว้ที่นี่เพื่อไม่ต้องแก้ไฟล์พจนานุกรมที่งานอื่นกำลังแก้อยู่ */
+export const VERIFY_TEXT = {
+  th: {
+    heading: "ตรวจสอบข้อมูลสัตว์เลี้ยงให้ครบ 3 ส่วน",
+    counter: (n: number) => `ยืนยันแล้ว ${n}/3 ส่วน`,
+    confirmed: "ยืนยันแล้ว",
+    unconfirmed: "ยังไม่ยืนยัน",
+    need: {
+      general: "กรุณายืนยันข้อมูลทั่วไปก่อนดำเนินการต่อ",
+      health: "กรุณายืนยันข้อมูลสุขภาพก่อนดำเนินการต่อ",
+      flea: "กรุณายืนยันข้อมูลยาเห็บหมัดก่อนดำเนินการต่อ",
+    } as Record<InfoTab, string>,
+    saveGoHealth: "บันทึกและไปที่สุขภาพ",
+    saveGoFlea: "บันทึกและไปที่ยาเห็บหมัด",
+    saveGoGeneral: "บันทึกและไปที่ข้อมูลทั่วไป",
+    saveContinue: "บันทึกและไปต่อ",
+    confirmContinue: "ยืนยันข้อมูลและไปต่อ",
+    chooseService: "กรุณาเลือกบริการก่อนดำเนินการต่อ",
+    choosePet: "กรุณาเลือกสัตว์เลี้ยงก่อนดำเนินการต่อ",
+  },
+  en: {
+    heading: "Please review all 3 parts of your pet's information",
+    counter: (n: number) => `Confirmed ${n}/3 parts`,
+    confirmed: "Confirmed",
+    unconfirmed: "Not confirmed",
+    need: {
+      general: "Please confirm the general information before continuing",
+      health: "Please confirm the health information before continuing",
+      flea: "Please confirm the flea & tick information before continuing",
+    } as Record<InfoTab, string>,
+    saveGoHealth: "Save and go to Health",
+    saveGoFlea: "Save and go to Flea & tick",
+    saveGoGeneral: "Save and go to General info",
+    saveContinue: "Save and continue",
+    confirmContinue: "Confirm information and continue",
+    chooseService: "Please choose a service before continuing",
+    choosePet: "Please choose a pet before continuing",
+  },
+};
 
 /**
  * สัตว์เลี้ยงที่มีข้อมูลอยู่แล้ว — แสดงน้ำหนักเดิมให้ยืนยันหรือแก้เป็นน้ำหนักล่าสุด แสดงประวัติแพ้ โรคประจำตัว
@@ -486,14 +533,31 @@ export function ExistingPetFields({
   catalog,
   onChange,
   invalidId,
+  tab,
+  onTabChange,
+  confirmed,
+  onConfirmTab,
+  warning,
   t,
 }: {
   pet: PetDraft;
   catalog: FleaTickProductInfo[];
   onChange: (p: PetDraft) => void;
   invalidId?: string | null;
+  /** แท็บที่เปิดอยู่ (ข้อมูลทั่วไป / สุขภาพ / ยาเห็บหมัด) — คุมจากหน้าจองเพื่อให้ปุ่มด้านล่างเปลี่ยนตามแท็บได้ */
+  tab: InfoTab;
+  onTabChange: (tab: InfoTab) => void;
+  /** แต่ละแท็บยืนยันแล้วหรือยัง */
+  confirmed: Record<InfoTab, boolean>;
+  /** ลูกค้าเลือกคำยืนยันในแท็บนี้ */
+  onConfirmTab: (tab: InfoTab, status: "same" | "update") => void;
+  /** ข้อความเตือนใต้ช่องยืนยัน เมื่อกดปุ่มด้านล่างทั้งที่ยังยืนยันไม่ครบ */
+  warning?: string | null;
   t: T;
 }) {
+  const { locale } = useI18n();
+  const vt = VERIFY_TEXT[locale === "en" ? "en" : "th"];
+  const confirmedCount = INFO_TAB_ORDER.filter((k) => confirmed[k]).length;
   const id = (f: string) => petFieldId(0, f);
   const bad = (f: string) => invalidId === id(f);
   const today = todayStr();
@@ -538,26 +602,46 @@ export function ExistingPetFields({
     { key: "health", label: t.liffBook.healthShort },
     { key: "flea", label: t.fleaTick.title },
   ];
-  const [tab, setTab] = useState<InfoTab>("general");
 
   return (
     <div className="space-y-4 rounded-3xl border border-primary/10 bg-primary/5 p-4">
       {pet.infoStatus !== "update" && (
         <div className="space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <p className="min-w-0 text-sm font-bold leading-snug">{vt.heading}</p>
+            <span className="shrink-0 whitespace-nowrap rounded-full bg-primary/10 px-2 py-0.5 text-[0.6875rem] font-semibold text-primary">
+              {vt.counter(confirmedCount)}
+            </span>
+          </div>
           <div className="flex gap-1 rounded-2xl bg-muted/60 p-1">
             {tabs.map((tb) => (
               <button
                 key={tb.key}
                 type="button"
-                onClick={() => setTab(tb.key)}
+                onClick={() => onTabChange(tb.key)}
+                aria-pressed={tab === tb.key}
                 className={cn(
-                  "min-w-0 flex-1 rounded-xl px-2 py-1.5 text-center text-xs transition-colors",
+                  "flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 text-center text-xs transition-colors",
                   tab === tb.key
                     ? "bg-card font-semibold text-foreground shadow-sm"
                     : "text-muted-foreground hover:text-foreground"
                 )}
               >
-                {tb.label}
+                <span className="flex max-w-full items-center gap-0.5 whitespace-nowrap">
+                  {confirmed[tb.key] && (
+                    <Check
+                      aria-label={vt.confirmed}
+                      className="h-3 w-3 shrink-0 text-emerald-600"
+                      strokeWidth={3}
+                    />
+                  )}
+                  <span className="truncate">{tb.label}</span>
+                </span>
+                {!confirmed[tb.key] && (
+                  <span className="whitespace-nowrap rounded-full bg-muted px-1.5 text-[0.5625rem] font-medium leading-[1.4] text-muted-foreground">
+                    {vt.unconfirmed}
+                  </span>
+                )}
               </button>
             ))}
           </div>
@@ -631,8 +715,12 @@ export function ExistingPetFields({
         <select
           id={id("info")}
           className={cn(SELECT, "sm:pr-8", bad("info") && INVALID)}
-          value={pet.infoStatus}
-          onChange={(e) => onChange({ ...pet, infoStatus: e.target.value as PetDraft["infoStatus"] })}
+          value={pet.infoStatus === "update" ? "update" : confirmed[tab] ? "same" : ""}
+          aria-invalid={warning ? true : undefined}
+          onChange={(e) => {
+            const v = e.target.value as PetDraft["infoStatus"];
+            if (v === "update" || v === "same") onConfirmTab(tab, v);
+          }}
         >
           <option value="" disabled>
             {t.liffBook.infoPlaceholder}
@@ -642,6 +730,11 @@ export function ExistingPetFields({
           </option>
           <option value="update">{t.liffBook.infoUpdate}</option>
         </select>
+        {warning && pet.infoStatus !== "update" && (
+          <p role="alert" className="text-xs font-medium text-destructive">
+            {warning}
+          </p>
+        )}
       </div>
 
       {pet.infoStatus === "update" && (

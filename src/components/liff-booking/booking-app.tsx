@@ -29,14 +29,19 @@ import {
   OwnerFields,
   PetFields,
   emptyPetDraft,
+  INFO_TAB_ORDER,
+  VERIFY_TEXT,
+  allInfoTabsConfirmed,
   fleaDeclarationOf,
   focusField,
+  petFieldId,
   petDraftToInput,
   splitDetail,
   validateExistingPet,
   validateOwner,
   validatePet,
   type FieldError,
+  type InfoTab,
   type OwnerDraft,
   type PetDraft,
 } from "./pet-quick-form";
@@ -141,7 +146,7 @@ function AppBar({ title, onBack, t }: { title: string; onBack: () => void; t: T 
 }
 
 function BookingBody() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const router = useRouter();
   const { idToken } = useLiff();
   const [isPending, startTransition] = useTransition();
@@ -163,6 +168,13 @@ function BookingBody() {
 
   // ช่องแรกที่ยังกรอกไม่ครบตอนกดถัดไป — ขึ้นขอบแดงและโฟกัสให้
   const [invalidId, setInvalidId] = useState<string | null>(null);
+
+  // สัตว์เดิม (อาบน้ำ): ยืนยันข้อมูลทีละแท็บ ข้อมูลทั่วไป / สุขภาพ / ยาเห็บหมัด
+  const [infoTab, setInfoTab] = useState<InfoTab>("general");
+  const [infoConfirmedByPet, setInfoConfirmedByPet] = useState<Record<string, Record<InfoTab, boolean>>>({});
+  const [verifyWarning, setVerifyWarning] = useState<InfoTab | null>(null);
+  // เหตุผลที่ยังไปต่อไม่ได้ (ยังไม่เลือกบริการ/สัตว์) — บอกใต้ปุ่มแทนการปล่อยปุ่มจางโดยไม่บอกเหตุผล
+  const [startHint, setStartHint] = useState<string | null>(null);
 
   // หน้ารายละเอียดรายการ
   const [draft, setDraft] = useState<ItemDraft | null>(null);
@@ -229,10 +241,104 @@ function BookingBody() {
 
   function chooseKind(k: Kind) {
     setKind(k);
+    resetInfoTabs();
     if (k === "BATH" && selectedPetId === "") setSelectedPetId(pets[0]?.id ?? "new");
   }
 
+  const infoConfirmed: Record<InfoTab, boolean> = infoConfirmedByPet[selectedPetId] ?? {
+    general: false,
+    health: false,
+    flea: false,
+  };
+  const infoAllConfirmed = allInfoTabsConfirmed(infoConfirmed);
+  // กำลังอยู่ในขั้นยืนยันข้อมูลสัตว์เดิมแบบ 3 แท็บ (ไม่ใช่ตอนเลือก "มีข้อมูลอัปเดต" ซึ่งแสดงฟอร์มแก้ไขเต็ม)
+  const verifyingExistingPet =
+    stage === "start" &&
+    !!ctx?.linked &&
+    kind === "BATH" &&
+    !!selectedPetId &&
+    selectedPetId !== "new" &&
+    !!petEdits[selectedPetId] &&
+    petEdits[selectedPetId].infoStatus !== "update";
+
+  /** เปลี่ยนสัตว์/บริการ: กลับไปแท็บแรก และล้างคำเตือนของสัตว์ตัวก่อน */
+  function resetInfoTabs() {
+    setInfoTab("general");
+    setVerifyWarning(null);
+    setStartHint(null);
+  }
+
+  function changeInfoTab(tab: InfoTab) {
+    setInfoTab(tab);
+    setVerifyWarning(null);
+    setInvalidId(null);
+  }
+
+  /** ลูกค้าเลือกคำยืนยันในแท็บที่เปิดอยู่ — "ข้อมูลเดิมยังถูกต้อง" ยืนยันเฉพาะแท็บนั้น, "มีข้อมูลอัปเดต" ไปฟอร์มแก้ไขเหมือนเดิม */
+  function confirmInfoTab(tab: InfoTab, status: "same" | "update") {
+    const pet = petEdits[selectedPetId];
+    if (!pet) return;
+    setInvalidId(null);
+    setVerifyWarning(null);
+    if (status === "update") {
+      setPetEdits({ ...petEdits, [selectedPetId]: { ...pet, infoStatus: "update" } });
+      return;
+    }
+    // กลับจากโหมด "มีข้อมูลอัปเดต" มาเลือก "ข้อมูลเดิมยังถูกต้อง" = ยืนยันข้อมูลเดิมทั้งชุด
+    const next: Record<InfoTab, boolean> =
+      pet.infoStatus === "update"
+        ? { general: true, health: true, flea: true }
+        : { ...infoConfirmed, [tab]: true };
+    setInfoConfirmedByPet({ ...infoConfirmedByPet, [selectedPetId]: next });
+    setPetEdits({
+      ...petEdits,
+      [selectedPetId]: { ...pet, infoStatus: allInfoTabsConfirmed(next) ? "same" : "" },
+    });
+  }
+
+  /** พากลับไปแท็บที่ยังไม่ยืนยัน พร้อมข้อความบอกตรง ๆ และโฟกัสช่องยืนยัน */
+  function pointToUnconfirmedTab(tab: InfoTab) {
+    setInfoTab(tab);
+    setVerifyWarning(tab);
+    setInvalidId(petFieldId(0, "info"));
+    setTimeout(() => focusField(petFieldId(0, "info")), 0);
+  }
+
   /* ---------- ปุ่มถัดไปของหน้าแรก ---------- */
+
+  function clickStartButton() {
+    setStartHint(null);
+    const vt = VERIFY_TEXT[locale === "en" ? "en" : "th"];
+    if (!kind) {
+      setStartHint(vt.chooseService);
+      return;
+    }
+    if (!canNext) {
+      setStartHint(vt.choosePet);
+      return;
+    }
+    if (verifyingExistingPet && !infoAllConfirmed) {
+      const firstOpen = INFO_TAB_ORDER.find((k) => !infoConfirmed[k]);
+      if (!firstOpen) return;
+      if (!infoConfirmed[infoTab]) {
+        // แท็บที่เปิดอยู่ยังไม่ยืนยัน — ถ้ามีแท็บก่อนหน้าที่ยังไม่ยืนยันให้กลับไปแท็บแรกที่ยังไม่ครบ
+        pointToUnconfirmedTab(firstOpen);
+        return;
+      }
+      // แท็บนี้ยืนยันแล้ว — ไปแท็บถัดไปที่ยังไม่ยืนยัน ถ้าไม่มีให้กลับไปแท็บแรกที่ยังไม่ครบพร้อมบอกเหตุผล
+      const idx = INFO_TAB_ORDER.indexOf(infoTab);
+      const laterOpen = INFO_TAB_ORDER.slice(idx + 1).find((k) => !infoConfirmed[k]);
+      if (laterOpen) {
+        setInfoTab(laterOpen);
+        setVerifyWarning(null);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        return;
+      }
+      pointToUnconfirmedTab(firstOpen);
+      return;
+    }
+    nextFromStart();
+  }
 
   /** ชี้ช่องที่ยังไม่ครบให้ลูกค้าเห็น แล้วบอกว่ายังส่งไม่ได้ */
   function reject(err: FieldError) {
@@ -617,6 +723,18 @@ function BookingBody() {
   }
 
   /* ---------- หน้าแรก: เลือกบริการ + ข้อมูลเจ้าของ/สัตว์เลี้ยง ---------- */
+  const vt = VERIFY_TEXT[locale === "en" ? "en" : "th"];
+  const startButtonLabel = !verifyingExistingPet
+    ? t.common.confirm
+    : infoAllConfirmed
+      ? vt.confirmContinue
+      : infoTab === "general"
+        ? vt.saveGoHealth
+        : infoTab === "health"
+          ? infoConfirmed.flea && !infoConfirmed.general
+            ? vt.saveGoGeneral
+            : vt.saveGoFlea
+          : vt.saveContinue;
   const showRegister = !ctx.linked && kind !== null && kind !== "BATH";
   const canNext =
     !!kind &&
@@ -734,7 +852,10 @@ function BookingBody() {
                   <button
                     key={p.id}
                     type="button"
-                    onClick={() => setSelectedPetId(p.id)}
+                    onClick={() => {
+                      setSelectedPetId(p.id);
+                      resetInfoTabs();
+                    }}
                     className="flex w-16 flex-col items-center gap-1.5 transition-opacity hover:opacity-80"
                   >
                     <span className="relative">
@@ -771,6 +892,7 @@ function BookingBody() {
                   onClick={() => {
                     setNewPets([emptyPetDraft()]);
                     setSelectedPetId("new");
+                    resetInfoTabs();
                   }}
                   className="flex w-16 flex-col items-center gap-1.5 transition-opacity hover:opacity-80"
                 >
@@ -804,6 +926,11 @@ function BookingBody() {
                   catalog={catalog}
                   onChange={(v) => setPetEdits({ ...petEdits, [selectedPetId]: v })}
                   invalidId={invalidId}
+                  tab={infoTab}
+                  onTabChange={changeInfoTab}
+                  confirmed={infoConfirmed}
+                  onConfirmTab={confirmInfoTab}
+                  warning={verifyWarning ? vt.need[verifyWarning] : null}
                   t={t}
                 />
               )
@@ -813,14 +940,24 @@ function BookingBody() {
 
       {kind && !showRegister && (
         <BottomBar aboveTabs={ctx.linked}>
-          <Button
-            className="h-12 w-full rounded-2xl text-base font-semibold shadow-md"
-            disabled={!canNext || isPending}
-            onClick={nextFromStart}
-          >
-            {isPending && <Loader2 className="animate-spin" />}
-            {t.common.confirm}
-          </Button>
+          <div className="w-full space-y-1.5">
+            {startHint && (
+              <p
+                role="alert"
+                className="rounded-xl bg-card/95 px-3 py-1.5 text-center text-xs font-medium text-destructive shadow-sm"
+              >
+                {startHint}
+              </p>
+            )}
+            <Button
+              className="h-12 w-full rounded-2xl text-base font-semibold shadow-md"
+              disabled={isPending}
+              onClick={clickStartButton}
+            >
+              {isPending && <Loader2 className="animate-spin" />}
+              {startButtonLabel}
+            </Button>
+          </div>
         </BottomBar>
       )}
 
