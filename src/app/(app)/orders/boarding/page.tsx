@@ -156,7 +156,7 @@ export default async function BoardingOrdersPage(props: PageProps<"/orders/board
       {/* แท็บโรงแรม + ตัวเลือกวันที่ (ปฏิทิน พ.ศ.) */}
       <div className="relative mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <HotelTabs active="status" variant="pastel" />
-        <div className="flex shrink-0 flex-wrap items-center gap-2 [&_button.rounded-lg]:h-10 [&_button.rounded-lg]:rounded-full [&_button.rounded-lg]:border-pink-100 [&_button.rounded-lg]:bg-white [&_button.rounded-lg]:min-w-[210px] [&_button.rounded-lg]:px-5 [&_button.rounded-lg]:shadow-[0_2px_10px_rgba(236,72,153,0.06)]">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 [&_button.rounded-lg]:h-10 [&_button.rounded-lg]:rounded-full [&_button.rounded-lg]:border-pink-100 [&_button.rounded-lg]:bg-white dark:[&_button.rounded-lg]:border-border dark:[&_button.rounded-lg]:bg-card [&_button.rounded-lg]:min-w-[210px] [&_button.rounded-lg]:px-5 [&_button.rounded-lg]:shadow-[0_2px_10px_rgba(236,72,153,0.06)]">
           <DateFilter
             value={selectedDate}
             basePath={basePath}
@@ -181,7 +181,7 @@ export default async function BoardingOrdersPage(props: PageProps<"/orders/board
                 "inline-flex h-9 items-center gap-1.5 rounded-full border px-4 text-sm transition-colors",
                 active
                   ? "border-transparent bg-gradient-to-r from-[#f05294] to-[#e1307c] font-semibold text-white shadow-sm"
-                  : "border-pink-100/90 bg-white font-medium text-foreground/75 hover:bg-pink-50 hover:text-[#e1307c]"
+                  : "border-pink-100/90 bg-white font-medium text-foreground/75 hover:bg-pink-50 hover:text-[#e1307c] dark:border-border dark:bg-card dark:hover:bg-pink-500/15 dark:hover:text-pink-300"
               )}
             >
               {f.value === "all" && <PawPrint className="h-3.5 w-3.5" />}
@@ -193,7 +193,7 @@ export default async function BoardingOrdersPage(props: PageProps<"/orders/board
 
       {/* การ์ดตารางสถานะการจอง */}
       <div className="relative">
-        <div className="relative overflow-hidden rounded-3xl border border-pink-100/90 bg-white shadow-[0_4px_20px_rgba(236,72,153,0.06)]">
+        <div className="relative overflow-hidden rounded-3xl border border-pink-100/90 bg-white shadow-[0_4px_20px_rgba(236,72,153,0.06)] dark:border-border dark:bg-card">
           <BoardingStatusTable
             rows={rows}
             fileDate={selectedDate}

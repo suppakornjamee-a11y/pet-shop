@@ -4,8 +4,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
-// ปิดตัวเลือกธีมไว้ก่อน — เปิดกลับพร้อมเมนูธีมใน TopbarProfile
-// import { useTheme } from "next-themes";
+import { useTheme } from "next-themes";
 import {
   BedDouble,
   Bug,
@@ -183,7 +182,7 @@ const FLAGS: { value: Locale; name: string; src: string }[] = [
 /** รูป+ชื่อผู้ใช้มุมขวาบน — เมนูรวมแก้ไขโปรไฟล์ เปลี่ยนภาษา เปลี่ยนธีม และออกจากระบบ */
 function TopbarProfile({ user }: { user: User }) {
   const { t, locale, setLocale } = useI18n();
-  // const { theme, setTheme } = useTheme();
+  const { theme, setTheme } = useTheme();
   const [profileOpen, setProfileOpen] = useState(false);
 
   return (
@@ -230,7 +229,7 @@ function TopbarProfile({ user }: { user: User }) {
               ))}
             </DropdownMenuRadioGroup>
           </DropdownMenuGroup>
-          {/* ตัวเลือกธีม (สว่าง/มืด/ตามระบบ) — ยังไม่เปิดให้เลือก
+          {/* ตัวเลือกธีม (สว่าง/มืด/ตามระบบ) */}
           <DropdownMenuSeparator />
           <DropdownMenuGroup>
             <DropdownMenuLabel>{t.theme.toggleSr}</DropdownMenuLabel>
@@ -240,7 +239,6 @@ function TopbarProfile({ user }: { user: User }) {
               <DropdownMenuRadioItem value="system">{t.theme.system}</DropdownMenuRadioItem>
             </DropdownMenuRadioGroup>
           </DropdownMenuGroup>
-          */}
           <DropdownMenuSeparator />
           <DropdownMenuItem variant="destructive" onClick={() => signOut({ callbackUrl: "/login" })}>
             <LogOut />

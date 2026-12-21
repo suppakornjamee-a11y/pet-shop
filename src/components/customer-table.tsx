@@ -90,7 +90,7 @@ function PinkSortableHead({
 
 /** ตัวกรองแบบ pill สีขาว ไอคอนชมพู ตามแบบ */
 const pillTriggerClass =
-  "h-11! w-full gap-2 rounded-full border-pink-100 bg-white pr-4 pl-4 text-sm shadow-none hover:bg-pink-50/40 sm:w-44 [&_svg]:text-primary";
+  "h-11! w-full gap-2 rounded-full border-pink-100 bg-white pr-4 pl-4 text-sm shadow-none hover:bg-pink-50/40 dark:border-border dark:bg-background dark:hover:bg-muted/40 sm:w-44 [&_svg]:text-primary";
 
 export function CustomerTable({ initial }: { initial: CustomerRow[] }) {
   const { t, locale } = useI18n();
@@ -123,7 +123,7 @@ export function CustomerTable({ initial }: { initial: CustomerRow[] }) {
   }, [query, createdVia, species]);
 
   return (
-    <div className="relative rounded-3xl border border-pink-100/80 bg-white shadow-sm">
+    <div className="relative rounded-3xl border border-pink-100/80 bg-white shadow-sm dark:border-border dark:bg-card">
       {/* แถบค้นหา + ตัวกรอง */}
       <div className="flex flex-col gap-3 px-4 pt-4 pb-3 sm:flex-row sm:items-center sm:px-5">
         <div className="relative flex-1">
@@ -132,7 +132,7 @@ export function CustomerTable({ initial }: { initial: CustomerRow[] }) {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t.customers.searchPlaceholder}
-            className="h-11 rounded-full border-pink-100 bg-white pr-4 pl-10 shadow-none"
+            className="h-11 rounded-full border-pink-100 bg-white pr-4 pl-10 shadow-none dark:border-border dark:bg-background"
           />
         </div>
         <Select
@@ -178,7 +178,7 @@ export function CustomerTable({ initial }: { initial: CustomerRow[] }) {
       <div className="overflow-x-auto px-3 sm:px-4">
         <Table>
           <TableHeader className="[&_tr]:border-b-0">
-            <TableRow className="bg-pink-50/90 hover:bg-pink-50/90">
+            <TableRow className="bg-pink-50/90 hover:bg-pink-50/90 dark:bg-muted/50 dark:hover:bg-muted/50">
               <PinkSortableHead sortKey="name" sort={sort}>
                 {t.customers.columnCustomer}
               </PinkSortableHead>
@@ -215,12 +215,12 @@ export function CustomerTable({ initial }: { initial: CustomerRow[] }) {
               </TableRow>
             ) : (
               pagination.paged.map((c) => (
-                <TableRow key={c.id} className="border-pink-100/60 hover:bg-pink-50/30">
+                <TableRow key={c.id} className="border-pink-100/60 hover:bg-pink-50/30 dark:border-border dark:hover:bg-muted/30">
                   <TableCell className="px-4 py-2.5">
                     <div className="flex items-center gap-3">
                       <span
                         aria-hidden
-                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-pink-50 text-xs font-semibold text-primary ring-1 ring-pink-100"
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-pink-50 text-xs font-semibold text-primary ring-1 ring-pink-100 dark:bg-primary/15 dark:ring-primary/25"
                       >
                         {c.name.trim().charAt(0).toUpperCase()}
                       </span>
@@ -240,7 +240,7 @@ export function CustomerTable({ initial }: { initial: CustomerRow[] }) {
                         {c.pets.map((p) => (
                           <span
                             key={p.id}
-                            className="inline-flex items-center gap-1.5 rounded-full bg-pink-50/90 px-3 py-1 text-sm"
+                            className="inline-flex items-center gap-1.5 rounded-full bg-pink-50/90 px-3 py-1 text-sm dark:bg-muted/60"
                           >
                             <SpeciesIcon species={p.species} className="h-3.5 w-3.5" />
                             {p.name}
@@ -260,7 +260,7 @@ export function CustomerTable({ initial }: { initial: CustomerRow[] }) {
                     <Link
                       href={`/customers/${c.id}`}
                       aria-label={t.customers.viewDetail}
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-pink-100 bg-pink-50/80 text-primary transition-colors hover:bg-pink-100"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-pink-100 bg-pink-50/80 text-primary transition-colors hover:bg-pink-100 dark:border-border dark:bg-primary/10 dark:hover:bg-primary/20"
                     >
                       <FileText className="h-4 w-4" />
                     </Link>
@@ -286,7 +286,7 @@ export function CustomerTable({ initial }: { initial: CustomerRow[] }) {
                   .map((n) => [String(n), String(n)])
               )}
             >
-              <SelectTrigger className="h-8! w-[72px] rounded-full border-pink-100 bg-white pl-3.5">
+              <SelectTrigger className="h-8! w-[72px] rounded-full border-pink-100 bg-white pl-3.5 dark:border-border dark:bg-background">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -310,7 +310,7 @@ export function CustomerTable({ initial }: { initial: CustomerRow[] }) {
               aria-label={t.common.previousPage}
               disabled={page <= 1}
               onClick={() => setPage(page - 1)}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-pink-100 bg-white text-muted-foreground transition-colors hover:bg-pink-50 disabled:opacity-50"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-pink-100 bg-white text-muted-foreground transition-colors hover:bg-pink-50 disabled:opacity-50 dark:border-border dark:bg-background dark:hover:bg-muted/40"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
@@ -319,7 +319,7 @@ export function CustomerTable({ initial }: { initial: CustomerRow[] }) {
               aria-label={t.common.nextPage}
               disabled={page >= totalPages}
               onClick={() => setPage(page + 1)}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-primary/50 bg-white text-primary transition-colors hover:bg-pink-50 disabled:border-pink-100 disabled:text-muted-foreground disabled:opacity-50"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-primary/50 bg-white text-primary transition-colors hover:bg-pink-50 disabled:border-pink-100 dark:bg-background dark:hover:bg-muted/40 dark:disabled:border-border disabled:text-muted-foreground disabled:opacity-50"
             >
               <ChevronRight className="h-4 w-4" />
             </button>

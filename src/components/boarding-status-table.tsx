@@ -57,15 +57,15 @@ export type BoardingStatusRow = {
 const PAGE_SIZE_OPTIONS = [10, 20, 50] as const;
 
 const toneClass: Record<StatusTone, { pill: string; dot: string }> = {
-  green: { pill: "bg-emerald-50 text-emerald-700", dot: "bg-emerald-500" },
-  amber: { pill: "bg-amber-50 text-amber-700", dot: "bg-amber-500" },
-  blue: { pill: "bg-sky-50 text-sky-700", dot: "bg-sky-500" },
-  purple: { pill: "bg-violet-50 text-violet-700", dot: "bg-violet-500" },
-  teal: { pill: "bg-teal-50 text-teal-700", dot: "bg-teal-500" },
-  fuchsia: { pill: "bg-fuchsia-50 text-fuchsia-700", dot: "bg-fuchsia-500" },
-  orange: { pill: "bg-orange-50 text-orange-700", dot: "bg-orange-500" },
-  sky: { pill: "bg-blue-50 text-blue-700", dot: "bg-blue-500" },
-  slate: { pill: "bg-slate-100 text-slate-600", dot: "bg-slate-400" },
+  green: { pill: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300", dot: "bg-emerald-500" },
+  amber: { pill: "bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300", dot: "bg-amber-500" },
+  blue: { pill: "bg-sky-50 text-sky-700 dark:bg-sky-950 dark:text-sky-300", dot: "bg-sky-500" },
+  purple: { pill: "bg-violet-50 text-violet-700 dark:bg-violet-950 dark:text-violet-300", dot: "bg-violet-500" },
+  teal: { pill: "bg-teal-50 text-teal-700 dark:bg-teal-950 dark:text-teal-300", dot: "bg-teal-500" },
+  fuchsia: { pill: "bg-fuchsia-50 text-fuchsia-700 dark:bg-fuchsia-950 dark:text-fuchsia-300", dot: "bg-fuchsia-500" },
+  orange: { pill: "bg-orange-50 text-orange-700 dark:bg-orange-950 dark:text-orange-300", dot: "bg-orange-500" },
+  sky: { pill: "bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300", dot: "bg-blue-500" },
+  slate: { pill: "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300", dot: "bg-slate-400" },
 };
 
 const servicePill =
@@ -173,7 +173,7 @@ export function BoardingStatusTable({
   return (
     <>
       {/* หัวการ์ดตาราง + ช่องค้นหา + ปุ่มส่งออกข้อมูล */}
-      <div className="flex flex-col gap-3 border-b border-pink-200/60 bg-gradient-to-r from-[#ffd6e7] via-[#ffe3ef] to-[#ffedf5] px-5 py-4 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
+      <div className="flex flex-col gap-3 border-b border-pink-200/60 bg-gradient-to-r from-[#ffd6e7] via-[#ffe3ef] to-[#ffedf5] dark:border-border dark:from-pink-500/20 dark:via-pink-500/15 dark:to-pink-500/10 px-5 py-4 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
         <div className="min-w-0">
           <h1 className="text-xl font-bold text-foreground">{title}</h1>
           <p className="text-sm text-foreground/70">{subtitle}</p>
@@ -189,7 +189,7 @@ export function BoardingStatusTable({
                 setPage(1);
               }}
               aria-label={L.search}
-              className="h-10 rounded-full border-pink-200/80 bg-white pr-4 pl-11 shadow-none"
+              className="h-10 rounded-full border-pink-200/80 bg-white pr-4 pl-11 shadow-none dark:border-border dark:bg-background"
             />
           </div>
           <button
@@ -207,7 +207,7 @@ export function BoardingStatusTable({
       <div className="overflow-x-auto px-3 pt-4 sm:px-4">
         <Table>
           <TableHeader className="[&_tr]:border-b-0">
-            <TableRow className="bg-[#fff3f7] hover:bg-[#fff3f7]">
+            <TableRow className="bg-[#fff3f7] hover:bg-[#fff3f7] dark:bg-muted/50 dark:hover:bg-muted/50">
               <TableHead className={headClass}>{L.colCode}</TableHead>
               <TableHead className={headClass}>{L.colCustomer}</TableHead>
               <TableHead className={headClass}>{L.colService}</TableHead>
@@ -233,7 +233,7 @@ export function BoardingStatusTable({
                 const tone = toneClass[r.statusTone];
                 const initial = (r.customerName ?? r.petName ?? "?").trim().charAt(0).toUpperCase();
                 return (
-                  <TableRow key={r.id} className="border-pink-100/60 hover:bg-pink-50/30">
+                  <TableRow key={r.id} className="border-pink-100/60 hover:bg-pink-50/30 dark:border-border dark:hover:bg-muted/30">
                     <TableCell className="px-4 py-2.5 font-medium tabular-nums">
                       <Link href={`/orders/${r.id}`} className="hover:text-primary">
                         {r.code}
@@ -243,7 +243,7 @@ export function BoardingStatusTable({
                       <div className="flex items-center gap-3">
                         <span
                           aria-hidden
-                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-pink-50 text-xs font-semibold text-primary ring-1 ring-pink-100"
+                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-pink-50 text-xs font-semibold text-primary ring-1 ring-pink-100 dark:bg-primary/15 dark:ring-primary/25"
                         >
                           {initial}
                         </span>
@@ -261,12 +261,12 @@ export function BoardingStatusTable({
                     </TableCell>
                     <TableCell className="px-4 py-2.5">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className={cn(servicePill, "bg-violet-50 text-violet-700")}>
+                        <span className={cn(servicePill, "bg-violet-50 text-violet-700 dark:bg-violet-950 dark:text-violet-300")}>
                           <House className="h-3.5 w-3.5 text-violet-500" aria-hidden />
                           {r.roomLabel}
                         </span>
                         {(r.hasBath || r.hasGrooming) && (
-                          <span className={cn(servicePill, "bg-sky-50 text-sky-700")}>
+                          <span className={cn(servicePill, "bg-sky-50 text-sky-700 dark:bg-sky-950 dark:text-sky-300")}>
                             {r.hasBath ? (
                               <Bath className="h-3.5 w-3.5 text-sky-500" aria-hidden />
                             ) : (
@@ -296,7 +296,7 @@ export function BoardingStatusTable({
                     <TableCell className="px-4 py-2.5 text-center">
                       <Link
                         href={`/orders/${r.id}`}
-                        className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-pink-200 bg-pink-50/60 px-3 py-1 text-xs font-medium text-[#e1307c] transition-colors hover:bg-pink-100"
+                        className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-pink-200 bg-pink-50/60 px-3 py-1 text-xs font-medium text-[#e1307c] transition-colors hover:bg-pink-100 dark:border-pink-500/30 dark:bg-pink-500/10 dark:text-pink-300 dark:hover:bg-pink-500/20"
                       >
                         <Eye className="h-3.5 w-3.5" aria-hidden />
                         {t.dashboard.viewDetails}
@@ -323,7 +323,7 @@ export function BoardingStatusTable({
                 .map((n) => [String(n), String(n)])
             )}
           >
-            <SelectTrigger className="h-8! w-[72px] rounded-full border-pink-100 bg-white pl-3.5">
+            <SelectTrigger className="h-8! w-[72px] rounded-full border-pink-100 bg-white pl-3.5 dark:border-border dark:bg-background">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -345,7 +345,7 @@ export function BoardingStatusTable({
             aria-label={t.common.previousPage}
             disabled={page <= 1}
             onClick={() => setPage(page - 1)}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#e1307c] transition-colors hover:bg-pink-50 disabled:text-muted-foreground disabled:opacity-50"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#e1307c] transition-colors hover:bg-pink-50 disabled:text-muted-foreground dark:text-pink-300 dark:hover:bg-pink-500/15 disabled:opacity-50"
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
@@ -360,7 +360,7 @@ export function BoardingStatusTable({
                 "inline-flex h-8 min-w-8 items-center justify-center rounded-full px-2 text-sm tabular-nums transition-colors",
                 n === page
                   ? "bg-gradient-to-r from-[#f05294] to-[#e1307c] font-semibold text-white shadow-sm"
-                  : "text-foreground/75 hover:bg-pink-50"
+                  : "text-foreground/75 hover:bg-pink-50 dark:hover:bg-pink-500/15"
               )}
             >
               {n}
@@ -371,7 +371,7 @@ export function BoardingStatusTable({
             aria-label={t.common.nextPage}
             disabled={page >= totalPages}
             onClick={() => setPage(page + 1)}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#e1307c] transition-colors hover:bg-pink-50 disabled:text-muted-foreground disabled:opacity-50"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#e1307c] transition-colors hover:bg-pink-50 disabled:text-muted-foreground dark:text-pink-300 dark:hover:bg-pink-500/15 disabled:opacity-50"
           >
             <ChevronRight className="h-4 w-4" />
           </button>
