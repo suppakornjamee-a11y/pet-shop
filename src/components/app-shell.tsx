@@ -1,6 +1,10 @@
 "use client";
 
-import { Fragment, useEffect, useRef, useState } from "react";
+import {
+  Fragment,
+  useEffect,
+  useRef,
+  useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
@@ -12,7 +16,6 @@ import {
   CalendarOff,
   ChartColumn,
   ChevronDown,
-  ClipboardList,
   Coffee,
   Hotel,
   House,
@@ -20,7 +23,6 @@ import {
   LogOut,
   Menu,
   Package,
-  PawPrint,
   Scissors,
   Settings,
   Store,
@@ -28,6 +30,10 @@ import {
   UserPen,
   Users,
   type LucideIcon,
+  Bath,
+  CalendarCheck,
+  IdCard,
+  BookUser,
 } from "lucide-react";
 import type { Role } from "@/generated/prisma/enums";
 import type { Dictionary } from "@/i18n/dictionaries/th";
@@ -75,11 +81,20 @@ function getNavEntries(t: Dictionary): NavEntry[][] {
       },
       {
         type: "group",
+        id: "customers",
+        label: t.nav.groupCustomers,
+        icon: Users,
+        items: [
+          { href: "/register", label: t.nav.register, icon: IdCard, hiddenForGroomer: true },
+          { href: "/customers", label: t.nav.customers, icon: BookUser, hiddenForGroomer: true },
+        ],
+      },
+      {
+        type: "group",
         id: "hotel",
         label: t.nav.groupHotel,
         icon: Hotel,
         items: [
-          { href: "/register", label: t.nav.register, icon: PawPrint, hiddenForGroomer: true },
           {
             href: "/boarding",
             label: t.nav.boardingCalendar,
@@ -96,8 +111,12 @@ function getNavEntries(t: Dictionary): NavEntry[][] {
         label: t.nav.groupGrooming,
         icon: Scissors,
         items: [
-          { href: "/calendar", label: t.nav.queueCalendar, icon: Scissors },
-          { href: "/orders/bath", label: t.nav.ordersBath, icon: ClipboardList },
+          {
+            href: "/calendar",
+            label: t.nav.queueCalendar,
+            icon: Bath,
+            match: ["/orders/bath"],
+          },
         ],
       },
       {
@@ -106,19 +125,17 @@ function getNavEntries(t: Dictionary): NavEntry[][] {
         label: t.nav.groupOther,
         icon: CalendarDays,
         items: [
-          { href: "/calendar-other", label: t.nav.otherServiceCalendar, icon: CalendarDays },
-          { href: "/orders/other", label: t.nav.ordersOther, icon: ClipboardList },
+          {
+            href: "/calendar-other",
+            label: t.nav.otherServiceCalendar,
+            icon: CalendarCheck,
+            match: ["/orders/other"],
+          },
         ],
       },
       {
-        type: "group",
-        id: "restaurant",
-        label: t.nav.groupRestaurant,
-        icon: Coffee,
-        items: [
-          { href: "/shop", label: t.nav.shopCafe, icon: Coffee, hiddenForGroomer: true },
-          { href: "/customers", label: t.nav.customers, icon: Users, hiddenForGroomer: true },
-        ],
+        type: "link",
+        item: { href: "/shop", label: t.nav.shopCafe, icon: Coffee, hiddenForGroomer: true },
       },
       {
         type: "link",
@@ -132,14 +149,14 @@ function getNavEntries(t: Dictionary): NavEntry[][] {
         label: t.nav.groupSettings,
         icon: Settings,
         items: [
-          { href: "/settings/services", label: t.nav.services, icon: Settings, hiddenForGroomer: true },
           { href: "/settings/rooms", label: t.nav.rooms, icon: Hotel, hiddenForGroomer: true },
+          { href: "/settings/services", label: t.nav.services, icon: Settings, hiddenForGroomer: true },
           { href: "/settings/stock", label: t.nav.stock, icon: Package, hiddenForGroomer: true },
+          { href: "/settings/flea-tick", label: t.nav.fleaTick, icon: Bug, hiddenForGroomer: true },
           { href: "/settings/bank-accounts", label: t.nav.bankAccounts, icon: Landmark, adminOnly: true },
           { href: "/settings/users", label: t.nav.users, icon: UserCog, adminOnly: true },
-          { href: "/settings/holidays", label: t.nav.holidays, icon: CalendarOff, adminOnly: true },
-          { href: "/settings/flea-tick", label: t.nav.fleaTick, icon: Bug, hiddenForGroomer: true },
           { href: "/settings/shop-info", label: t.nav.shopInfo, icon: Store, adminOnly: true },
+          { href: "/settings/holidays", label: t.nav.holidays, icon: CalendarOff, adminOnly: true },
         ],
       },
     ],

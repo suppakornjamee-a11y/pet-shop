@@ -12,6 +12,7 @@ import type { RoomModel, RoomCategoryModel } from "@/generated/prisma/models";
 import type { CreationChannel } from "@/generated/prisma/enums";
 import {
   computeBoarding,
+  detectBoardingStay,
   normalizeBoardingOptions,
   type BoardingOptions,
 } from "@/lib/boarding-pricing";
@@ -275,8 +276,19 @@ export async function buildOrderPlan(
   const staffBoarding = !!room && data.useBoardingPricing && room.category.billingUnit === 'PER_NIGHT';
   let boardingOptions: BoardingOptions | null = null;
   if (room && staffBoarding) {
-    const stayUnits = Math.max(1, nights);
-    const opts = normalizeBoardingOptions(data.boardingOptions, stayUnits);
+    // แบบคิดราคา (ค้างคืน / รายวัน / รายชั่วโมง) ระบบตรวจเองจากวัน-เวลาเช็คอิน → เช็คเอาท์ ไม่ใช้ค่าที่หน้าจอส่งมา
+    const stay = detectBoardingStay(data.checkInDate!, data.checkInTime!, data.checkOutDate!, data.checkOutTime!);
+    if (!stay.ok) {
+      return { ok: false, error: 'เวลาเช็คเอาท์ต้องอยู่หลังเวลาเช็คอิน' };
+    }
+    // ค้างคืน = จำนวนคืน, รายวัน/รายชั่วโมง (วันเดียวกัน) = 0 คืน
+    nights = stay.billingMode === 'OVERNIGHT' ? stay.nights : 0;
+    const stayUnits = stay.billingMode === 'OVERNIGHT' ? stay.nights : 1;
+    const opts = {
+      ...normalizeBoardingOptions(data.boardingOptions, stayUnits),
+      billingMode: stay.billingMode,
+      hours: stay.billingMode === 'OVERNIGHT' ? 1 : stay.hours,
+    };
     const pet = data.petId
       ? await prisma.pet.findUnique({ where: { id: data.petId }, select: { species: true, weightKg: true, customerId: true } })
       : null;

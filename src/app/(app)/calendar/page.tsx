@@ -10,7 +10,7 @@ import {
 import { isSlotHolding } from "@/lib/booking";
 import { requireUser } from "@/lib/auth-helpers";
 import { cn } from "@/lib/utils";
-import { PageHeader } from "@/components/page-header";
+import { ServiceHistoryTabs } from "@/components/service-history-tabs";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { CalendarSlotPanel } from "@/components/calendar-slot-panel";
@@ -85,7 +85,7 @@ export default async function CalendarPage(props: PageProps<"/calendar">) {
   }).format(new Date(`${selectedDate}T00:00:00Z`));
   return (
     <div className="mx-auto max-w-5xl">
-      <PageHeader title={t.calendar.title} />
+      <div className="mb-6"><ServiceHistoryTabs kind="BATH" active="booking" /></div>
 
       {/* ปฏิทินซ้าย · ช่วงเวลาของวันที่เลือกขวา (จอแคบเรียงบนล่าง) */}
       <div className="grid items-start gap-6 lg:grid-cols-[1.3fr_1fr]">

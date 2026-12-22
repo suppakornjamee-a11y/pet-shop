@@ -231,7 +231,6 @@ export function BoardingStatusTable({
             ) : (
               pagination.paged.map((r) => {
                 const tone = toneClass[r.statusTone];
-                const initial = (r.customerName ?? r.petName ?? "?").trim().charAt(0).toUpperCase();
                 return (
                   <TableRow key={r.id} className="border-pink-100/60 hover:bg-pink-50/30 dark:border-border dark:hover:bg-muted/30">
                     <TableCell className="px-4 py-2.5 font-medium tabular-nums">
@@ -241,12 +240,6 @@ export function BoardingStatusTable({
                     </TableCell>
                     <TableCell className="px-4 py-2.5">
                       <div className="flex items-center gap-3">
-                        <span
-                          aria-hidden
-                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-pink-50 text-xs font-semibold text-primary ring-1 ring-pink-100 dark:bg-primary/15 dark:ring-primary/25"
-                        >
-                          {initial}
-                        </span>
                         <div className="min-w-0">
                           <div className="font-medium">
                             {r.customerName ? t.orders.customerLine(r.customerName) : "—"}

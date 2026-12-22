@@ -184,7 +184,6 @@ export default async function BoardingOrdersPage(props: PageProps<"/orders/board
                   : "border-pink-100/90 bg-white font-medium text-foreground/75 hover:bg-pink-50 hover:text-[#e1307c] dark:border-border dark:bg-card dark:hover:bg-pink-500/15 dark:hover:text-pink-300"
               )}
             >
-              {f.value === "all" && <PawPrint className="h-3.5 w-3.5" />}
               {f.label}
             </Link>
           );

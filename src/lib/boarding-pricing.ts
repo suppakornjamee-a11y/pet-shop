@@ -51,6 +51,47 @@ export function boardingRatesFor(species: PetSpecies, tier: DogWeightTier | null
   return tier ? DOG_TIER_RATES[tier] : null;
 }
 
+/** ระยะเวลาเข้าพักวันเดียวกันตั้งแต่กี่ชั่วโมงขึ้นไป → คิดแบบ "รายวัน" (ต่ำกว่านั้นคิด "รายชั่วโมง") */
+export const DAILY_MIN_HOURS = 7;
+
+export type BoardingStayDetection =
+  | { ok: true; billingMode: BoardingBillingMode; nights: number; hours: number }
+  | { ok: false; reason: "INVALID" | "CHECKOUT_NOT_AFTER_CHECKIN" };
+
+function calendarDayDiff(a: string, b: string): number {
+  return Math.round((Date.parse(b + "T00:00:00Z") - Date.parse(a + "T00:00:00Z")) / 86400000);
+}
+
+/**
+ * ตรวจแบบคิดราคาอัตโนมัติจากวัน-เวลาเช็คอิน → เช็คเอาท์ (เวลาไทย +07:00 เหมือน buildSlotDate)
+ * - คนละวัน (เช็คเอาท์หลังเช็คอิน) → ค้างคืน, nights = จำนวนวันที่ต่างกัน
+ * - วันเดียวกัน → ปัดชั่วโมงขึ้น: >= 7 ชม. = รายวัน, < 7 ชม. = รายชั่วโมง (nights = 0)
+ * - เวลาเช็คเอาท์ไม่อยู่หลังเช็คอิน → ไม่ถูกต้อง
+ * ใช้ร่วมกันทั้งฝั่งหน้าจอ (order-form.tsx) และฝั่งเซิร์ฟเวอร์ (order-plan.ts)
+ */
+export function detectBoardingStay(
+  checkInDate: string,
+  checkInTime: string,
+  checkOutDate: string,
+  checkOutTime: string,
+): BoardingStayDetection {
+  const ci = Date.parse(checkInDate + "T" + checkInTime + ":00+07:00");
+  const co = Date.parse(checkOutDate + "T" + checkOutTime + ":00+07:00");
+  if (!Number.isFinite(ci) || !Number.isFinite(co)) return { ok: false, reason: "INVALID" };
+  if (checkOutDate > checkInDate) {
+    if (co <= ci) return { ok: false, reason: "CHECKOUT_NOT_AFTER_CHECKIN" };
+    return {
+      ok: true,
+      billingMode: "OVERNIGHT",
+      nights: Math.max(1, calendarDayDiff(checkInDate, checkOutDate)),
+      hours: 0,
+    };
+  }
+  if (checkOutDate < checkInDate || co <= ci) return { ok: false, reason: "CHECKOUT_NOT_AFTER_CHECKIN" };
+  const hours = Math.max(1, Math.ceil((co - ci) / 3_600_000));
+  return { ok: true, billingMode: hours >= DAILY_MIN_HOURS ? "DAILY" : "HOURLY", nights: 0, hours };
+}
+
 export function rateForMode(rates: BoardingRates, mode: BoardingBillingMode): number {
   return mode === "HOURLY" ? rates.hourly : mode === "DAILY" ? rates.daily : rates.overnight;
 }

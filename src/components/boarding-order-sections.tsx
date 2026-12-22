@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Plus, Scale, Trash2, Gift } from "lucide-react";
+import { Plus, Minus, Trash2, Gift, Check, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatBaht } from "@/lib/format";
 import { Input } from "@/components/ui/input";
@@ -9,9 +9,11 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   DOG_WEIGHT_TIERS,
-  DOG_TIER_RATES,
-  CAT_RATES,
-  SMALL_PET_RATES,
+  NANNY_REGULAR_RATE,
+  NANNY_VIP_RATE,
+  CCTV_RATE,
+  MEDICATION_RATE,
+  FACE_WASH_RATE,
   type BoardingBillingMode,
   type BoardingOptions,
   type BoardingPackage,
@@ -37,12 +39,12 @@ export function boardingText(locale: string) {
   const en = locale === "en";
   return {
     weightTitle: en ? "2. Weight" : "2. น้ำหนัก",
-    roomTitle: en ? "3. Room Type" : "3. ประเภทห้อง",
+    roomTitle: en ? "3. Room" : "3. ห้องพัก",
     addonsTitle: en ? "4. Add-on Services" : "4. บริการเสริม",
     servicesTitle: en ? "5. Services" : "5. บริการ",
     selectPetFirst: en ? "Please select a pet first to calculate the room price" : "กรุณาเลือกสัตว์เลี้ยงก่อน เพื่อคิดราคาห้องพัก",
     petWeight: (w: number | null) =>
-      w == null ? (en ? "No weight recorded" : "ยังไม่ได้บันทึกน้ำหนัก") : en ? "Recorded weight " + w + " kg" : "น้ำหนักที่บันทึกไว้ " + w + " กก.",
+      w == null ? (en ? "(No weight recorded)" : "(ยังไม่ได้บันทึกน้ำหนัก)") : en ? "(Last recorded weight " + w + " kg)" : "(น้ำหนักที่บันทึกล่าสุด " + w + " กิโลกรัม)",
     noWeightWarning: en
       ? "This dog has no recorded weight — please choose a weight tier"
       : "สุนัขตัวนี้ยังไม่ได้บันทึกน้ำหนัก — กรุณาเลือกช่วงน้ำหนัก",
@@ -55,8 +57,8 @@ export function boardingText(locale: string) {
     hourly: en ? "Hourly" : "รายชั่วโมง",
     daily: en ? "Daily" : "รายวัน",
     overnight: en ? "Overnight" : "ค้างคืน",
-    catAll: en ? "Cat — all sizes" : "แมว — ทุกไซส์",
-    smallPetAll: en ? "Rabbit / Small Pets — all sizes" : "กระต่าย / สัตว์เล็ก — ทุกไซส์",
+    catAll: en ? "Cat (all sizes)" : "แมว (ทุกขนาดไซส์)",
+    smallPetAll: en ? "Rabbit (all sizes)" : "กระต่าย (ทุกขนาดไซส์)",
     billingMode: en ? "Billing type" : "ประเภทการคิดราคา",
     modeOvernight: en ? "Overnight (24 hrs)" : "ค้างคืน (24 ชม.)",
     modeDaily: en ? "Daily (7 hrs)" : "รายวัน (7 ชม.)",
@@ -73,10 +75,10 @@ export function boardingText(locale: string) {
     pkg9NeedNights: en ? "10+ nights needed for 1 free night" : "ต้องเข้าพัก 10 คืนขึ้นไปจึงได้คืนฟรี",
     freeNights: (n: number) => (en ? n + " free night(s)" : "ฟรี " + n + " คืน"),
     clearPackage: en ? "No package" : "ไม่ใช้แพ็คเกจ",
-    nanny: en ? "Special Nanny (Nanny)" : "พี่เลี้ยงดูแลพิเศษ (Nanny)",
-    none: en ? "None" : "ไม่มี",
-    regular: en ? "Regular" : "ปกติ",
-    vip: "VIP",
+    nanny: en ? "Special Nanny" : "พี่เลี้ยงดูแลพิเศษ",
+    none: en ? "No Nanny" : "ไม่มีพี่เลี้ยง",
+    regular: en ? "Add Nanny" : "เพิ่มพี่เลี้ยง",
+    vip: en ? "Add Nanny VIP" : "เพิ่มพี่เลี้ยง VIP",
     perNight: en ? "/night" : "/คืน",
     nightsUnit: en ? "night(s)" : "คืน",
     daysUnit: en ? "day(s)" : "วัน",
@@ -97,6 +99,20 @@ export function boardingText(locale: string) {
     perUnit: (mode: BoardingBillingMode) =>
       mode === "HOURLY" ? (en ? "/hr" : "/ชั่วโมง") : mode === "DAILY" ? (en ? "/day" : "/วัน") : en ? "/night" : "/คืน",
     pricePending: en ? "Select weight tier" : "เลือกช่วงน้ำหนัก",
+    stayDaily: (h: number) => (en ? "Daily (" + h + " hrs)" : "รายวัน (" + h + " ชม.)"),
+    stayHourly: (h: number) => (en ? "Hourly (" + h + " hrs)" : "รายชั่วโมง (" + h + " ชม.)"),
+    stayInvalid: en
+      ? "Check-out must be after check-in"
+      : "วัน-เวลาเช็คเอาท์ต้องอยู่หลังวัน-เวลาเช็คอิน",
+    hoursShort: en ? "hrs" : "ชม.",
+    cctvName: en ? "CCTV" : "กล้องวงจรปิด",
+    cctvPrice: en ? "฿100/night" : "฿100/คืน",
+    medName: en ? "Medication" : "ป้อนยา",
+    medPrice: en ? "฿50/med/day" : "฿50/ยา/วัน",
+    faceWashName: en ? "Face wash" : "ล้างหน้า",
+    faceWashPrice: en ? "฿100/time" : "฿100/ครั้ง",
+    addMedRow: en ? "Add medication" : "เพิ่มรายการยา",
+    priceBaht: en ? "Price (฿)" : "ราคา (฿)",
   };
 }
 
@@ -137,23 +153,6 @@ function NumInput({
   );
 }
 
-function priceLine(locale: string, r: { hourly: number; daily: number; overnight: number }) {
-  const t = boardingText(locale);
-  return (
-    <div className="mt-0.5 space-y-px text-[10px] leading-tight text-muted-foreground">
-      <div>
-        {t.hourly} {formatBaht(r.hourly)}
-      </div>
-      <div>
-        {t.daily} {formatBaht(r.daily)}
-      </div>
-      <div>
-        {t.overnight} {formatBaht(r.overnight)}
-      </div>
-    </div>
-  );
-}
-
 /** 2. น้ำหนัก — เลือกช่วงน้ำหนักสุนัข (เลือกอัตโนมัติจากน้ำหนักที่บันทึกไว้ ปรับเองได้) หรือแสดงราคาแมว/สัตว์เล็ก */
 export function BoardingWeightSection({
   locale,
@@ -172,24 +171,19 @@ export function BoardingWeightSection({
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-base">
-          <Scale className="h-4 w-4" /> {t.weightTitle}
-        </CardTitle>
+        <CardTitle className="text-base">{t.weightTitle}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
         {!pet ? (
           <p className="text-sm text-muted-foreground">{t.selectPetFirst}</p>
         ) : (
           <>
-            <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-              <span className="font-medium text-foreground">{pet.name}</span>
-              <span>·</span>
-              {pet.species === "DOG" ? (
+            {pet.species === "DOG" && (
+              <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                <span className="font-medium text-foreground">{locale === "en" ? pet.name : `คุณ${pet.name}`}</span>
                 <span>{t.petWeight(pet.weightKg)}</span>
-              ) : (
-                <span>{pet.species === "CAT" ? t.catAll : t.smallPetAll}</span>
-              )}
-            </div>
+              </div>
+            )}
             {pet.species === "DOG" ? (
               <>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -203,7 +197,6 @@ export function BoardingWeightSection({
                     >
                       <div className="text-sm font-semibold">{TIER_RANGE[k]}</div>
                       <div className="text-[11px] text-muted-foreground">{t.tierNames[k]}</div>
-                      {priceLine(locale, DOG_TIER_RATES[k])}
                     </button>
                   ))}
                 </div>
@@ -219,59 +212,12 @@ export function BoardingWeightSection({
             ) : (
               <div className={cn(pillBase, pillOn, "inline-block min-w-[12rem] p-3 text-left")}>
                 <div className="text-sm font-semibold">{pet.species === "CAT" ? t.catAll : t.smallPetAll}</div>
-                {priceLine(locale, pet.species === "CAT" ? CAT_RATES : SMALL_PET_RATES)}
               </div>
             )}
           </>
         )}
       </CardContent>
     </Card>
-  );
-}
-
-/** แบบคิดราคา (ค้างคืน / รายวัน / รายชั่วโมง) */
-export function BoardingBillingModePicker({
-  locale,
-  mode,
-  hours,
-  onModeChange,
-  onHoursChange,
-}: {
-  locale: string;
-  mode: BoardingBillingMode;
-  hours: number;
-  onModeChange: (m: BoardingBillingMode) => void;
-  onHoursChange: (h: number) => void;
-}) {
-  const t = boardingText(locale);
-  const labels: Record<BoardingBillingMode, string> = {
-    OVERNIGHT: t.modeOvernight,
-    DAILY: t.modeDaily,
-    HOURLY: t.modeHourly,
-  };
-  return (
-    <div className="space-y-1.5">
-      <Label className="text-xs">{t.billingMode}</Label>
-      <div className="flex flex-wrap items-center gap-2">
-        {(["OVERNIGHT", "DAILY", "HOURLY"] as const).map((m) => (
-          <button
-            key={m}
-            type="button"
-            onClick={() => onModeChange(m)}
-            aria-pressed={mode === m}
-            className={cn(pillBase, "rounded-full px-4", mode === m ? pillOn : pillOff)}
-          >
-            {labels[m]}
-          </button>
-        ))}
-        {mode === "HOURLY" && (
-          <span className="flex items-center gap-1.5 text-xs">
-            <span className="text-muted-foreground">{t.hours}</span>
-            <NumInput value={hours} onChange={onHoursChange} ariaLabel={t.hours} />
-          </span>
-        )}
-      </div>
-    </div>
   );
 }
 
@@ -314,9 +260,11 @@ export function BoardingPackagePicker({
           <button
             type="button"
             onClick={() => onChange("NONE")}
-            className="ml-auto text-xs text-muted-foreground underline-offset-2 hover:underline"
+            aria-label={t.clearPackage}
+            title={t.clearPackage}
+            className="ml-auto inline-flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-[#FFEBF2] hover:text-[#C84B7A] dark:hover:bg-primary/15 dark:hover:text-primary"
           >
-            {t.clearPackage}
+            <X className="h-3.5 w-3.5" />
           </button>
         )}
       </div>
@@ -380,50 +328,155 @@ export function BoardingPackagePicker({
   );
 }
 
-function Check({
+const addonFieldCls =
+  "h-9 rounded-xl border-[#F2D5E0] bg-white text-xs shadow-none focus-visible:border-[#E0457B] focus-visible:ring-[#E0457B]/15 dark:border-border dark:bg-background";
+
+/** การ์ดบริการเสริม 1 รายการ — ยังไม่เลือก = แถวเดียวเรียบ ๆ, เลือกแล้ว = กางตัวเลือกด้านล่าง */
+function AddonCard({
   checked,
-  onChange,
+  onToggle,
+  name,
+  price,
+  meta,
+  subtotal,
   children,
 }: {
   checked: boolean;
-  onChange: (v: boolean) => void;
-  children: ReactNode;
+  onToggle: (v: boolean) => void;
+  name: string;
+  price?: string;
+  meta?: string;
+  subtotal?: number;
+  children?: ReactNode;
 }) {
   return (
-    <label className="flex min-w-0 items-center gap-2 text-sm">
-      <input
-        type="checkbox"
-        checked={checked}
-        onChange={(e) => onChange(e.target.checked)}
-        className="h-4 w-4 shrink-0 rounded accent-primary"
-      />
-      {children}
-    </label>
+    <div
+      className={cn(
+        "py-3 transition-colors",
+        checked && "-mx-3 rounded-xl bg-[#FFF8FA] px-3 dark:bg-primary/8"
+      )}
+    >
+      <div
+        role="checkbox"
+        aria-checked={checked}
+        tabIndex={0}
+        onClick={() => onToggle(!checked)}
+        onKeyDown={(e) => {
+          if (e.key === " " || e.key === "Enter") {
+            e.preventDefault();
+            onToggle(!checked);
+          }
+        }}
+        className="flex cursor-pointer items-center gap-3 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-[#E0457B]/30"
+      >
+        <span
+          aria-hidden="true"
+          className={cn(
+            "flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border transition-colors",
+            checked
+              ? "border-[#E0457B] bg-[#E0457B] text-white"
+              : "border-gray-300 bg-white dark:border-border dark:bg-background"
+          )}
+        >
+          {checked && <Check className="h-3 w-3" strokeWidth={3} />}
+        </span>
+        <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+          <span
+            className={cn(
+              "text-sm transition-colors",
+              checked ? "font-semibold text-gray-900 dark:text-foreground" : "font-medium text-gray-700 dark:text-foreground/90"
+            )}
+          >
+            {name}
+          </span>
+          {(price || meta) && (
+            <span className="text-xs text-muted-foreground tabular-nums">
+              {[price, meta].filter(Boolean).join(" · ")}
+            </span>
+          )}
+        </span>
+        {checked && subtotal != null && subtotal > 0 && (
+          <span className="shrink-0 text-sm font-semibold text-[#C84B7A] tabular-nums dark:text-primary">
+            {formatBaht(subtotal)}
+          </span>
+        )}
+      </div>
+      {checked && children && <div className="mt-2.5 space-y-2.5 pl-[30px]">{children}</div>}
+    </div>
   );
 }
 
-function NoteInput({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder: string }) {
+/** ปุ่ม - / ตัวเลข / + ในกรอบแคปซูลสีขาว (พิมพ์ตัวเลขเองได้) */
+function QtyStepper({
+  value,
+  onChange,
+  unit,
+  ariaLabel,
+}: {
+  value: number;
+  onChange: (n: number) => void;
+  unit: string;
+  ariaLabel?: string;
+}) {
+  const v = Number.isFinite(value) ? value : 1;
+  const btn =
+    "flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#C84B7A] transition-colors hover:bg-[#FFF3F7] disabled:opacity-40 disabled:hover:bg-transparent dark:text-primary dark:hover:bg-primary/15";
+  return (
+    <span className="inline-flex items-center gap-2">
+      <span className="inline-flex items-center rounded-full border border-[#F3D5E1] bg-white p-0.5 dark:border-border dark:bg-background">
+        <button type="button" className={btn} onClick={() => onChange(Math.max(1, v - 1))} disabled={v <= 1} aria-label="-">
+          <Minus className="h-3.5 w-3.5" />
+        </button>
+        <NumInput
+          value={v}
+          onChange={onChange}
+          ariaLabel={ariaLabel ?? unit}
+          className="h-8 w-10 rounded-none border-0 bg-transparent px-0 text-sm font-semibold shadow-none focus-visible:ring-0 dark:bg-transparent"
+        />
+        <button type="button" className={btn} onClick={() => onChange(v + 1)} aria-label="+">
+          <Plus className="h-3.5 w-3.5" />
+        </button>
+      </span>
+      <span className="text-xs text-muted-foreground">{unit}</span>
+    </span>
+  );
+}
+
+function AddonNoteInput({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder: string }) {
   return (
     <Input
       value={value}
       onChange={(e) => onChange(e.target.value)}
       placeholder={placeholder}
       aria-label={placeholder}
-      className="h-8 min-w-[7rem] flex-1 text-xs"
+      className={cn(addonFieldCls, "min-w-[8rem] flex-1")}
     />
   );
 }
 
-function RoundButton({ onClick, label, children }: { onClick: () => void; label: string; children: ReactNode }) {
+function RemoveRowButton({ onClick, label }: { onClick: () => void; label: string }) {
   return (
     <button
       type="button"
       onClick={onClick}
       aria-label={label}
       title={label}
-      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-primary/40 text-primary transition-colors hover:bg-primary/10"
+      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-500/10"
     >
-      {children}
+      <Trash2 className="h-4 w-4" />
+    </button>
+  );
+}
+
+function AddRowButton({ onClick, label }: { onClick: () => void; label: string }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[#F3D5E1] bg-[#FFF3F7] px-3 text-xs font-medium text-[#C84B7A] transition-colors hover:border-[#E0457B]/50 hover:bg-[#FFEBF2] dark:border-primary/30 dark:bg-primary/10 dark:text-primary"
+    >
+      <Plus className="h-3.5 w-3.5" />
+      {label}
     </button>
   );
 }
@@ -458,6 +511,25 @@ export function BoardingAddonsSection({
   const medRows = meds.length > 0 ? meds : [{ enabled: false, days: Math.max(1, defaultUnits), note: "" }];
   const otherRows = others.length > 0 ? others : [{ enabled: false, name: "", price: 0, qty: 1, note: "" }];
 
+  // การ์ด "เปิด" เมื่อมีอย่างน้อย 1 แถวที่เปิดใช้ (ตรงกับที่ระบบคิดเงิน) — ออเดอร์เดิมที่บันทึกไว้จึงกางออกพร้อมค่าที่บันทึก
+  const medOn = medRows.some((m) => m.enabled);
+  const otherOn = otherRows.some((o) => o.enabled);
+  const toggleMeds = (v: boolean) =>
+    onOptionsChange({ medications: (meds.length === 0 ? medRows : meds).map((m) => ({ ...m, enabled: v })) });
+  const toggleOthers = (v: boolean) =>
+    onOptionsChange({ others: (others.length === 0 ? otherRows : others).map((o) => ({ ...o, enabled: v })) });
+
+  const nannyRate = nannyType === "VIP" ? NANNY_VIP_RATE : NANNY_REGULAR_RATE;
+  const cctvTotal = CCTV_RATE * Math.max(1, options.cctvNights);
+  const medTotal = medRows.reduce((s, m) => (m.enabled ? s + MEDICATION_RATE * Math.max(1, m.days) : s), 0);
+  const brushTotal = options.brushing.price * Math.max(1, options.brushing.times);
+  const faceTotal = FACE_WASH_RATE * Math.max(1, options.faceWash.times);
+  // ตรงกับเงื่อนไขคิดเงินใน computeBoarding: ต้องเปิดใช้ + มีชื่อ + ราคา > 0 + จำนวน >= 1
+  const otherTotal = otherRows.reduce(
+    (s, o) => (o.enabled && o.name.trim() && o.price > 0 && o.qty >= 1 ? s + o.price * o.qty : s),
+    0
+  );
+
   return (
     <Card>
       <CardHeader>
@@ -465,265 +537,245 @@ export function BoardingAddonsSection({
       </CardHeader>
       <CardContent className="space-y-4">
         {/* พี่เลี้ยงดูแลพิเศษ */}
-        <div className="space-y-1.5">
-          <Label className="text-sm">{t.nanny}</Label>
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="grid flex-1 grid-cols-3 gap-2 sm:max-w-md">
-              {(["NONE", "REGULAR", "VIP"] as const).map((opt) => (
-                <button
-                  key={opt}
-                  type="button"
-                  onClick={() => onNannyChange(opt)}
-                  aria-pressed={nannyType === opt}
-                  className={cn(
-                    "rounded-xl border px-3 py-2 text-center text-xs transition-colors",
-                    nannyType === opt ? pillOn : pillOff
-                  )}
-                >
-                  <div>{opt === "NONE" ? t.none : opt === "REGULAR" ? t.regular : t.vip}</div>
-                  {opt !== "NONE" && (
-                    <div className="text-muted-foreground">
-                      {formatBaht(opt === "REGULAR" ? 300 : 400)}
-                      {t.perNight}
-                    </div>
-                  )}
-                </button>
-              ))}
+        <div className="space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <Label className="shrink-0 text-sm font-medium text-gray-800 whitespace-nowrap dark:text-foreground">
+              {t.nanny}
+            </Label>
+            <div
+              role="radiogroup"
+              aria-label={t.nanny}
+              className="inline-flex flex-wrap items-center gap-1 rounded-full bg-[#F8EFF3] p-1 dark:bg-muted/60"
+            >
+              {(["NONE", "REGULAR", "VIP"] as const).map((opt) => {
+                const active = nannyType === opt;
+                return (
+                  <button
+                    key={opt}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    onClick={() => onNannyChange(opt)}
+                    className={cn(
+                      "inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs whitespace-nowrap transition-all",
+                      active
+                        ? "bg-white font-semibold text-[#C84B7A] shadow-[0_1px_3px_rgba(0,0,0,0.08)] dark:bg-background dark:text-primary"
+                        : "font-medium text-gray-600 hover:text-gray-900 dark:text-muted-foreground dark:hover:text-foreground"
+                    )}
+                  >
+                    <span>{opt === "NONE" ? t.none : opt === "REGULAR" ? t.regular : t.vip}</span>
+                    {opt !== "NONE" && (
+                      <span
+                        className={cn(
+                          "text-[11px] tabular-nums",
+                          active ? "text-[#C84B7A]/80 dark:text-primary/80" : "text-muted-foreground"
+                        )}
+                      >
+                        {formatBaht(opt === "REGULAR" ? NANNY_REGULAR_RATE : NANNY_VIP_RATE)}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
             </div>
-            {nannyType !== "NONE" && (
-              <span className="flex items-center gap-1.5 text-xs">
-                <span className="text-muted-foreground">{t.qty}</span>
-                <NumInput
+          </div>
+          {nannyType !== "NONE" && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#FFF8FA] px-3.5 py-2 dark:bg-primary/8">
+              <span className="text-xs text-muted-foreground">{t.qty}</span>
+              <span className="flex items-center gap-3">
+                <QtyStepper
                   value={options.nannyNights}
                   onChange={(n) => onOptionsChange({ nannyNights: n })}
+                  unit={t.nightsUnit}
                   ariaLabel={t.qty}
                 />
-                <span>{t.nightsUnit}</span>
-              </span>
-            )}
-          </div>
-        </div>
-
-        {/* กล้องวงจรปิด */}
-        <div className="flex flex-wrap items-center gap-3 border-t pt-3">
-          <div className="w-full sm:w-64">
-            <Check checked={cctvRequested} onChange={onCctvChange}>
-              <span>{t.cctv}</span>
-            </Check>
-          </div>
-          <NumInput
-            value={options.cctvNights}
-            onChange={(n) => onOptionsChange({ cctvNights: n })}
-            disabled={!cctvRequested}
-            ariaLabel={t.nightsUnit}
-          />
-          <span className="text-xs">{t.nightsUnit}</span>
-          <span className="text-xs text-muted-foreground">(16.00-10.00)</span>
-        </div>
-
-        {/* ป้อนยา */}
-        <div className="space-y-2 border-t pt-3">
-          {medRows.map((m, i) => (
-            <div key={i} className="flex flex-wrap items-center gap-3">
-              <div className="w-full sm:w-64">
-                {i === 0 ? (
-                  <Check
-                    checked={m.enabled}
-                    onChange={(v) => {
-                      if (meds.length === 0) onOptionsChange({ medications: [{ ...m, enabled: v }] });
-                      else setMed(i, { enabled: v });
-                    }}
-                  >
-                    <span>{t.medication}</span>
-                  </Check>
-                ) : (
-                  <span className="pl-6 text-sm text-muted-foreground">
-                    {t.medication} #{i + 1}
-                  </span>
-                )}
-              </div>
-              <NumInput value={m.days} onChange={(n) => (meds.length === 0 ? onOptionsChange({ medications: [{ ...m, days: n }] }) : setMed(i, { days: n }))} disabled={!m.enabled} ariaLabel={t.daysUnit} />
-              <span className="text-xs">{t.daysUnit}</span>
-              <NoteInput
-                value={m.note}
-                onChange={(v) => (meds.length === 0 ? onOptionsChange({ medications: [{ ...m, note: v }] }) : setMed(i, { note: v }))}
-                placeholder={t.note}
-              />
-              {i > 0 && (
-                <RoundButton label={t.removeRow} onClick={() => onOptionsChange({ medications: meds.filter((_, idx) => idx !== i) })}>
-                  <Trash2 className="h-3.5 w-3.5" />
-                </RoundButton>
-              )}
-              {i === medRows.length - 1 && (
-                <RoundButton
-                  label={t.addRow}
-                  onClick={() =>
-                    onOptionsChange({
-                      medications: [
-                        ...(meds.length === 0 ? medRows : meds),
-                        { enabled: true, days: Math.max(1, defaultUnits), note: "" },
-                      ],
-                    })
-                  }
-                >
-                  <Plus className="h-4 w-4" />
-                </RoundButton>
-              )}
-            </div>
-          ))}
-        </div>
-
-        {/* แปรงฟัน */}
-        <div className="flex flex-wrap items-center gap-3 border-t pt-3">
-          <div className="w-full sm:w-40">
-            <Check
-              checked={options.brushing.enabled}
-              onChange={(v) => onOptionsChange({ brushing: { ...options.brushing, enabled: v } })}
-            >
-              <span>{t.brushing}</span>
-            </Check>
-          </div>
-          <div className="flex items-center gap-2">
-            {([50, 100] as const).map((p) => (
-              <button
-                key={p}
-                type="button"
-                disabled={!options.brushing.enabled}
-                onClick={() => onOptionsChange({ brushing: { ...options.brushing, price: p } })}
-                aria-pressed={options.brushing.price === p}
-                className={cn(
-                  "flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-colors disabled:opacity-50",
-                  options.brushing.price === p ? pillOn : pillOff
-                )}
-              >
-                <span
-                  className={cn(
-                    "flex h-3.5 w-3.5 items-center justify-center rounded-full border-2",
-                    options.brushing.price === p ? "border-primary" : "border-muted-foreground/50"
-                  )}
-                >
-                  {options.brushing.price === p && <span className="h-1.5 w-1.5 rounded-full bg-primary" />}
+                <span className="text-sm font-semibold text-[#C84B7A] tabular-nums dark:text-primary">
+                  {formatBaht(nannyRate * Math.max(1, options.nannyNights))}
                 </span>
-                {formatBaht(p)}
-              </button>
-            ))}
-          </div>
-          <NumInput
-            value={options.brushing.times}
-            onChange={(n) => onOptionsChange({ brushing: { ...options.brushing, times: n } })}
-            disabled={!options.brushing.enabled}
-            ariaLabel={t.timesUnit}
-          />
-          <span className="text-xs">{t.timesUnit}</span>
-          <NoteInput
-            value={options.brushing.note}
-            onChange={(v) => onOptionsChange({ brushing: { ...options.brushing, note: v } })}
-            placeholder={t.note}
-          />
+              </span>
+            </div>
+          )}
         </div>
 
-        {/* ล้างหน้า */}
-        <div className="flex flex-wrap items-center gap-3 border-t pt-3">
-          <div className="w-full sm:w-64">
-            <Check
-              checked={options.faceWash.enabled}
-              onChange={(v) => onOptionsChange({ faceWash: { ...options.faceWash, enabled: v } })}
-            >
-              <span>{t.faceWash}</span>
-            </Check>
-          </div>
-          <NumInput
-            value={options.faceWash.times}
-            onChange={(n) => onOptionsChange({ faceWash: { ...options.faceWash, times: n } })}
-            disabled={!options.faceWash.enabled}
-            ariaLabel={t.timesUnit}
-          />
-          <span className="text-xs">{t.timesUnit}</span>
-          <NoteInput
-            value={options.faceWash.note}
-            onChange={(v) => onOptionsChange({ faceWash: { ...options.faceWash, note: v } })}
-            placeholder={t.note}
-          />
-        </div>
+        <div className="divide-y divide-[#F4E8ED] border-t border-[#F4E8ED] dark:divide-border/50 dark:border-border/50">
+          {/* กล้องวงจรปิด */}
+          <AddonCard
+            checked={cctvRequested}
+            onToggle={onCctvChange}
+            name={t.cctvName}
+            price={t.cctvPrice}
+            meta="(16.00-10.00)"
+            subtotal={cctvTotal}
+          >
+            <QtyStepper
+              value={options.cctvNights}
+              onChange={(n) => onOptionsChange({ cctvNights: n })}
+              unit={t.nightsUnit}
+            />
+          </AddonCard>
 
-        {/* อื่นๆ */}
-        <div className="space-y-2 border-t pt-3">
-          {otherRows.map((o, i) => (
-            <div key={i} className="flex flex-wrap items-center gap-3">
-              <div className="w-full sm:w-28">
-                {i === 0 ? (
-                  <Check
-                    checked={o.enabled}
-                    onChange={(v) => {
-                      if (others.length === 0) onOptionsChange({ others: [{ ...o, enabled: v }] });
-                      else setOther(i, { enabled: v });
-                    }}
-                  >
-                    <span>{t.other}</span>
-                  </Check>
-                ) : (
-                  <span className="pl-6 text-sm text-muted-foreground">
-                    {t.other} #{i + 1}
-                  </span>
+          {/* ป้อนยา */}
+          <AddonCard
+            checked={medOn}
+            onToggle={toggleMeds}
+            name={t.medName}
+            price={t.medPrice}
+            subtotal={medTotal}
+          >
+            {medRows.map((m, i) => (
+              <div key={i} className="flex flex-wrap items-center gap-2">
+                {medRows.length > 1 && (
+                  <span className="w-6 shrink-0 text-xs font-medium text-[#C84B7A] dark:text-primary">#{i + 1}</span>
+                )}
+                <QtyStepper
+                  value={m.days}
+                  onChange={(n) => (meds.length === 0 ? onOptionsChange({ medications: [{ ...m, days: n }] }) : setMed(i, { days: n }))}
+                  unit={t.daysUnit}
+                />
+                <AddonNoteInput
+                  value={m.note}
+                  onChange={(v) => (meds.length === 0 ? onOptionsChange({ medications: [{ ...m, note: v }] }) : setMed(i, { note: v }))}
+                  placeholder={t.note}
+                />
+                {i > 0 && (
+                  <RemoveRowButton
+                    label={t.removeRow}
+                    onClick={() => onOptionsChange({ medications: meds.filter((_, idx) => idx !== i) })}
+                  />
                 )}
               </div>
-              <Input
-                value={o.name}
-                onChange={(e) =>
-                  others.length === 0
-                    ? onOptionsChange({ others: [{ ...o, name: e.target.value }] })
-                    : setOther(i, { name: e.target.value })
-                }
-                placeholder={t.itemName}
-                aria-label={t.itemName}
-                disabled={!o.enabled}
-                className="h-8 w-36 text-xs"
+            ))}
+            <AddRowButton
+              label={t.addMedRow}
+              onClick={() =>
+                onOptionsChange({
+                  medications: [
+                    ...(meds.length === 0 ? medRows : meds),
+                    { enabled: true, days: Math.max(1, defaultUnits), note: "" },
+                  ],
+                })
+              }
+            />
+          </AddonCard>
+
+          {/* แปรงฟัน */}
+          <AddonCard
+            checked={options.brushing.enabled}
+            onToggle={(v) => onOptionsChange({ brushing: { ...options.brushing, enabled: v } })}
+            name={t.brushing}
+            price={formatBaht(50) + " / " + formatBaht(100)}
+            subtotal={brushTotal}
+          >
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center rounded-full border border-[#F3D5E1] bg-white p-0.5 dark:border-border dark:bg-background">
+                {([50, 100] as const).map((p) => (
+                  <button
+                    key={p}
+                    type="button"
+                    onClick={() => onOptionsChange({ brushing: { ...options.brushing, price: p } })}
+                    aria-pressed={options.brushing.price === p}
+                    className={cn(
+                      "rounded-full px-3 py-1 text-xs font-semibold tabular-nums transition-colors",
+                      options.brushing.price === p
+                        ? "bg-[#E0457B] text-white shadow-sm"
+                        : "text-muted-foreground hover:text-[#C84B7A]"
+                    )}
+                  >
+                    {formatBaht(p)}
+                  </button>
+                ))}
+              </span>
+              <QtyStepper
+                value={options.brushing.times}
+                onChange={(n) => onOptionsChange({ brushing: { ...options.brushing, times: n } })}
+                unit={t.timesUnit}
               />
-              <Input
-                type="number"
-                min={0}
-                value={o.price || ""}
-                onChange={(e) => {
-                  const n = Math.max(0, Math.floor(Number(e.target.value) || 0));
-                  if (others.length === 0) onOptionsChange({ others: [{ ...o, price: n }] });
-                  else setOther(i, { price: n });
-                }}
-                placeholder={t.price}
-                aria-label={t.price}
-                disabled={!o.enabled}
-                className="h-8 w-20 text-center text-xs tabular-nums"
-              />
-              <NumInput
-                value={o.qty}
-                onChange={(n) => (others.length === 0 ? onOptionsChange({ others: [{ ...o, qty: n }] }) : setOther(i, { qty: n }))}
-                disabled={!o.enabled}
-                ariaLabel={t.timesUnit}
-              />
-              <span className="text-xs">{t.timesUnit}</span>
-              <NoteInput
-                value={o.note}
-                onChange={(v) => (others.length === 0 ? onOptionsChange({ others: [{ ...o, note: v }] }) : setOther(i, { note: v }))}
+              <AddonNoteInput
+                value={options.brushing.note}
+                onChange={(v) => onOptionsChange({ brushing: { ...options.brushing, note: v } })}
                 placeholder={t.note}
               />
-              {i > 0 && (
-                <RoundButton label={t.removeRow} onClick={() => onOptionsChange({ others: others.filter((_, idx) => idx !== i) })}>
-                  <Trash2 className="h-3.5 w-3.5" />
-                </RoundButton>
-              )}
-              {i === otherRows.length - 1 && (
-                <RoundButton
-                  label={t.addRow}
-                  onClick={() =>
-                    onOptionsChange({
-                      others: [...(others.length === 0 ? otherRows : others), { enabled: true, name: "", price: 0, qty: 1, note: "" }],
-                    })
-                  }
-                >
-                  <Plus className="h-4 w-4" />
-                </RoundButton>
-              )}
             </div>
-          ))}
+          </AddonCard>
+
+          {/* ล้างหน้า */}
+          <AddonCard
+            checked={options.faceWash.enabled}
+            onToggle={(v) => onOptionsChange({ faceWash: { ...options.faceWash, enabled: v } })}
+            name={t.faceWashName}
+            price={t.faceWashPrice}
+            subtotal={faceTotal}
+          >
+            <div className="flex flex-wrap items-center gap-2">
+              <QtyStepper
+                value={options.faceWash.times}
+                onChange={(n) => onOptionsChange({ faceWash: { ...options.faceWash, times: n } })}
+                unit={t.timesUnit}
+              />
+              <AddonNoteInput
+                value={options.faceWash.note}
+                onChange={(v) => onOptionsChange({ faceWash: { ...options.faceWash, note: v } })}
+                placeholder={t.note}
+              />
+            </div>
+          </AddonCard>
+
+          {/* อื่นๆ */}
+          <AddonCard checked={otherOn} onToggle={toggleOthers} name={t.other} subtotal={otherTotal}>
+            {otherRows.map((o, i) => (
+              <div key={i} className="flex flex-wrap items-center gap-2">
+                <Input
+                  value={o.name}
+                  onChange={(e) =>
+                    others.length === 0
+                      ? onOptionsChange({ others: [{ ...o, name: e.target.value }] })
+                      : setOther(i, { name: e.target.value })
+                  }
+                  placeholder={t.itemName}
+                  aria-label={t.itemName}
+                  className={cn(addonFieldCls, "min-w-[8rem] flex-1")}
+                />
+                <Input
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  value={o.price || ""}
+                  onChange={(e) => {
+                    const n = Math.max(0, Math.floor(Number(e.target.value) || 0));
+                    if (others.length === 0) onOptionsChange({ others: [{ ...o, price: n }] });
+                    else setOther(i, { price: n });
+                  }}
+                  placeholder={t.priceBaht}
+                  aria-label={t.priceBaht}
+                  className={cn(addonFieldCls, "w-24 text-center tabular-nums")}
+                />
+                <QtyStepper
+                  value={o.qty}
+                  onChange={(n) => (others.length === 0 ? onOptionsChange({ others: [{ ...o, qty: n }] }) : setOther(i, { qty: n }))}
+                  unit={t.timesUnit}
+                />
+                <AddonNoteInput
+                  value={o.note}
+                  onChange={(v) => (others.length === 0 ? onOptionsChange({ others: [{ ...o, note: v }] }) : setOther(i, { note: v }))}
+                  placeholder={t.note}
+                />
+                {i > 0 && (
+                  <RemoveRowButton
+                    label={t.removeRow}
+                    onClick={() => onOptionsChange({ others: others.filter((_, idx) => idx !== i) })}
+                  />
+                )}
+              </div>
+            ))}
+            <AddRowButton
+              label={t.addRow}
+              onClick={() =>
+                onOptionsChange({
+                  others: [...(others.length === 0 ? otherRows : others), { enabled: true, name: "", price: 0, qty: 1, note: "" }],
+                })
+              }
+            />
+          </AddonCard>
         </div>
       </CardContent>
     </Card>

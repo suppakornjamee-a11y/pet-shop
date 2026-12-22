@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -10,15 +10,13 @@ import { useI18n } from "@/components/i18n-provider";
 export function HotelTabs({
   active,
   className,
-  variant = "default",
 }: {
   /** Which tab is active; omitted = decide from the current path */
   active?: "booking" | "status";
   className?: string;
-  /** "pastel" = สไตล์ชมพูพาสเทลของหน้าจองโรงแรม (/boarding) เท่านั้น */
+  /** Kept for compatibility with existing callers */
   variant?: "default" | "pastel";
 }) {
-  const pastel = variant === "pastel";
   const pathname = usePathname();
   const { t } = useI18n();
   const onStatus = active
@@ -33,9 +31,7 @@ export function HotelTabs({
     <nav
       aria-label={t.nav.groupHotel}
       className={cn(
-        pastel
-          ? "inline-flex items-center gap-1 rounded-full border border-pink-100/90 bg-white p-1.5 shadow-[0_4px_16px_rgba(236,72,153,0.08)] dark:border-border dark:bg-card"
-          : "inline-flex items-center gap-1 rounded-full border border-primary/15 bg-card p-1 shadow-sm",
+        "inline-flex items-center gap-1 rounded-full bg-white p-1.5 shadow-[0_10px_30px_rgba(244,63,140,0.12),0_2px_8px_rgba(0,0,0,0.04)] dark:bg-card dark:shadow-[0_10px_28px_rgba(0,0,0,0.35)]",
         className
       )}
     >
@@ -47,17 +43,19 @@ export function HotelTabs({
             href={tab.href}
             aria-current={tab.active ? "page" : undefined}
             className={cn(
-              "flex items-center gap-2 rounded-full border px-5 py-2 text-base transition-colors sm:px-6 sm:text-lg",
-              pastel
-                ? tab.active
-                  ? "border-transparent bg-gradient-to-r from-[#f05294] to-[#e1307c] font-semibold text-white shadow-[0_4px_12px_rgba(225,48,124,0.3)]"
-                  : "border-transparent font-medium text-foreground/75 hover:bg-pink-50 hover:text-[#e1307c] dark:hover:bg-pink-500/15 dark:hover:text-pink-300"
-                : tab.active
-                  ? "border-primary/50 bg-primary/15 font-bold text-primary shadow-sm"
-                  : "border-transparent font-medium text-muted-foreground hover:bg-primary/5 hover:text-primary"
+              "flex items-center gap-2.5 rounded-full px-6 py-2.5 text-base transition-all sm:px-7 sm:py-3 sm:text-lg",
+              tab.active
+                ? "bg-gradient-to-b from-[#ff6ba8] to-[#f03e88] font-semibold text-white shadow-[0_6px_16px_rgba(240,62,136,0.28)]"
+                : "bg-transparent font-medium text-neutral-600 hover:text-neutral-900 dark:text-neutral-300 dark:hover:text-white"
             )}
           >
-            <Icon className="h-5 w-5" aria-hidden />
+            <Icon
+              className={cn(
+                "h-5 w-5",
+                tab.active ? "text-white" : "text-neutral-500 dark:text-neutral-400"
+              )}
+              aria-hidden
+            />
             {tab.label}
           </Link>
         );

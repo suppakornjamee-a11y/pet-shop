@@ -5,7 +5,7 @@ import { toThaiDateStr, todayThaiStr, thaiMonthRange, isValidDateStr } from "@/l
 import { isSlotHolding } from "@/lib/booking";
 import { cn } from "@/lib/utils";
 import { requireUser } from "@/lib/auth-helpers";
-import { PageHeader } from "@/components/page-header";
+import { ServiceHistoryTabs } from "@/components/service-history-tabs";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { CalendarSlotPanel } from "@/components/calendar-slot-panel";
@@ -72,7 +72,7 @@ export default async function CalendarOtherPage(props: PageProps<"/calendar-othe
   }).format(new Date(`${selectedDate}T00:00:00Z`));
   return (
     <div className="mx-auto max-w-5xl">
-      <PageHeader title={t.calendarOther.title} />
+      <div className="mb-6"><ServiceHistoryTabs kind="OTHER" active="booking" /></div>
 
       {/* ปฏิทินซ้าย · ช่วงเวลาของวันที่เลือกขวา (จอแคบเรียงบนล่าง) */}
       <div className="grid items-start gap-6 lg:grid-cols-[1.3fr_1fr]">

@@ -25,7 +25,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useI18n } from "@/components/i18n-provider";
-import { SpeciesIcon } from "@/components/species-icon";
 
 const emptyForm = {
   name: "",
@@ -87,42 +86,18 @@ export function PetFormDialog({
               value={form.species}
               onValueChange={(v) => setForm({ ...form, species: v as "DOG" | "CAT" | "SMALL_PET" })}
               items={{
-                DOG: (
-                  <span className="flex items-center gap-2">
-                    <SpeciesIcon species="DOG" className="h-4 w-4" /> {t.customers.petDialog.dog}
-                  </span>
-                ),
-                CAT: (
-                  <span className="flex items-center gap-2">
-                    <SpeciesIcon species="CAT" className="h-4 w-4" /> {t.customers.petDialog.cat}
-                  </span>
-                ),
-                SMALL_PET: (
-                  <span className="flex items-center gap-2">
-                    <SpeciesIcon species="SMALL_PET" className="h-4 w-4" /> {t.labels.species.SMALL_PET}
-                  </span>
-                ),
+                DOG: t.customers.petDialog.dog,
+                CAT: t.customers.petDialog.cat,
+                SMALL_PET: t.labels.species.SMALL_PET,
               }}
             >
               <SelectTrigger className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="DOG">
-                  <span className="flex items-center gap-2">
-                    <SpeciesIcon species="DOG" className="h-4 w-4" /> {t.customers.petDialog.dog}
-                  </span>
-                </SelectItem>
-                <SelectItem value="CAT">
-                  <span className="flex items-center gap-2">
-                    <SpeciesIcon species="CAT" className="h-4 w-4" /> {t.customers.petDialog.cat}
-                  </span>
-                </SelectItem>
-                <SelectItem value="SMALL_PET">
-                  <span className="flex items-center gap-2">
-                    <SpeciesIcon species="SMALL_PET" className="h-4 w-4" /> {t.labels.species.SMALL_PET}
-                  </span>
-                </SelectItem>
+                <SelectItem value="DOG">{t.customers.petDialog.dog}</SelectItem>
+                <SelectItem value="CAT">{t.customers.petDialog.cat}</SelectItem>
+                <SelectItem value="SMALL_PET">{t.labels.species.SMALL_PET}</SelectItem>
               </SelectContent>
             </Select>
           </div>

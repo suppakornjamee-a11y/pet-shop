@@ -28,6 +28,7 @@ import { createOrder, updateOrder, getBookedRoomUnitIdsAction, getCustomerBoardi
 import {
   computeBoarding,
   defaultBoardingOptions,
+  detectBoardingStay,
   dogTierFromWeight,
   normalizeBoardingOptions,
   type BoardingOptions,
@@ -35,7 +36,6 @@ import {
 } from "@/lib/boarding-pricing";
 import {
   BoardingAddonsSection,
-  BoardingBillingModePicker,
   BoardingPackagePicker,
   BoardingWeightSection,
   boardingText,
@@ -344,6 +344,61 @@ function ProductPicker({
   );
 }
 
+function formatBadgeTime(hhmm: string): string {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm.trim());
+  if (!m) return hhmm || "--:--";
+  const h24 = Number(m[1]);
+  const min = m[2];
+  if (!Number.isFinite(h24) || h24 < 0 || h24 > 23) return hhmm;
+  const period = h24 >= 12 ? "PM" : "AM";
+  const h12 = h24 % 12 || 12;
+  return String(h12).padStart(2, "0") + ":" + min + " " + period;
+}
+
+/** ช่องเวลาใน badge สีชมพู — หน้าตาและ hover เท่าช่องวันที่เป๊ะ จิ้มแล้วเปิดตัวเลือกเวลา */
+function BadgeTimeField({
+  value,
+  onChange,
+  ariaLabel,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  ariaLabel: string;
+}) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const openPicker = () => {
+    const el = inputRef.current;
+    if (!el) return;
+    try {
+      el.showPicker();
+    } catch {
+      el.focus();
+    }
+  };
+  return (
+    <span className="relative inline-flex shrink-0 items-center">
+      <input
+        ref={inputRef}
+        type="time"
+        tabIndex={-1}
+        aria-hidden="true"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="pointer-events-none absolute inset-0 h-full w-full opacity-0"
+      />
+      <button
+        type="button"
+        aria-label={ariaLabel}
+        aria-haspopup="dialog"
+        onClick={openPicker}
+        className="inline-flex w-auto shrink-0 cursor-pointer items-center rounded-md border-0 bg-transparent px-0.5 text-[13px] font-semibold tabular-nums whitespace-nowrap transition-colors outline-none hover:bg-[#FFEBF2] focus-visible:ring-2 focus-visible:ring-[#E0457B]/25 dark:bg-transparent dark:hover:bg-primary/10"
+      >
+        <span>{formatBadgeTime(value)}</span>
+      </button>
+    </span>
+  );
+}
+
 export function OrderForm({
   services,
   rooms,
@@ -484,9 +539,18 @@ export function OrderForm({
 
 
   const boardingActive = useNewBoarding && !!selectedRoom && selectedRoom.billingUnit === "PER_NIGHT";
-  const stayUnitsForBoarding = Math.max(1, nights);
+  // แบบคิดราคา (ค้างคืน / รายวัน / รายชั่วโมง) ระบบตรวจเองจากวัน-เวลาเช็คอิน → เช็คเอาท์ (ตรรกะเดียวกับฝั่งเซิร์ฟเวอร์)
+  const detectedStay = boardingActive
+    ? detectBoardingStay(checkInDate, checkInTime, checkOutDate, checkOutTime)
+    : null;
+  const stayInvalid = !!detectedStay && !detectedStay.ok;
+  const detectedMode = detectedStay?.ok ? detectedStay.billingMode : "OVERNIGHT";
+  const stayUnitsForBoarding =
+    detectedStay?.ok && detectedStay.billingMode === "OVERNIGHT" ? detectedStay.nights : Math.max(1, nights);
   const effectiveBoardingOpts: BoardingOptions = {
     ...boardingOpts,
+    billingMode: detectedMode,
+    hours: detectedStay?.ok && detectedStay.billingMode !== "OVERNIGHT" ? detectedStay.hours : boardingOpts.hours,
     weightTier: selectedPet?.species === "DOG" ? (boardingOpts.weightTier ?? autoTier) : null,
   };
   const boardingCalc =
@@ -687,7 +751,8 @@ export function OrderForm({
     setRoomUnitId(room?.units?.[0]?.id ?? "");
     if (room?.billingUnit === "PER_VISIT") {
       setCheckOutDate(checkInDate);
-    } else if (checkOutDate <= checkInDate) {
+    } else if (useNewBoarding ? checkOutDate < checkInDate : checkOutDate <= checkInDate) {
+      // งานห้องพักแบบใหม่: เช็คเอาท์วันเดียวกับเช็คอินได้ (ระบบตรวจรายวัน/รายชั่วโมงเอง)
       setCheckOutDate(addDaysThai(checkInDate, 1));
     }
   }
@@ -695,7 +760,7 @@ export function OrderForm({
   function onCheckInDateChange(v: string) {
     setCheckInDate(v);
     if (isPerVisit) setCheckOutDate(v);
-    else if (checkOutDate <= v) setCheckOutDate(addDaysThai(v, 1));
+    else if (useNewBoarding ? checkOutDate < v : checkOutDate <= v) setCheckOutDate(addDaysThai(v, 1));
   }
 
   function setQty(id: string, delta: number) {
@@ -859,6 +924,10 @@ export function OrderForm({
     }
     if (boardingCalc?.problem === "NO_PET") {
       toast.error(bt.selectPetFirst);
+      return;
+    }
+    if (stayInvalid) {
+      toast.error(bt.stayInvalid);
       return;
     }
     if (boardingCalc?.problem === "NO_WEIGHT_TIER") {
@@ -1102,7 +1171,7 @@ export function OrderForm({
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
-              <BedDouble className="h-4 w-4" /> {useNewBoarding ? bt.roomTitle : t.orders.form.step2Title}
+              {!useNewBoarding && <BedDouble className="h-4 w-4" />} {useNewBoarding ? bt.roomTitle : t.orders.form.step2Title}
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -1207,6 +1276,7 @@ export function OrderForm({
                     ))}
                 </div>
 
+                {!useNewBoarding && (
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div>
                     <div className="grid grid-cols-[1fr_auto] gap-2">
@@ -1257,8 +1327,19 @@ export function OrderForm({
                     </div>
                   </div>
                 </div>
-                <div className="flex items-center justify-between gap-4 rounded-2xl bg-[#FFEBF2] px-5 py-3.5 dark:bg-primary/10">
-                  <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2">
+                )}
+                <div
+                  className={cn(
+                    "flex items-center justify-between gap-4 rounded-2xl bg-[#FFEBF2] px-5 py-3.5 dark:bg-primary/10",
+                    useNewBoarding && "@container flex-wrap gap-2 px-3 py-2 sm:flex-nowrap"
+                  )}
+                >
+                  <div
+                    className={cn(
+                      "flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2",
+                      useNewBoarding && "flex-1 gap-x-3 sm:flex-nowrap"
+                    )}
+                  >
                     <span className="flex shrink-0 items-center gap-2.5">
                       {isPerVisit ? (
                         <Sun className="h-6 w-6 shrink-0 text-[#C84B7A]" strokeWidth={1.75} aria-hidden="true" />
@@ -1266,10 +1347,69 @@ export function OrderForm({
                         <BedDouble className="h-6 w-6 shrink-0 text-[#C84B7A]" strokeWidth={1.75} aria-hidden="true" />
                       )}
                       <span className="text-[15px] font-bold whitespace-nowrap text-gray-900 tabular-nums dark:text-foreground">
-                        {isPerVisit ? `1 ${t.orders.form.perVisitUnit}` : t.orders.form.nightsCount(nights)}
+                        {isPerVisit
+                          ? `1 ${t.orders.form.perVisitUnit}`
+                          : boardingActive && detectedStay?.ok
+                            ? detectedStay.billingMode === "OVERNIGHT"
+                              ? t.orders.form.nightsCount(detectedStay.nights)
+                              : detectedStay.billingMode === "DAILY"
+                                ? bt.stayDaily(detectedStay.hours)
+                                : bt.stayHourly(detectedStay.hours)
+                            : boardingActive && stayInvalid
+                              ? "—"
+                              : t.orders.form.nightsCount(nights)}
                       </span>
                     </span>
                     <span aria-hidden="true" className="hidden h-7 w-px shrink-0 bg-[#F2C3D4] sm:block" />
+                    {useNewBoarding ? (
+                      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 sm:flex-nowrap">
+                        <div className="flex h-9 min-w-0 flex-1 items-center justify-center gap-1 rounded-full border border-[#F6CBDA] bg-white px-3 shadow-[0_1px_2px_rgba(200,75,122,0.08)] transition-colors focus-within:border-[#E0457B] focus-within:ring-3 focus-within:ring-[#E0457B]/15 dark:border-primary/30 dark:bg-background">
+                          <span aria-hidden="true" className="mr-1 hidden shrink-0 text-[11px] font-medium text-[#C84B7A] @min-[720px]:inline dark:text-primary">
+                            {t.orders.form.checkInLabel}
+                          </span>
+                          <ThaiDatePicker
+                            className="h-full w-auto shrink-0 cursor-pointer rounded-md border-0 bg-transparent px-0.5 text-[13px] font-semibold tabular-nums whitespace-nowrap hover:bg-[#FFEBF2] focus-visible:ring-2 focus-visible:ring-[#E0457B]/25 dark:bg-transparent dark:hover:bg-primary/10"
+                            aria-label={t.orders.form.checkInLabel}
+                            value={checkInDate}
+                            clearable={false}
+                            onChange={(v) => v && onCheckInDateChange(v)}
+                            triggerContent={<span>{formatStayDateShort(checkInDate, locale)}</span>}
+                          />
+                          <span aria-hidden="true" className="text-[13px] text-[#C84B7A]/60 dark:text-primary/60">·</span>
+                          <BadgeTimeField
+                            ariaLabel={t.orders.form.checkInLabel}
+                            value={checkInTime}
+                            onChange={setCheckInTime}
+                          />
+                        </div>
+                        <ArrowRight
+                          className="h-4 w-4 shrink-0 text-[#C84B7A] dark:text-primary"
+                          strokeWidth={2}
+                          aria-hidden="true"
+                        />
+                        <div className="flex h-9 min-w-0 flex-1 items-center justify-center gap-1 rounded-full border border-[#F6CBDA] bg-white px-3 shadow-[0_1px_2px_rgba(200,75,122,0.08)] transition-colors focus-within:border-[#E0457B] focus-within:ring-3 focus-within:ring-[#E0457B]/15 dark:border-primary/30 dark:bg-background">
+                          <span aria-hidden="true" className="mr-1 hidden shrink-0 text-[11px] font-medium text-[#C84B7A] @min-[720px]:inline dark:text-primary">
+                            {t.orders.form.checkOutLabel}
+                          </span>
+                          <ThaiDatePicker
+                            className="h-full w-auto shrink-0 cursor-pointer rounded-md border-0 bg-transparent px-0.5 text-[13px] font-semibold tabular-nums whitespace-nowrap hover:bg-[#FFEBF2] focus-visible:ring-2 focus-visible:ring-[#E0457B]/25 disabled:pointer-events-none disabled:opacity-100 dark:bg-transparent dark:hover:bg-primary/10"
+                            aria-label={t.orders.form.checkOutLabel}
+                            value={checkOutDate}
+                            min={checkInDate}
+                            disabled={isPerVisit}
+                            clearable={false}
+                            onChange={(v) => v && setCheckOutDate(v)}
+                            triggerContent={<span>{formatStayDateShort(checkOutDate, locale)}</span>}
+                          />
+                          <span aria-hidden="true" className="text-[13px] text-[#C84B7A]/60 dark:text-primary/60">·</span>
+                          <BadgeTimeField
+                            ariaLabel={t.orders.form.checkOutLabel}
+                            value={checkOutTime}
+                            onChange={setCheckOutTime}
+                          />
+                        </div>
+                      </div>
+                    ) : (
                     <span className="flex min-w-0 items-center gap-3">
                       <CalendarDays className="h-6 w-6 shrink-0 text-[#C84B7A]" strokeWidth={1.75} aria-hidden="true" />
                       <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[15px] font-semibold tracking-tight text-gray-900 tabular-nums dark:text-foreground">
@@ -1298,24 +1438,26 @@ export function OrderForm({
                         )}
                       </span>
                     </span>
+                    )}
                   </div>
                   <PawPrint
-                    className="h-7 w-7 shrink-0 rotate-12 fill-[#F5B7CC] text-[#F5B7CC]"
+                    className={cn(
+                      "h-7 w-7 shrink-0 rotate-12 fill-[#F5B7CC] text-[#F5B7CC]",
+                      useNewBoarding && "hidden 2xl:block"
+                    )}
                     strokeWidth={1.5}
                     aria-hidden="true"
                   />
                 </div>
+                {boardingActive && stayInvalid && (
+                  <p className="text-xs font-medium text-destructive" role="alert">
+                    {bt.stayInvalid}
+                  </p>
+                )}
 
 
                 {boardingActive && selectedRoom && (
                   <>
-                    <BoardingBillingModePicker
-                      locale={locale}
-                      mode={boardingOpts.billingMode}
-                      hours={boardingOpts.hours}
-                      onModeChange={(m) => patchBoarding({ billingMode: m })}
-                      onHoursChange={(h) => patchBoarding({ hours: h })}
-                    />
                     {boardingCalc && (
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-dashed border-primary/30 bg-primary/5 px-4 py-2 text-xs">
                         {boardingCalc.problem ? (
@@ -1335,10 +1477,17 @@ export function OrderForm({
                                 <span className="font-semibold tabular-nums">{formatBaht(boardingCalc.surcharge)}</span>
                               </>
                             )}
+                            {detectedMode === "HOURLY" && detectedStay?.ok && (
+                              <span className="text-muted-foreground tabular-nums">
+                                × {detectedStay.hours} {bt.hoursShort}
+                              </span>
+                            )}
                             <span className="text-muted-foreground">=</span>
                             <span className="font-bold text-primary tabular-nums">
-                              {formatBaht(boardingCalc.effectiveRate)}
-                              {bt.perUnit(boardingOpts.billingMode)}
+                              {detectedMode === "HOURLY"
+                                ? formatBaht(boardingCalc.roomTotal)
+                                : formatBaht(boardingCalc.effectiveRate)}
+                              {detectedMode === "HOURLY" ? null : bt.perUnit(detectedMode)}
                             </span>
                           </>
                         )}
@@ -1350,7 +1499,7 @@ export function OrderForm({
                       onChange={(p) => patchBoarding({ package: p })}
                       pastStays={pastBoardingStays}
                       fiveEligible={(boardingCalc?.fiveFreeOneEligible ?? pastBoardingStays > 3)}
-                      overnight={boardingOpts.billingMode === "OVERNIGHT"}
+                      overnight={detectedMode === "OVERNIGHT"}
                       nights={stayUnitsForBoarding}
                       freeUnits={boardingCalc?.freeUnits ?? 0}
                     />
@@ -1742,7 +1891,7 @@ export function OrderForm({
               className="w-full"
               size="lg"
               onClick={submit}
-              disabled={isPending || total === 0 || !customer || selectedUnitBooked || allUnitsBooked}
+              disabled={isPending || total === 0 || !customer || selectedUnitBooked || allUnitsBooked || stayInvalid}
             >
               {isPending ? <Loader2 className="animate-spin" /> : <ClipboardCheck />}
               {isEdit ? t.orders.form.submitEdit : t.orders.form.submitCreate}

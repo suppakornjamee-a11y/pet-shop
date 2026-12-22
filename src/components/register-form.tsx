@@ -33,19 +33,6 @@ import {
 import { useI18n } from "@/components/i18n-provider";
 import { SpeciesIcon } from "@/components/species-icon";
 
-function MaleGenderIcon({ className }: { className?: string }) {
-  // eslint-disable-next-line @next/next/no-img-element
-  return <img src="/images/icons/male.png" alt="" className={className} />;
-}
-function FemaleGenderIcon({ className }: { className?: string }) {
-  // eslint-disable-next-line @next/next/no-img-element
-  return <img src="/images/icons/female.png" alt="" className={className} />;
-}
-function UnknownGenderIcon({ className }: { className?: string }) {
-  // eslint-disable-next-line @next/next/no-img-element
-  return <img src="/images/icons/unknown-gender.png" alt="" className={className} />;
-}
-
 type PetForm = {
   id?: string;
   name: string;
@@ -497,21 +484,9 @@ export function RegisterForm({
                   }
                 }}
                 items={{
-                  DOG: (
-                    <span className="flex items-center gap-2">
-                      <SpeciesIcon species="DOG" className="h-4 w-4" /> {t.labels.species.DOG}
-                    </span>
-                  ),
-                  CAT: (
-                    <span className="flex items-center gap-2">
-                      <SpeciesIcon species="CAT" className="h-4 w-4" /> {t.labels.species.CAT}
-                    </span>
-                  ),
-                  SMALL_PET: (
-                    <span className="flex items-center gap-2">
-                      <SpeciesIcon species="SMALL_PET" className="h-4 w-4" /> {t.labels.species.SMALL_PET}
-                    </span>
-                  ),
+                  DOG: t.labels.species.DOG,
+                  CAT: t.labels.species.CAT,
+                  SMALL_PET: t.labels.species.SMALL_PET,
                 }}
                 disabled={readOnly}
               >
@@ -519,21 +494,9 @@ export function RegisterForm({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="DOG">
-                    <span className="flex items-center gap-2">
-                      <SpeciesIcon species="DOG" className="h-4 w-4" /> {t.labels.species.DOG}
-                    </span>
-                  </SelectItem>
-                  <SelectItem value="CAT">
-                    <span className="flex items-center gap-2">
-                      <SpeciesIcon species="CAT" className="h-4 w-4" /> {t.labels.species.CAT}
-                    </span>
-                  </SelectItem>
-                  <SelectItem value="SMALL_PET">
-                    <span className="flex items-center gap-2">
-                      <SpeciesIcon species="SMALL_PET" className="h-4 w-4" /> {t.labels.species.SMALL_PET}
-                    </span>
-                  </SelectItem>
+                  <SelectItem value="DOG">{t.labels.species.DOG}</SelectItem>
+                  <SelectItem value="CAT">{t.labels.species.CAT}</SelectItem>
+                  <SelectItem value="SMALL_PET">{t.labels.species.SMALL_PET}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -554,21 +517,9 @@ export function RegisterForm({
                   updatePet(i, { gender: v as PetForm["gender"] })
                 }
                 items={{
-                  MALE: (
-                    <span className="flex items-center gap-2">
-                      <MaleGenderIcon className="h-4 w-4" /> {t.customers.petDialog.male}
-                    </span>
-                  ),
-                  FEMALE: (
-                    <span className="flex items-center gap-2">
-                      <FemaleGenderIcon className="h-4 w-4" /> {t.customers.petDialog.female}
-                    </span>
-                  ),
-                  UNKNOWN: (
-                    <span className="flex items-center gap-2">
-                      <UnknownGenderIcon className="h-4 w-4" /> {t.customers.petDialog.unknown}
-                    </span>
-                  ),
+                  MALE: t.customers.petDialog.male,
+                  FEMALE: t.customers.petDialog.female,
+                  UNKNOWN: t.customers.petDialog.unknown,
                 }}
                 disabled={readOnly}
               >
@@ -576,21 +527,9 @@ export function RegisterForm({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="MALE">
-                    <span className="flex items-center gap-2">
-                      <MaleGenderIcon className="h-4 w-4" /> {t.customers.petDialog.male}
-                    </span>
-                  </SelectItem>
-                  <SelectItem value="FEMALE">
-                    <span className="flex items-center gap-2">
-                      <FemaleGenderIcon className="h-4 w-4" /> {t.customers.petDialog.female}
-                    </span>
-                  </SelectItem>
-                  <SelectItem value="UNKNOWN">
-                    <span className="flex items-center gap-2">
-                      <UnknownGenderIcon className="h-4 w-4" /> {t.customers.petDialog.unknown}
-                    </span>
-                  </SelectItem>
+                  <SelectItem value="MALE">{t.customers.petDialog.male}</SelectItem>
+                  <SelectItem value="FEMALE">{t.customers.petDialog.female}</SelectItem>
+                  <SelectItem value="UNKNOWN">{t.customers.petDialog.unknown}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
