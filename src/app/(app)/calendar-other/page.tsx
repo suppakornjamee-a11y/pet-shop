@@ -71,7 +71,7 @@ export default async function CalendarOtherPage(props: PageProps<"/calendar-othe
     timeZone: "UTC",
   }).format(new Date(`${selectedDate}T00:00:00Z`));
   return (
-    <div className="mx-auto max-w-5xl">
+    <div className="mx-auto max-w-[1400px]">
       <div className="mb-6"><ServiceHistoryTabs kind="OTHER" active="booking" /></div>
 
       {/* ปฏิทินซ้าย · ช่วงเวลาของวันที่เลือกขวา (จอแคบเรียงบนล่าง) */}
