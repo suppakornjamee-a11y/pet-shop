@@ -12,7 +12,7 @@ export const quickPetSchema = z
   .object({
     id: z.string().optional(),
     name: z.string().trim().min(1, "กรุณากรอกชื่อสัตว์เลี้ยง"),
-    species: z.enum(["DOG", "CAT"]),
+    species: z.enum(["DOG", "CAT", "SMALL_PET"]),
     breed: z.string().trim().min(1, "กรุณากรอกพันธุ์"),
     birthDate: z.string().refine(isValidDateStr, "กรุณาเลือกวันเกิด"),
     weightKg: z.coerce.number().gt(0, "กรุณากรอกน้ำหนัก"),

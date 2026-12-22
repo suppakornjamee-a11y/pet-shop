@@ -10,6 +10,12 @@ import { roomDisplayName } from "@/lib/room-label";
 import { generateOrderCode } from "@/lib/order-code";
 import type { RoomModel, RoomCategoryModel } from "@/generated/prisma/models";
 import type { CreationChannel } from "@/generated/prisma/enums";
+import {
+  computeBoarding,
+  normalizeBoardingOptions,
+  type BoardingOptions,
+} from "@/lib/boarding-pricing";
+import { Prisma } from "@/generated/prisma/client";
 
 // ตรรกะคำนวณราคา + ตรวจสอบคิว/ห้องว่าง ใช้ร่วมกันทั้งฝั่งพนักงาน (src/app/actions/orders.ts)
 // และฝั่งลูกค้าเองผ่าน LINE LIFF (src/app/actions/liff.ts) — ห้ามแยกกฎเป็นคนละชุด
@@ -45,6 +51,10 @@ export const createOrderSchema = z.object({
   appointmentDate: z.string().optional(),
   appointmentTime: z.string().optional(),
   queueType: z.enum(["BATH", "OTHER"]).default("BATH"),
+  // คิดราคาโรงแรมตามชนิดสัตว์/น้ำหนัก + แพ็คเกจ + บริการเสริม — ส่งมาเฉพาะจากฟอร์มสร้าง/แก้ไขออเดอร์ของพนักงาน
+  // (ฝั่ง LINE LIFF ไม่ส่งมา → คิดราคาแบบเดิม ไม่เปลี่ยนพฤติกรรม)
+  useBoardingPricing: z.boolean().optional(),
+  boardingOptions: z.unknown().optional(),
 });
 
 export type OrderFormData = z.infer<typeof createOrderSchema>;
@@ -114,6 +124,19 @@ function fmtStay(d: Date): string {
   }).format(d);
 }
 
+/** จำนวนครั้งที่ลูกค้าเคยเข้าพักโรงแรม (ออเดอร์ที่มีห้อง และไม่ถูกยกเลิก) — ใช้ตรวจสิทธิ์แพ็คเกจ 5 ฟรี 1 */
+export async function countPastBoardingStays(customerId: string, excludeOrderId?: string): Promise<number> {
+  if (!customerId) return 0;
+  return prisma.order.count({
+    where: {
+      customerId,
+      roomId: { not: null },
+      status: { not: 'CANCELLED' },
+      ...(excludeOrderId ? { id: { not: excludeOrderId } } : {}),
+    },
+  });
+}
+
 /**
  * ประมวลผล + ตรวจสอบข้อมูลฟอร์มออเดอร์ทั้งหมด (ใช้ร่วมกันทั้งสร้างและแก้ไข)
  * - ถ้ามีบริการอาบน้ำ/ตัดขน (คิวส่วนกลาง) หรือไม่มีห้อง → ต้องเลือกคิวจากปฏิทิน
@@ -136,6 +159,7 @@ export async function buildOrderPlan(
       holidayLabel: string | null;
       room: NonNullable<RoomWithCategory>;
       roomUnitId: string | null;
+      boardingOptions: BoardingOptions | null;
     }
   | {
       ok: true;
@@ -150,6 +174,7 @@ export async function buildOrderPlan(
       holidaySurcharge: number;
       holidayLabel: string | null;
       roomUnitId: string | null;
+      boardingOptions: BoardingOptions | null;
     }
   | { ok: false; error: string }
 > {
@@ -246,46 +271,91 @@ export async function buildOrderPlan(
       subtotal: s.price,
     });
   }
-  if (room) {
-    const qty = nights > 0 ? nights : 1;
-    const unitLabel = nights > 0 ? `${nights} คืน` : "1 ครั้ง";
-    items.push({
-      itemType: "ROOM",
-      refId: room.id,
-      name: `${roomDisplayName(room.category.name, room.name)} (${unitLabel})`,
-      unitPrice: room.pricePerNight,
-      quantity: qty,
-      subtotal: room.pricePerNight * qty,
+  // คิดราคาโรงแรมแบบใหม่ (ชนิดสัตว์/น้ำหนัก + แบบคิดราคา + แพ็คเกจ + บริการเสริม) เฉพาะเมื่อฟอร์มพนักงานส่ง useBoardingPricing มา
+  const staffBoarding = !!room && data.useBoardingPricing && room.category.billingUnit === 'PER_NIGHT';
+  let boardingOptions: BoardingOptions | null = null;
+  if (room && staffBoarding) {
+    const stayUnits = Math.max(1, nights);
+    const opts = normalizeBoardingOptions(data.boardingOptions, stayUnits);
+    const pet = data.petId
+      ? await prisma.pet.findUnique({ where: { id: data.petId }, select: { species: true, weightKg: true, customerId: true } })
+      : null;
+    if (!pet) return { ok: false, error: 'กรุณาเลือกสัตว์เลี้ยงเพื่อคิดราคาห้องพัก' };
+    if (pet.customerId !== data.customerId) return { ok: false, error: 'สัตว์เลี้ยงที่เลือกไม่ใช่ของลูกค้ารายนี้' };
+    const pastBoardingStays = await countPastBoardingStays(data.customerId, excludeOrderId);
+    const calc = computeBoarding({
+      species: pet.species,
+      petWeightKg: pet.weightKg,
+      options: opts,
+      nannyType: data.nannyType,
+      cctvRequested: data.cctvRequested,
+      roomName: roomDisplayName(room.category.name, room.name),
+      roomId: room.id,
+      roomSurcharge: room.pricePerNight,
+      stayUnits,
+      pastBoardingStays,
     });
-    if (data.nannyType === "REGULAR") {
+    if (calc.problem === 'NO_WEIGHT_TIER') {
+      return { ok: false, error: 'กรุณาเลือกช่วงน้ำหนักของสุนัขเพื่อคิดราคาห้องพัก' };
+    }
+    if (opts.package === 'FIVE_FREE_ONE' && !calc.fiveFreeOneEligible) {
+      return { ok: false, error: 'แพ็คเกจ 5 ฟรี 1 ใช้ได้เฉพาะลูกค้าที่เข้าพักเกิน 3 ครั้งขึ้นไป' };
+    }
+    for (const line of calc.lines) {
       items.push({
-        itemType: "SERVICE",
-        refId: "nanny-regular",
-        name: `พี่เลี้ยงดูแลพิเศษ (${qty} คืน)`,
-        unitPrice: NANNY_REGULAR_RATE,
-        quantity: qty,
-        subtotal: NANNY_REGULAR_RATE * qty,
-      });
-    } else if (data.nannyType === "VIP") {
-      items.push({
-        itemType: "SERVICE",
-        refId: "nanny-vip",
-        name: `พี่เลี้ยงดูแลพิเศษ VIP (${qty} คืน)`,
-        unitPrice: NANNY_VIP_RATE,
-        quantity: qty,
-        subtotal: NANNY_VIP_RATE * qty,
+        itemType: line.itemType,
+        refId: line.refId,
+        name: line.name,
+        unitPrice: line.unitPrice,
+        quantity: line.quantity,
+        subtotal: line.subtotal,
       });
     }
-    if (data.cctvRequested) {
+    boardingOptions = {
+      ...opts,
+      weightTier: pet.species === 'DOG' ? calc.tier : null,
+      package: opts.package,
+    };
+  } else if (room) {
+      const qty = nights > 0 ? nights : 1;
+      const unitLabel = nights > 0 ? `${nights} คืน` : "1 ครั้ง";
       items.push({
-        itemType: "SERVICE",
-        refId: "cctv-room",
-        name: "ห้องกล้องวงจรปิด",
-        unitPrice: CCTV_ROOM_RATE,
-        quantity: 1,
-        subtotal: CCTV_ROOM_RATE,
+        itemType: "ROOM",
+        refId: room.id,
+        name: `${roomDisplayName(room.category.name, room.name)} (${unitLabel})`,
+        unitPrice: room.pricePerNight,
+        quantity: qty,
+        subtotal: room.pricePerNight * qty,
       });
-    }
+      if (data.nannyType === "REGULAR") {
+        items.push({
+          itemType: "SERVICE",
+          refId: "nanny-regular",
+          name: `พี่เลี้ยงดูแลพิเศษ (${qty} คืน)`,
+          unitPrice: NANNY_REGULAR_RATE,
+          quantity: qty,
+          subtotal: NANNY_REGULAR_RATE * qty,
+        });
+      } else if (data.nannyType === "VIP") {
+        items.push({
+          itemType: "SERVICE",
+          refId: "nanny-vip",
+          name: `พี่เลี้ยงดูแลพิเศษ VIP (${qty} คืน)`,
+          unitPrice: NANNY_VIP_RATE,
+          quantity: qty,
+          subtotal: NANNY_VIP_RATE * qty,
+        });
+      }
+      if (data.cctvRequested) {
+        items.push({
+          itemType: "SERVICE",
+          refId: "cctv-room",
+          name: "ห้องกล้องวงจรปิด",
+          unitPrice: CCTV_ROOM_RATE,
+          quantity: 1,
+          subtotal: CCTV_ROOM_RATE,
+        });
+      }
   }
   for (const line of data.productLines) {
     const p = products.find((x) => x.id === line.productId);
@@ -338,6 +408,7 @@ export async function buildOrderPlan(
       holidayLabel,
       room,
       roomUnitId,
+      boardingOptions,
     };
   }
   return {
@@ -353,6 +424,7 @@ export async function buildOrderPlan(
     holidayLabel,
     room: null,
     roomUnitId: null,
+    boardingOptions: null,
   };
 }
 
@@ -418,6 +490,7 @@ export async function persistOrder(
           checkOutAt: plan.checkOutAt,
           nannyType: data.nannyType,
           cctvRequested: data.cctvRequested,
+          boardingOptions: plan.boardingOptions ? (plan.boardingOptions as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
           depositAmount: plan.depositAmount,
           holidaySurcharge: plan.holidaySurcharge,
           holidayLabel: plan.holidayLabel,

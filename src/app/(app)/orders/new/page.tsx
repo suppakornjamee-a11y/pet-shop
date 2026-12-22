@@ -99,6 +99,7 @@ export default async function NewOrderPage(props: PageProps<"/orders/new">) {
         appointmentDate={hasQueueEntry ? date : undefined}
         appointmentTime={hasQueueEntry ? time : undefined}
         queueType={queueType}
+        boardingFlow={hasRoomEntry}
         initial={
           hasRoomEntry
             ? { roomId, roomUnitId: roomUnitId || undefined, checkInDate: isValidDateStr(checkIn) ? checkIn : undefined }

@@ -49,7 +49,7 @@ function UnknownGenderIcon({ className }: { className?: string }) {
 type PetForm = {
   id?: string;
   name: string;
-  species: "DOG" | "CAT";
+  species: "DOG" | "CAT" | "SMALL_PET";
   breed: string;
   gender: "MALE" | "FEMALE" | "UNKNOWN";
   birthDate: string;
@@ -484,7 +484,7 @@ export function RegisterForm({
               <Select
                 value={pet.species}
                 onValueChange={(v) => {
-                  const species = v as "DOG" | "CAT";
+                  const species = v as "DOG" | "CAT" | "SMALL_PET";
                   const chosen = fleaCatalog.find((p) => p.id === pet.fleaTickProductId);
                   if (!chosen || fitsSpecies(chosen, species)) {
                     updatePet(i, { species });
@@ -507,6 +507,11 @@ export function RegisterForm({
                       <SpeciesIcon species="CAT" className="h-4 w-4" /> {t.labels.species.CAT}
                     </span>
                   ),
+                  SMALL_PET: (
+                    <span className="flex items-center gap-2">
+                      <SpeciesIcon species="SMALL_PET" className="h-4 w-4" /> {t.labels.species.SMALL_PET}
+                    </span>
+                  ),
                 }}
                 disabled={readOnly}
               >
@@ -522,6 +527,11 @@ export function RegisterForm({
                   <SelectItem value="CAT">
                     <span className="flex items-center gap-2">
                       <SpeciesIcon species="CAT" className="h-4 w-4" /> {t.labels.species.CAT}
+                    </span>
+                  </SelectItem>
+                  <SelectItem value="SMALL_PET">
+                    <span className="flex items-center gap-2">
+                      <SpeciesIcon species="SMALL_PET" className="h-4 w-4" /> {t.labels.species.SMALL_PET}
                     </span>
                   </SelectItem>
                 </SelectContent>

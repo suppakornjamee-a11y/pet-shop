@@ -21,7 +21,7 @@ import { AliasInput } from "./alias-input";
 
 type Unit = "DAY" | "WEEK" | "MONTH";
 type Form = "CHEWABLE" | "SPOT_ON" | "COLLAR" | "OTHER";
-type Species = "DOG" | "CAT";
+type Species = "DOG" | "CAT" | "SMALL_PET";
 
 export type ManagedProduct = {
   id: string;

@@ -351,14 +351,14 @@ export function ServiceManager({ services }: { services: ServiceRow[] }) {
               <Select
                 value={form.speciesScope}
                 onValueChange={(v) => setForm({ ...form, speciesScope: v ?? "both" })}
-                items={{ both: t.settings.services.speciesBoth, ...t.labels.species }}
+                items={{ both: t.settings.services.speciesBoth, DOG: t.labels.species.DOG, CAT: t.labels.species.CAT }}
               >
                 <SelectTrigger className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="both">{t.settings.services.speciesBoth}</SelectItem>
-                  {(Object.keys(t.labels.species) as Species[]).map((sp) => (
+                  {(["DOG", "CAT"] as Species[]).map((sp) => (
                     <SelectItem key={sp} value={sp}>
                       {t.labels.species[sp]}
                     </SelectItem>

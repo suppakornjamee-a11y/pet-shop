@@ -60,6 +60,7 @@ export default async function EditOrderPage(props: PageProps<"/orders/[id]/edit"
       />
       <OrderForm
         mode="edit"
+        boardingFlow={!!order.roomId}
         orderId={order.id}
         services={services}
         rooms={rooms.map((r) => ({
@@ -83,6 +84,7 @@ export default async function EditOrderPage(props: PageProps<"/orders/[id]/edit"
             id: p.id,
             name: p.name,
             species: p.species,
+            weightKg: p.weightKg,
             vaccineComplete: p.vaccineComplete,
             lastFleaTickAt: p.lastFleaTickAt?.toISOString() ?? null,
             fleaTickMedicine: p.fleaTickMedicine,
@@ -101,6 +103,7 @@ export default async function EditOrderPage(props: PageProps<"/orders/[id]/edit"
           checkOutTime: order.checkOutAt ? toThaiTimeStr(order.checkOutAt) : undefined,
           nannyType: order.nannyType,
           cctvRequested: order.cctvRequested,
+          boardingOptions: order.boardingOptions ?? undefined,
           depositAmount: order.depositAmount,
           vaccineComplete: order.vaccineComplete,
           productQty,

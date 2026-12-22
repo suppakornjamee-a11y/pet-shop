@@ -1114,7 +1114,7 @@ const th = {
     viewPreview: "ดูตัวอย่าง",
   },
   labels: {
-    species: { DOG: "สุนัข", CAT: "แมว" } satisfies Record<Species, string>,
+    species: { DOG: "สุนัข", CAT: "แมว", SMALL_PET: "กระต่าย / สัตว์เล็ก" } satisfies Record<Species, string>,
     gender: { MALE: "เพศผู้", FEMALE: "เพศเมีย", UNKNOWN: "ไม่ระบุ" } satisfies Record<Gender, string>,
     serviceCategory: {
       BATH: "อาบน้ำ",

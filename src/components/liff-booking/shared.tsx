@@ -9,7 +9,7 @@ import { useI18n } from "@/components/i18n-provider";
 /* ---------- ชนิดข้อมูลที่หน้าจองใช้ร่วมกัน ---------- */
 
 export type Kind = "BATH" | "OTHER" | "BOARDING";
-export type Species = "DOG" | "CAT";
+export type Species = "DOG" | "CAT" | "SMALL_PET";
 export type T = ReturnType<typeof useI18n>["t"];
 
 export type Service = {

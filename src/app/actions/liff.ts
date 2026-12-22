@@ -109,7 +109,7 @@ export async function liffFindCustomerByPhone(idToken: string, phone: string) {
 export async function liffConfirmLink(
   idToken: string,
   customerId: string
-): Promise<ActionResult & { pets?: { id: string; name: string; species: "DOG" | "CAT" }[] }> {
+): Promise<ActionResult & { pets?: { id: string; name: string; species: "DOG" | "CAT" | "SMALL_PET" }[] }> {
   const identity = await verifyLiffIdToken(idToken);
   if (!identity) {
     return { ok: false, error: "เซสชัน LINE ไม่ถูกต้อง กรุณาเปิดใหม่จากแอป LINE", code: "LIFF_AUTH_EXPIRED" };

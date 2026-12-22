@@ -32,7 +32,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useTableSort, type SortDirection } from "@/components/ui/sortable-table";
 import { useTablePagination } from "@/components/ui/table-pagination";
 
-type Pet = { id: string; name: string; species: "DOG" | "CAT" };
+type Pet = { id: string; name: string; species: "DOG" | "CAT" | "SMALL_PET" };
 export type CustomerRow = {
   id: string;
   name: string;
@@ -161,6 +161,7 @@ export function CustomerTable({ initial }: { initial: CustomerRow[] }) {
             { value: "ALL", label: t.customers.filterSpeciesAll },
             { value: "DOG", label: t.labels.species.DOG },
             { value: "CAT", label: t.labels.species.CAT },
+    { value: "SMALL_PET", label: t.labels.species.SMALL_PET },
           ]}
         >
           <SelectTrigger className={pillTriggerClass} aria-label={t.customers.filterSpeciesAll}>
@@ -171,6 +172,7 @@ export function CustomerTable({ initial }: { initial: CustomerRow[] }) {
             <SelectItem value="ALL">{t.customers.filterSpeciesAll}</SelectItem>
             <SelectItem value="DOG">{t.labels.species.DOG}</SelectItem>
             <SelectItem value="CAT">{t.labels.species.CAT}</SelectItem>
+              <SelectItem value="SMALL_PET">{t.labels.species.SMALL_PET}</SelectItem>
           </SelectContent>
         </Select>
       </div>

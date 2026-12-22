@@ -24,11 +24,27 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { searchCustomers } from "@/app/actions/customers";
-import { createOrder, updateOrder, getBookedRoomUnitIdsAction } from "@/app/actions/orders";
+import { createOrder, updateOrder, getBookedRoomUnitIdsAction, getCustomerBoardingStayCountAction } from "@/app/actions/orders";
+import {
+  computeBoarding,
+  defaultBoardingOptions,
+  dogTierFromWeight,
+  normalizeBoardingOptions,
+  type BoardingOptions,
+  type DogWeightTier,
+} from "@/lib/boarding-pricing";
+import {
+  BoardingAddonsSection,
+  BoardingBillingModePicker,
+  BoardingPackagePicker,
+  BoardingWeightSection,
+  boardingText,
+} from "@/components/boarding-order-sections";
 import { formatBaht } from "@/lib/format";
 import { toThaiDateStr, addDaysThai, daysBetween, todayThaiStr } from "@/lib/slots";
 import { cn } from "@/lib/utils";
 import { roomUnitDisplayName } from "@/lib/room-label";
+import { orderItemDisplayName, translateBoardingDetail } from "@/lib/order-item-label";
 import { SpeciesIcon } from "@/components/species-icon";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -54,7 +70,7 @@ type Service = {
   name: string;
   category: string;
   group: string | null;
-  speciesScope: "DOG" | "CAT" | null;
+  speciesScope: "DOG" | "CAT" | "SMALL_PET" | null;
   defaultOn: boolean;
   price: number;
 };
@@ -84,7 +100,8 @@ type Product = {
 type Pet = {
   id: string;
   name: string;
-  species: "DOG" | "CAT";
+  species: "DOG" | "CAT" | "SMALL_PET";
+  weightKg?: number | null;
   vaccineComplete: boolean | null;
   lastFleaTickAt: string | null;
   fleaTickMedicine: string | null;
@@ -107,6 +124,8 @@ type OrderInitial = {
   checkOutTime?: string;
   nannyType?: "NONE" | "REGULAR" | "VIP";
   cctvRequested?: boolean;
+  /** ตัวเลือกคิดราคาโรงแรมที่บันทึกไว้ (แก้ไขออเดอร์) — null/undefined = ออเดอร์เก่าที่คิดราคาแบบเดิม */
+  boardingOptions?: unknown;
   depositAmount?: number;
   vaccineComplete?: boolean;
   productQty?: Record<string, number>;
@@ -336,6 +355,7 @@ export function OrderForm({
   appointmentDate,
   appointmentTime,
   queueType = "BATH",
+  boardingFlow = false,
 }: {
   services: Service[];
   rooms: Room[];
@@ -347,6 +367,8 @@ export function OrderForm({
   appointmentDate?: string;
   appointmentTime?: string;
   queueType?: "BATH" | "OTHER";
+  /** มาจากหน้าจองห้องพัก (/boarding) หรือแก้ออเดอร์ห้องพัก — ใช้รูปแบบคิดราคาโรงแรมใหม่ */
+  boardingFlow?: boolean;
 }) {
   const { t, locale } = useI18n();
   const router = useRouter();
@@ -398,6 +420,43 @@ export function OrderForm({
     initial?.nannyType ?? "NONE"
   );
   const [cctvRequested, setCctvRequested] = useState(initial?.cctvRequested ?? false);
+
+  // ---------- คิดราคาโรงแรมแบบใหม่ (เฉพาะงานห้องพักจากหน้าพนักงาน) ----------
+  const bt = boardingText(locale);
+  const useNewBoarding = boardingFlow && !isBathQueueBooking;
+  const [boardingOpts, setBoardingOpts] = useState<BoardingOptions>(() => {
+    const ci = initial?.checkInDate || todayStr();
+    const initRoom = rooms.find((r) => r.id === initial?.roomId);
+    const co =
+      initial?.checkOutDate ||
+      (initRoom?.billingUnit === "PER_VISIT" ? ci : addDaysThai(ci, 1));
+    const units = Math.max(1, daysBetween(ci, co));
+    if (initial?.boardingOptions) return normalizeBoardingOptions(initial.boardingOptions, units);
+    const base = defaultBoardingOptions(units);
+    // แก้ไขออเดอร์เก่า (ก่อนมีระบบนี้): คงราคาเดิมของกล้องวงจรปิดที่คิดครั้งเดียว ฿100
+    if (isEdit && initial?.roomId) return { ...base, cctvNights: 1 };
+    return base;
+  });
+  // จำนวนคืน/วันที่เปลี่ยน → ปรับจำนวนคืนของพี่เลี้ยง/กล้องที่ยังเป็นค่าเริ่มต้นตามจำนวนเดิมให้ตามไปด้วย
+  const prevStayUnitsRef = useRef<number | null>(null);
+  const patchBoarding = (patch: Partial<BoardingOptions>) => setBoardingOpts((prev) => ({ ...prev, ...patch }));
+  const selectedPet = customer?.pets.find((p) => p.id === petId) ?? null;
+  const autoTier = selectedPet?.species === "DOG" ? dogTierFromWeight(selectedPet.weightKg ?? null) : null;
+  const [stayCounts, setStayCounts] = useState<Record<string, number>>({});
+  const customerIdForStays = customer?.id ?? "";
+  useEffect(() => {
+    if (!useNewBoarding || !customerIdForStays) return;
+    let cancelled = false;
+    getCustomerBoardingStayCountAction(customerIdForStays, isEdit ? orderId : undefined)
+      .then((n) => {
+        if (!cancelled) setStayCounts((prev) => ({ ...prev, [customerIdForStays]: n }));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [useNewBoarding, customerIdForStays, isEdit, orderId]);
+  const pastBoardingStays = stayCounts[customerIdForStays] ?? 0;
   const [vaccineComplete, setVaccineComplete] = useState(initial?.vaccineComplete ?? false);
   const [productQty, setProductQty] = useState<Record<string, number>>(
     initial?.productQty ?? {}
@@ -423,6 +482,40 @@ export function OrderForm({
     return [...map.values()];
   }, [rooms]);
 
+
+  const boardingActive = useNewBoarding && !!selectedRoom && selectedRoom.billingUnit === "PER_NIGHT";
+  const stayUnitsForBoarding = Math.max(1, nights);
+  const effectiveBoardingOpts: BoardingOptions = {
+    ...boardingOpts,
+    weightTier: selectedPet?.species === "DOG" ? (boardingOpts.weightTier ?? autoTier) : null,
+  };
+  const boardingCalc =
+    boardingActive && selectedRoom
+      ? computeBoarding({
+          species: selectedPet?.species ?? null,
+          petWeightKg: selectedPet?.weightKg ?? null,
+          options: effectiveBoardingOpts,
+          nannyType,
+          cctvRequested,
+          roomName: selectedRoom.name,
+          roomId: selectedRoom.id,
+          roomSurcharge: selectedRoom.pricePerNight,
+          stayUnits: stayUnitsForBoarding,
+          pastBoardingStays,
+        })
+      : null;
+
+  useEffect(() => {
+    const units = Math.max(1, nights);
+    const prev = prevStayUnitsRef.current;
+    prevStayUnitsRef.current = units;
+    if (prev == null || prev === units) return;
+    setBoardingOpts((cur) => ({
+      ...cur,
+      nannyNights: cur.nannyNights === prev ? units : cur.nannyNights,
+      cctvNights: cur.cctvNights === prev ? units : cur.cctvNights,
+    }));
+  }, [nights]);
   const nannyFee = !selectedRoom
     ? 0
     : nannyType === "REGULAR"
@@ -432,13 +525,14 @@ export function OrderForm({
         : 0;
   const cctvFee = selectedRoom && cctvRequested ? CCTV_ROOM_RATE : 0;
 
-  const total = useMemo(() => {
+  const total = (() => {
     let sum = 0;
     for (const s of services) if (serviceIds.has(s.id)) sum += s.price;
-    if (selectedRoom) sum += selectedRoom.pricePerNight * (nights > 0 ? nights : 1);
+    if (boardingCalc) sum += boardingCalc.total;
+    else if (selectedRoom) sum += selectedRoom.pricePerNight * (nights > 0 ? nights : 1);
     for (const p of products) sum += (productQty[p.id] ?? 0) * p.price;
-    return sum + nannyFee + cctvFee;
-  }, [services, serviceIds, selectedRoom, nights, products, productQty, nannyFee, cctvFee]);
+    return boardingCalc ? sum : sum + nannyFee + cctvFee;
+  })();
 
   // นโยบายมัดจำ: ห้องพัก/บริการอื่นๆ ไม่มีมัดจำ (จ่ายเต็มจำนวนเสมอ) — จองอาบน้ำบังคับมัดจำ 300 ต่อออเดอร์เสมอ
   const depositAmount = isBathQueueBooking && !selectedRoom ? Math.min(BATH_DEPOSIT_AMOUNT, total) : 0;
@@ -449,9 +543,13 @@ export function OrderForm({
   for (const id of serviceIds) {
     if (services.some((s) => s.id === id)) activeSummaryKeys.push(`service:${id}`);
   }
-  if (selectedRoom) activeSummaryKeys.push("room");
-  if (nannyFee > 0) activeSummaryKeys.push("nanny");
-  if (cctvFee > 0) activeSummaryKeys.push("cctv");
+  if (boardingCalc) {
+    for (const l of boardingCalc.lines) activeSummaryKeys.push("bl:" + l.key);
+  } else {
+    if (selectedRoom) activeSummaryKeys.push("room");
+    if (nannyFee > 0) activeSummaryKeys.push("nanny");
+    if (cctvFee > 0) activeSummaryKeys.push("cctv");
+  }
   for (const p of products) {
     if ((productQty[p.id] ?? 0) > 0) activeSummaryKeys.push(`product:${p.id}`);
   }
@@ -500,6 +598,8 @@ export function OrderForm({
 
   function prefillFromPet(pet?: Pet) {
     if (!pet) return;
+    // เปลี่ยนสัตว์เลี้ยง → เลือกช่วงน้ำหนักอัตโนมัติใหม่จากน้ำหนักของตัวนั้น
+    setBoardingOpts((prev) => ({ ...prev, weightTier: null }));
     setVaccineComplete(pet.vaccineComplete ?? false);
     // จองอาบน้ำ: รายการที่รวมอยู่แล้ว (ไถเท้า/ไถท้อง/ไถก้น/บีบต่อม/เช็ดหู) ติ๊กให้อัตโนมัติตามชนิดสัตว์ — ถอนออกเองได้ภายหลัง
     if (isBathQueueBooking) {
@@ -631,6 +731,8 @@ export function OrderForm({
     } else if (key === "cctv") {
       setCctvRequested(false);
       setSelectionOrder((prev) => prev.filter((k) => k !== "cctv"));
+    } else if (key.startsWith("bl:")) {
+      removeBoardingLine(key.slice(3));
     } else if (key.startsWith("service:")) {
       const id = key.slice("service:".length);
       setServiceIds((prev) => {
@@ -647,6 +749,31 @@ export function OrderForm({
         return copy;
       });
       setSelectionOrder((prev) => prev.filter((k) => k !== key));
+    }
+  }
+
+
+  function removeBoardingLine(k: string) {
+    if (k === "room") {
+      setRoomId("");
+      setNannyType("NONE");
+      setCctvRequested(false);
+    } else if (k === "package") {
+      patchBoarding({ package: "NONE" });
+    } else if (k === "nanny") {
+      setNannyType("NONE");
+    } else if (k === "cctv") {
+      setCctvRequested(false);
+    } else if (k.startsWith("med:")) {
+      const i = Number(k.slice(4));
+      patchBoarding({ medications: boardingOpts.medications.filter((_, idx) => idx !== i) });
+    } else if (k === "brush") {
+      patchBoarding({ brushing: { ...boardingOpts.brushing, enabled: false } });
+    } else if (k === "face") {
+      patchBoarding({ faceWash: { ...boardingOpts.faceWash, enabled: false } });
+    } else if (k.startsWith("other:")) {
+      const i = Number(k.slice(6));
+      patchBoarding({ others: boardingOpts.others.filter((_, idx) => idx !== i) });
     }
   }
 
@@ -730,6 +857,14 @@ export function OrderForm({
       toast.error(t.orders.form.selectCustomerError);
       return;
     }
+    if (boardingCalc?.problem === "NO_PET") {
+      toast.error(bt.selectPetFirst);
+      return;
+    }
+    if (boardingCalc?.problem === "NO_WEIGHT_TIER") {
+      toast.error(bt.noWeightWarning);
+      return;
+    }
     const productLines = Object.entries(productQty)
       .filter(([, q]) => q > 0)
       .map(([productId, quantity]) => ({ productId, quantity }));
@@ -745,6 +880,8 @@ export function OrderForm({
       checkOutTime: roomId ? checkOutTime : undefined,
       nannyType: roomId ? nannyType : "NONE",
       cctvRequested: roomId ? cctvRequested : false,
+      useBoardingPricing: boardingActive,
+      boardingOptions: boardingActive ? effectiveBoardingOpts : undefined,
       depositAmount,
       vaccineComplete: roomId ? vaccineComplete : false,
       serviceIds: [...serviceIds],
@@ -939,12 +1076,33 @@ export function OrderForm({
           </CardContent>
         </Card>
 
+
+        {/* 2. น้ำหนัก — เฉพาะงานห้องพัก */}
+        {useNewBoarding && (
+          <BoardingWeightSection
+            locale={locale}
+            pet={
+              selectedPet
+                ? {
+                    id: selectedPet.id,
+                    name: selectedPet.name,
+                    species: selectedPet.species,
+                    weightKg: selectedPet.weightKg ?? null,
+                  }
+                : null
+            }
+            tier={effectiveBoardingOpts.weightTier}
+            autoTier={autoTier}
+            onTierChange={(tier: DogWeightTier) => patchBoarding({ weightTier: tier })}
+          />
+        )}
+
         {/* 2. ห้องพัก / คอก / พื้นที่ — จองอาบน้ำไม่มีห้องพัก */}
         {!isBathQueueBooking && (
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
-              <BedDouble className="h-4 w-4" /> {t.orders.form.step2Title}
+              <BedDouble className="h-4 w-4" /> {useNewBoarding ? bt.roomTitle : t.orders.form.step2Title}
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -1148,6 +1306,58 @@ export function OrderForm({
                   />
                 </div>
 
+
+                {boardingActive && selectedRoom && (
+                  <>
+                    <BoardingBillingModePicker
+                      locale={locale}
+                      mode={boardingOpts.billingMode}
+                      hours={boardingOpts.hours}
+                      onModeChange={(m) => patchBoarding({ billingMode: m })}
+                      onHoursChange={(h) => patchBoarding({ hours: h })}
+                    />
+                    {boardingCalc && (
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-dashed border-primary/30 bg-primary/5 px-4 py-2 text-xs">
+                        {boardingCalc.problem ? (
+                          <span className="font-medium text-amber-600 dark:text-amber-400">
+                            {boardingCalc.problem === "NO_PET" ? bt.selectPetFirst : bt.pricePending}
+                          </span>
+                        ) : (
+                          <>
+                            <span className="text-muted-foreground">{bt.base}</span>
+                            <span className="font-semibold tabular-nums">{formatBaht(boardingCalc.baseRate)}</span>
+                            {boardingCalc.surcharge > 0 && (
+                              <>
+                                <span className="text-muted-foreground">+</span>
+                                <span className="text-muted-foreground">
+                                  {bt.roomSurcharge} {shortRoomSummaryName(selectedRoom.name, locale)}
+                                </span>
+                                <span className="font-semibold tabular-nums">{formatBaht(boardingCalc.surcharge)}</span>
+                              </>
+                            )}
+                            <span className="text-muted-foreground">=</span>
+                            <span className="font-bold text-primary tabular-nums">
+                              {formatBaht(boardingCalc.effectiveRate)}
+                              {bt.perUnit(boardingOpts.billingMode)}
+                            </span>
+                          </>
+                        )}
+                      </div>
+                    )}
+                    <BoardingPackagePicker
+                      locale={locale}
+                      value={boardingOpts.package}
+                      onChange={(p) => patchBoarding({ package: p })}
+                      pastStays={pastBoardingStays}
+                      fiveEligible={(boardingCalc?.fiveFreeOneEligible ?? pastBoardingStays > 3)}
+                      overnight={boardingOpts.billingMode === "OVERNIGHT"}
+                      nights={stayUnitsForBoarding}
+                      freeUnits={boardingCalc?.freeUnits ?? 0}
+                    />
+                  </>
+                )}
+
+                {!boardingActive && (<>
                 <div className="space-y-1.5">
                   <Label className="text-xs">{t.orders.form.nannyCheckbox}</Label>
                   <div className="grid grid-cols-3 gap-2">
@@ -1203,11 +1413,39 @@ export function OrderForm({
                   <Video className="h-4 w-4 text-muted-foreground" />
                   {t.orders.form.cctvCheckbox} ({formatBaht(CCTV_ROOM_RATE)})
                 </label>
+                </>)}
               </>
             )}
           </CardContent>
         </Card>
         )}
+
+        {/* 4. บริการเสริม — เฉพาะงานห้องพักที่เลือกห้องแล้ว */}
+        {boardingActive && (
+          <BoardingAddonsSection
+            locale={locale}
+            nannyType={nannyType}
+            onNannyChange={(opt) => {
+              setNannyType(opt);
+              setSelectionOrder((prev) => {
+                if (opt === "NONE") return prev.filter((k) => k !== "nanny");
+                return prev.includes("nanny") ? prev : [...prev, "nanny"];
+              });
+            }}
+            cctvRequested={cctvRequested}
+            onCctvChange={(checked) => {
+              setCctvRequested(checked);
+              setSelectionOrder((prev) => {
+                if (!checked) return prev.filter((k) => k !== "cctv");
+                return prev.includes("cctv") ? prev : [...prev, "cctv"];
+              });
+            }}
+            options={boardingOpts}
+            onOptionsChange={patchBoarding}
+            defaultUnits={stayUnitsForBoarding}
+          />
+        )}
+
 
         {/* 3. บริการ (จองอาบน้ำไม่มีขั้นห้องพัก จึงเลื่อนเป็นข้อ 2) */}
         <Card>
@@ -1215,7 +1453,9 @@ export function OrderForm({
             <CardTitle className="text-base">
               {isBathQueueBooking
                 ? t.orders.form.step3Title.replace(/^3\./, "2.")
-                : t.orders.form.step3Title}
+                : useNewBoarding
+                  ? bt.servicesTitle
+                  : t.orders.form.step3Title}
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -1315,6 +1555,30 @@ export function OrderForm({
           <CardContent className="space-y-3">
             <div className="space-y-1.5 text-sm">
               {primarySummaryKeys.map((key) => {
+                if (key.startsWith("bl:") && boardingCalc) {
+                  const line = boardingCalc.lines.find((l) => "bl:" + l.key === key);
+                  if (!line) return null;
+                  return (
+                    <div key={key} className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className={cn("leading-snug", line.subtotal < 0 ? "text-primary" : "text-muted-foreground")}>
+                          {orderItemDisplayName(line.name, locale)}
+                        </div>
+                        {line.detail && (
+                          <div className="mt-0.5 text-xs text-muted-foreground/80 tabular-nums">
+                            {locale === "en" ? translateBoardingDetail(line.detail) : line.detail}
+                          </div>
+                        )}
+                      </div>
+                      <span className="flex shrink-0 items-center gap-1.5">
+                        <span className={cn("tabular-nums", line.subtotal < 0 && "text-primary")}>
+                          {line.subtotal < 0 ? "-" + formatBaht(-line.subtotal) : formatBaht(line.subtotal)}
+                        </span>
+                        {renderRemoveButton(key)}
+                      </span>
+                    </div>
+                  );
+                }
                 if (key.startsWith("service:")) {
                   const id = key.slice("service:".length);
                   const s = services.find((x) => x.id === id);

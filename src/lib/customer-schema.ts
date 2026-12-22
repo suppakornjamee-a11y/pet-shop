@@ -3,7 +3,7 @@ import { isValidDateStr, toThaiDateStr } from "@/lib/slots";
 
 export const petSchema = z.object({
   name: z.string().min(1, "กรุณากรอกชื่อสัตว์เลี้ยง"),
-  species: z.enum(["DOG", "CAT"]),
+  species: z.enum(["DOG", "CAT", "SMALL_PET"]),
   breed: z.string().optional(),
   gender: z.enum(["MALE", "FEMALE", "UNKNOWN"]).default("UNKNOWN"),
   birthDate: z.string().optional(),

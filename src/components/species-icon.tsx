@@ -4,7 +4,7 @@ export function SpeciesIcon({ species, className }: { species: Species; classNam
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
-      src={`/images/icons/${species === "CAT" ? "cat" : "dog"}.png`}
+      src={`/images/icons/${species === "CAT" ? "cat" : species === "SMALL_PET" ? "cafe-pet" : "dog"}.png`}
       alt=""
       className={className}
     />

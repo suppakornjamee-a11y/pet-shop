@@ -26,6 +26,7 @@ enum GroomerLevel {
 enum Species {
   DOG
   CAT
+  SMALL_PET // กระต่าย / สัตว์เล็ก
 }
 
 enum Gender {
@@ -517,6 +518,7 @@ model Order {
   nights           Int             @default(0)
   nannyType        NannyType       @default(NONE) // พี่เลี้ยงดูแลพิเศษ (ปกติ/VIP)
   cctvRequested    Boolean         @default(false) // เลือกห้องกล้องวงจรปิด (+100)
+  boardingOptions  Json? // ตัวเลือกคิดราคาโรงแรมจากหน้าสร้างออเดอร์ของพนักงาน (ช่วงน้ำหนัก/แบบคิดราคา/แพ็คเกจ/บริการเสริม) — null = คิดราคาแบบเดิม
   depositAmount    Int             @default(0) // มัดจำ (0 = ไม่มีมัดจำ จ่ายเต็มยอด)
   vaccineComplete  Boolean         @default(false) // วัคซีนครบ (ณ ตอนจองนี้)
   lastFleaTickAt   DateTime? // วันที่หยอด/กินยาเห็บหมัดล่าสุด (ณ ตอนจองนี้)

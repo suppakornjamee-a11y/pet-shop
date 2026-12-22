@@ -208,7 +208,7 @@ export async function searchCustomers(query: string) {
 export type CustomerFilter = {
   query?: string;
   createdVia?: "ALL" | "STAFF" | "LIFF";
-  species?: "ALL" | "DOG" | "CAT";
+  species?: "ALL" | "DOG" | "CAT" | "SMALL_PET";
 };
 
 /** รายชื่อลูกค้าสำหรับตารางหน้าประวัติลูกค้า — ค้นหาได้ทั้งชื่อเจ้าของ/ชื่อเล่น/เบอร์โทร/ชื่อสัตว์เลี้ยง

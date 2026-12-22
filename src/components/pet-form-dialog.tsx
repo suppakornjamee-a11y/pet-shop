@@ -29,7 +29,7 @@ import { SpeciesIcon } from "@/components/species-icon";
 
 const emptyForm = {
   name: "",
-  species: "DOG" as "DOG" | "CAT",
+  species: "DOG" as "DOG" | "CAT" | "SMALL_PET",
   gender: "UNKNOWN" as "MALE" | "FEMALE" | "UNKNOWN",
   breed: "",
   color: "",
@@ -85,7 +85,7 @@ export function PetFormDialog({
             <Label>{t.customers.petDialog.speciesLabel}</Label>
             <Select
               value={form.species}
-              onValueChange={(v) => setForm({ ...form, species: v as "DOG" | "CAT" })}
+              onValueChange={(v) => setForm({ ...form, species: v as "DOG" | "CAT" | "SMALL_PET" })}
               items={{
                 DOG: (
                   <span className="flex items-center gap-2">
@@ -95,6 +95,11 @@ export function PetFormDialog({
                 CAT: (
                   <span className="flex items-center gap-2">
                     <SpeciesIcon species="CAT" className="h-4 w-4" /> {t.customers.petDialog.cat}
+                  </span>
+                ),
+                SMALL_PET: (
+                  <span className="flex items-center gap-2">
+                    <SpeciesIcon species="SMALL_PET" className="h-4 w-4" /> {t.labels.species.SMALL_PET}
                   </span>
                 ),
               }}
@@ -111,6 +116,11 @@ export function PetFormDialog({
                 <SelectItem value="CAT">
                   <span className="flex items-center gap-2">
                     <SpeciesIcon species="CAT" className="h-4 w-4" /> {t.customers.petDialog.cat}
+                  </span>
+                </SelectItem>
+                <SelectItem value="SMALL_PET">
+                  <span className="flex items-center gap-2">
+                    <SpeciesIcon species="SMALL_PET" className="h-4 w-4" /> {t.labels.species.SMALL_PET}
                   </span>
                 </SelectItem>
               </SelectContent>

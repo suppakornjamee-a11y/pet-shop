@@ -48,7 +48,7 @@ export type BookingRequestView = {
     orderCode: string;
     isCurrent: boolean;
     petName: string | null;
-    species: "DOG" | "CAT" | null;
+    species: "DOG" | "CAT" | "SMALL_PET" | null;
     summary: string;
     when: string;
     total: number;

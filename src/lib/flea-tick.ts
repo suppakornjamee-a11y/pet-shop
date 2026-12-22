@@ -15,7 +15,7 @@ import { addDaysThai, toThaiDateStr } from "@/lib/slots";
 export const REQUIRE_VERIFIED_PRODUCTS = false;
 
 export type DurationUnit = "DAY" | "WEEK" | "MONTH";
-export type Species = "DOG" | "CAT";
+export type Species = "DOG" | "CAT" | "SMALL_PET";
 
 export type FleaTickProductInfo = {
   id: string;

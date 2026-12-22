@@ -5,6 +5,7 @@ import { localizeActionResult } from "@/lib/server-messages";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
+import { Prisma } from "@/generated/prisma/client";
 import { requireUser } from "@/lib/auth-helpers";
 import { buildPromptPayPayload } from "@/lib/promptpay";
 import { sendLinePush, buildLiffDeepLink } from "@/lib/line";
@@ -14,6 +15,7 @@ import { formatBaht, formatDateLong, formatDateTime, formatTime } from "@/lib/fo
 import { roomDisplayName, roomUnitDisplayName } from "@/lib/room-label";
 import { getOrderKind, isOrderFullyPaid, canCheckoutOrder, canStartOrder, isBeforeServiceDay } from "@/lib/order-kind";
 import { buildOrderPlan, createOrderSchema, persistOrder, petFleaTickSnapshot } from "@/lib/order-plan";
+import { countPastBoardingStays } from "@/lib/order-plan";
 import { lockAndCheckRoomUnit, getBookedRoomUnitIds } from "@/lib/room-availability";
 import { buildSlotDate, isValidDateStr, isValidTimeStr } from "@/lib/slots";
 import { REQUEST_PAYMENT_TTL_MS, syncBookingRequestForOrder, syncBookingRequestStatus } from "@/lib/booking-request";
@@ -180,6 +182,7 @@ export async function updateOrderImpl(orderId: string, input: unknown): Promise<
         checkOutAt: plan.checkOutAt,
         nannyType: data.nannyType,
         cctvRequested: data.cctvRequested,
+        boardingOptions: plan.boardingOptions ? (plan.boardingOptions as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
         depositAmount: plan.depositAmount,
         holidaySurcharge: plan.holidaySurcharge,
         holidayLabel: plan.holidayLabel,
@@ -1254,4 +1257,14 @@ export async function getBookedRoomUnitIdsActionImpl(
 
 export async function getBookedRoomUnitIdsAction(roomId: string, checkInDate: string, checkInTime: string, checkOutDate: string, checkOutTime: string, excludeOrderId?: string): Promise<string[]> {
   return localizeActionResult(await getBookedRoomUnitIdsActionImpl(roomId, checkInDate, checkInTime, checkOutDate, checkOutTime, excludeOrderId));
+}
+
+/** จำนวนครั้งที่ลูกค้าเคยเข้าพักโรงแรม — ใช้แสดง/ตรวจสิทธิ์แพ็คเกจ 5 ฟรี 1 ในฟอร์มสร้างออเดอร์ */
+export async function getCustomerBoardingStayCountAction(
+  customerId: string,
+  excludeOrderId?: string
+): Promise<number> {
+  await requireUser();
+  if (!customerId) return 0;
+  return countPastBoardingStays(customerId, excludeOrderId);
 }

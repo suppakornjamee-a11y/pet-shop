@@ -1099,7 +1099,7 @@ const en: Dictionary = {
     viewPreview: "View preview",
   },
   labels: {
-    species: { DOG: "Dog", CAT: "Cat" },
+    species: { DOG: "Dog", CAT: "Cat", SMALL_PET: "Rabbit / Small Pets" },
     gender: { MALE: "Male", FEMALE: "Female", UNKNOWN: "Unknown" },
     serviceCategory: {
       BATH: "Bath",
