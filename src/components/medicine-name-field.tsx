@@ -90,16 +90,25 @@ export function MedicineNameField({
   }
 
   if (selected) {
+    const compact = inputClassName === "";
     return (
       <div
         className={cn(
-          "flex min-h-11 items-center justify-between gap-2 rounded-xl border border-input bg-card py-1.5 pl-3 pr-1.5 text-sm",
-          inputClassName === "" && "min-h-8 rounded-lg"
+          "flex items-center justify-between gap-2 border border-input text-sm",
+          compact
+            ? "h-8 rounded-lg bg-transparent pl-2.5 pr-1 dark:bg-input/30"
+            : "h-11 rounded-xl bg-card pl-3 pr-1.5"
         )}
       >
         <span className="min-w-0 truncate font-medium">{selected.name}</span>
         {!readOnly && (
-          <Button type="button" variant="ghost" size="sm" className="h-8 shrink-0 px-2.5 text-xs" onClick={clear}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className={cn("shrink-0 text-xs", compact ? "h-6 px-2" : "h-8 px-2.5")}
+            onClick={clear}
+          >
             {t.fleaTick.change}
           </Button>
         )}

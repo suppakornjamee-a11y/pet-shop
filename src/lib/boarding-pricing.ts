@@ -100,6 +100,8 @@ export type MedicationRow = { enabled: boolean; days: number; note: string };
 export type BrushingAddon = { enabled: boolean; price: 50 | 100; times: number; note: string };
 export type FaceWashAddon = { enabled: boolean; times: number; note: string };
 export type OtherAddonRow = { enabled: boolean; name: string; price: number; qty: number; note: string };
+/** สัตว์เลี้ยงตัวที่ 2 ขึ้นไปที่เข้าพักในห้องเดียวกัน (ตัวแรกเก็บใน Order.petId ตามเดิม) */
+export type BoardingExtraPet = { petId: string; weightTier: DogWeightTier | null };
 
 export type BoardingOptions = {
   billingMode: BoardingBillingMode;
@@ -108,10 +110,12 @@ export type BoardingOptions = {
   package: BoardingPackage;
   nannyNights: number;
   cctvNights: number;
+  cctvNote: string;
   medications: MedicationRow[];
   brushing: BrushingAddon;
   faceWash: FaceWashAddon;
   others: OtherAddonRow[];
+  extraPets: BoardingExtraPet[];
 };
 
 export function defaultBoardingOptions(stayUnits = 1): BoardingOptions {
@@ -123,10 +127,12 @@ export function defaultBoardingOptions(stayUnits = 1): BoardingOptions {
     package: "NONE",
     nannyNights: n,
     cctvNights: n,
+    cctvNote: "",
     medications: [],
     brushing: { enabled: false, price: 50, times: 1, note: "" },
     faceWash: { enabled: false, times: 1, note: "" },
     others: [],
+    extraPets: [],
   };
 }
 
@@ -153,6 +159,7 @@ export function normalizeBoardingOptions(raw: unknown, stayUnits = 1): BoardingO
     package: pkg === "FIVE_FREE_ONE" || pkg === "NINE_FREE_ONE" ? pkg : "NONE",
     nannyNights: toInt(o.nannyNights, d.nannyNights, 1),
     cctvNights: toInt(o.cctvNights, d.cctvNights, 1),
+    cctvNote: toStr(o.cctvNote),
     medications: Array.isArray(o.medications)
       ? o.medications.slice(0, 20).map((m) => {
           const r = (m ?? {}) as Record<string, unknown>;
@@ -182,7 +189,33 @@ export function normalizeBoardingOptions(raw: unknown, stayUnits = 1): BoardingO
           };
         })
       : [],
+    extraPets: Array.isArray(o.extraPets)
+      ? o.extraPets.slice(0, 10).flatMap((m) => {
+          const r = (m ?? {}) as Record<string, unknown>;
+          const petId = typeof r.petId === "string" ? r.petId.trim() : "";
+          return petId ? [{ petId, weightTier: isDogWeightTier(r.weightTier) ? r.weightTier : null }] : [];
+        })
+      : [],
   };
+}
+
+/** "เรทน้ำหนัก" ของสัตว์เลี้ยง 1 ตัว ใช้เช็คว่าสัตว์หลายตัวอยู่เรทเดียวกันไหม (แชร์แพ็คเกจได้เฉพาะเรทเดียวกัน) */
+export function boardingRateKey(
+  species: PetSpecies,
+  weightKg: number | null | undefined,
+  weightTier: DogWeightTier | null | undefined
+): string | null {
+  if (species === "CAT") return "CAT";
+  if (species === "SMALL_PET") return "SMALL_PET";
+  const tier = weightTier ?? dogTierFromWeight(weightKg);
+  return tier ? "DOG:" + tier : null;
+}
+
+/** ทุกตัวอยู่เรทเดียวกันไหม — ถ้ามีตัวไหนยังไม่รู้เรท (สุนัขยังไม่ระบุน้ำหนัก) ถือว่ายังแชร์ไม่ได้ */
+export function sameBoardingRateTier(keys: (string | null)[]): boolean {
+  if (keys.length <= 1) return true;
+  if (keys.some((k) => !k)) return false;
+  return keys.every((k) => k === keys[0]);
 }
 
 export type BoardingLine = {
@@ -312,7 +345,7 @@ export function computeBoarding(input: BoardingCalcInput): BoardingCalcResult {
       key: "cctv",
       refId: "cctv-room",
       itemType: "SERVICE",
-      name: "กล้องวงจรปิด (" + n + " คืน)",
+      name: "กล้องวงจรปิด (" + n + " คืน)" + (options.cctvNote.trim() ? " - " + options.cctvNote.trim() : ""),
       unitPrice: CCTV_RATE,
       quantity: n,
       subtotal: CCTV_RATE * n,

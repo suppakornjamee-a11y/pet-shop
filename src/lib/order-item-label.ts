@@ -18,8 +18,8 @@ export function orderItemDisplayName(name: string, locale: Locale | string): str
   // รายการคิดราคาโรงแรมแบบใหม่ (ชนิดสัตว์/น้ำหนัก + แพ็คเกจ + บริการเสริม)
   const pkg = name.match(/^แพ็คเกจ (5 ฟรี 1|9 ฟรี 1) \(ฟรี (\d+) คืน\)$/);
   if (pkg) return "Package " + (pkg[1] === "5 ฟรี 1" ? "5+1 free" : "9+1 free") + " (" + nightsText(Number(pkg[2])) + " free)";
-  const cctv = name.match(/^กล้องวงจรปิด \((\d+) คืน\)$/);
-  if (cctv) return "CCTV (" + nightsText(Number(cctv[1])) + ")";
+  const cctv = name.match(/^กล้องวงจรปิด \((\d+) คืน\)(.*)$/);
+  if (cctv) return "CCTV (" + nightsText(Number(cctv[1])) + ")" + cctv[2];
   const unit = (n: string, one: string, many: string) => n + " " + (n === "1" ? one : many);
   const med = name.match(/^ป้อนยา \((\d+) วัน\)(.*)$/);
   if (med) return "Medication (" + unit(med[1], "day", "days") + ")" + med[2];

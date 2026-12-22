@@ -31,7 +31,10 @@ import {
   detectBoardingStay,
   dogTierFromWeight,
   normalizeBoardingOptions,
+  boardingRateKey,
+  sameBoardingRateTier,
   type BoardingOptions,
+  type BoardingExtraPet,
   type DogWeightTier,
 } from "@/lib/boarding-pricing";
 import {
@@ -391,7 +394,7 @@ function BadgeTimeField({
         aria-label={ariaLabel}
         aria-haspopup="dialog"
         onClick={openPicker}
-        className="inline-flex w-auto shrink-0 cursor-pointer items-center rounded-md border-0 bg-transparent px-0.5 text-[13px] font-semibold tabular-nums whitespace-nowrap transition-colors outline-none hover:bg-[#FFEBF2] focus-visible:ring-2 focus-visible:ring-[#E0457B]/25 dark:bg-transparent dark:hover:bg-primary/10"
+        className="inline-flex w-auto shrink-0 cursor-pointer items-center rounded-md border-0 bg-transparent px-0.5 text-[16px] font-semibold tabular-nums whitespace-nowrap transition-colors outline-none hover:bg-[#FFEBF2] focus-visible:ring-2 focus-visible:ring-[#E0457B]/25 dark:bg-transparent dark:hover:bg-primary/10"
       >
         <span>{formatBadgeTime(value)}</span>
       </button>
@@ -498,6 +501,8 @@ export function OrderForm({
   const selectedPet = customer?.pets.find((p) => p.id === petId) ?? null;
   const autoTier = selectedPet?.species === "DOG" ? dogTierFromWeight(selectedPet.weightKg ?? null) : null;
   const [stayCounts, setStayCounts] = useState<Record<string, number>>({});
+  // แท็บสัตว์เลี้ยง (ตัวที่ 1 = petId ของออเดอร์, ตัวที่ 2 ขึ้นไป = boardingOpts.extraPets) — แชร์ห้องเดียวกัน
+  const [activePetTab, setActivePetTab] = useState(0);
   const customerIdForStays = customer?.id ?? "";
   useEffect(() => {
     if (!useNewBoarding || !customerIdForStays) return;
@@ -568,6 +573,54 @@ export function OrderForm({
           pastBoardingStays,
         })
       : null;
+
+  // ---- สัตว์เลี้ยงหลายตัวในห้องเดียวกัน (เฉพาะหน้าสร้างออเดอร์ห้องพักแบบใหม่) ----
+  const extraPets: BoardingExtraPet[] = useNewBoarding ? boardingOpts.extraPets : [];
+  const petTabIds = [petId, ...extraPets.map((e) => e.petId)];
+  const petTab = Math.min(activePetTab, petTabIds.length - 1);
+  const activeTabPetId = petTabIds[petTab] ?? "";
+  const activeTabPet = customer?.pets.find((p) => p.id === activeTabPetId) ?? null;
+  const petRateKeyOf = (id: string, override: DogWeightTier | null) => {
+    const p = customer?.pets.find((x) => x.id === id);
+    return p ? boardingRateKey(p.species, p.weightKg ?? null, override) : null;
+  };
+  const packageShareBlocked =
+    extraPets.length > 0 &&
+    !!petId &&
+    !sameBoardingRateTier([
+      petRateKeyOf(petId, effectiveBoardingOpts.weightTier),
+      ...extraPets.map((e) => petRateKeyOf(e.petId, e.weightTier)),
+    ]);
+  const tabPetAutoTier = activeTabPet?.species === "DOG" ? dogTierFromWeight(activeTabPet.weightKg ?? null) : null;
+  const tabPetTier =
+    activeTabPet?.species !== "DOG"
+      ? null
+      : petTab === 0
+        ? effectiveBoardingOpts.weightTier
+        : (extraPets[petTab - 1]?.weightTier ?? tabPetAutoTier);
+  const remainingPets = customer ? customer.pets.filter((p) => !petTabIds.includes(p.id)) : [];
+  const setExtraPets = (next: BoardingExtraPet[]) => patchBoarding({ extraPets: next });
+  const addPetTab = () => {
+    const next = remainingPets[0];
+    if (!next) return;
+    setExtraPets([...extraPets, { petId: next.id, weightTier: null }]);
+    setActivePetTab(extraPets.length + 1);
+  };
+  const removePetTab = (idx: number) => {
+    if (idx <= 0) return;
+    setExtraPets(extraPets.filter((_, i) => i !== idx - 1));
+    setActivePetTab((cur) => (cur >= idx ? Math.max(0, cur - 1) : cur));
+  };
+  const onPetTabSelect = (id: string) => {
+    if (id !== activeTabPetId && petTabIds.includes(id)) return;
+    if (petTab === 0) {
+      onPetChange(id);
+      return;
+    }
+    setExtraPets(extraPets.map((e, i) => (i === petTab - 1 ? { petId: id, weightTier: null } : e)));
+  };
+  const petTabLabel = (n: number) =>
+    locale === "en" ? "Pet #" + n : n === 1 ? "สัตว์เลี้ยง ตัวที่ 1" : "สัตว์เลี้ยงตัวที่ " + n;
 
   useEffect(() => {
     const units = Math.max(1, nights);
@@ -681,6 +734,8 @@ export function OrderForm({
 
   function pickCustomer(c: CustomerWithPets) {
     setCustomer(c);
+    setActivePetTab(0);
+    setBoardingOpts((prev) => (prev.extraPets.length ? { ...prev, extraPets: [] } : prev));
     const firstPet = c.pets[0];
     setPetId(firstPet?.id ?? "");
     prefillFromPet(firstPet);
@@ -934,6 +989,10 @@ export function OrderForm({
       toast.error(bt.noWeightWarning);
       return;
     }
+    if (packageShareBlocked && boardingOpts.package !== "NONE") {
+      toast.error(bt.packageShareBlocked);
+      return;
+    }
     const productLines = Object.entries(productQty)
       .filter(([, q]) => q > 0)
       .map(([productId, quantity]) => ({ productId, quantity }));
@@ -1065,7 +1124,11 @@ export function OrderForm({
                   </div>
                 </div>
                 {!isEdit && (
-                  <Button variant="ghost" size="sm" onClick={() => setCustomer(null)}>
+                  <Button variant="ghost" size="sm" onClick={() => {
+                    setCustomer(null);
+                    setActivePetTab(0);
+                    setBoardingOpts((prev) => (prev.extraPets.length ? { ...prev, extraPets: [] } : prev));
+                  }}>
                     <X /> {t.orders.form.changeCustomer}
                   </Button>
                 )}
@@ -1112,32 +1175,80 @@ export function OrderForm({
               </div>
             )}
 
+            {customer && customer.pets.length > 0 && useNewBoarding && (
+              <div className="mt-4 flex flex-wrap items-center gap-2" role="tablist" aria-label={t.orders.form.petLabel}>
+                {petTabIds.map((id, idx) => {
+                  const active = idx === petTab;
+                  return (
+                    <span
+                      key={idx}
+                      className={cn(
+                        "inline-flex h-9 items-center rounded-xl border text-sm transition-colors",
+                        active
+                          ? "border-[#E0457B] bg-[#FFF3F7] font-semibold text-[#E0457B] dark:border-primary dark:bg-primary/10 dark:text-primary"
+                          : "border-[#F3D5E1] bg-white font-medium text-gray-700 hover:bg-[#FFF8FA] dark:border-border dark:bg-background dark:text-foreground"
+                      )}
+                    >
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        onClick={() => setActivePetTab(idx)}
+                        className={cn("h-full rounded-xl px-3.5 outline-none focus-visible:ring-2 focus-visible:ring-[#E0457B]/30", idx > 0 && "pr-1.5")}
+                      >
+                        {petTabLabel(idx + 1)}
+                      </button>
+                      {idx > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => removePetTab(idx)}
+                          aria-label={(locale === "en" ? "Remove " : "ลบ") + petTabLabel(idx + 1)}
+                          title={(locale === "en" ? "Remove " : "ลบ") + petTabLabel(idx + 1)}
+                          className="mr-1.5 inline-flex h-5 w-5 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-[#FFEBF2] hover:text-[#C84B7A] dark:hover:bg-primary/15"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      )}
+                    </span>
+                  );
+                })}
+                {remainingPets.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={addPetTab}
+                    aria-label={locale === "en" ? "Add pet" : "เพิ่มสัตว์เลี้ยง"}
+                    title={locale === "en" ? "Add pet" : "เพิ่มสัตว์เลี้ยง"}
+                    className="ml-auto inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#E0457B] text-[#E0457B] transition-colors outline-none hover:bg-[#FFF3F7] focus-visible:ring-2 focus-visible:ring-[#E0457B]/30 dark:border-primary dark:text-primary dark:hover:bg-primary/10"
+                  >
+                    <Plus className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
+            )}
+
             {customer && customer.pets.length > 0 && (
-              <div className="mt-4 space-y-2">
-                <Label>{t.orders.form.petLabel}</Label>
+              <div className={cn("mt-4 space-y-2", useNewBoarding && "mt-3")}>
+                {!useNewBoarding && <Label>{t.orders.form.petLabel}</Label>}
                 <Select
-                  value={petId}
-                  onValueChange={(v) => onPetChange(v ?? "")}
+                  value={useNewBoarding ? activeTabPetId : petId}
+                  onValueChange={(v) => (useNewBoarding ? onPetTabSelect(v ?? "") : onPetChange(v ?? ""))}
                   items={customer.pets.map((p) => ({
                     value: p.id,
-                    label: (
-                      <span className="flex items-center gap-1.5">
-                        <SpeciesIcon species={p.species} className="h-4 w-4" /> {p.name}
-                      </span>
-                    ),
+                    label: p.name,
                   }))}
                 >
                   <SelectTrigger className="w-full">
                     <SelectValue placeholder={t.orders.form.selectPet} />
                   </SelectTrigger>
                   <SelectContent>
-                    {customer.pets.map((p) => (
-                      <SelectItem key={p.id} value={p.id}>
-                        <span className="flex items-center gap-1.5">
-                          <SpeciesIcon species={p.species} className="h-4 w-4" /> {p.name}
-                        </span>
-                      </SelectItem>
-                    ))}
+                    {customer.pets.map((p) => {
+                      const alreadyPicked = useNewBoarding && p.id !== activeTabPetId && petTabIds.includes(p.id);
+                      return (
+                        <SelectItem key={p.id} value={p.id} disabled={alreadyPicked}>
+                          {p.name}
+                        </SelectItem>
+                      );
+                    })}
                   </SelectContent>
                 </Select>
               </div>
@@ -1151,18 +1262,22 @@ export function OrderForm({
           <BoardingWeightSection
             locale={locale}
             pet={
-              selectedPet
+              activeTabPet
                 ? {
-                    id: selectedPet.id,
-                    name: selectedPet.name,
-                    species: selectedPet.species,
-                    weightKg: selectedPet.weightKg ?? null,
+                    id: activeTabPet.id,
+                    name: activeTabPet.name,
+                    species: activeTabPet.species,
+                    weightKg: activeTabPet.weightKg ?? null,
                   }
                 : null
             }
-            tier={effectiveBoardingOpts.weightTier}
-            autoTier={autoTier}
-            onTierChange={(tier: DogWeightTier) => patchBoarding({ weightTier: tier })}
+            tier={tabPetTier}
+            autoTier={tabPetAutoTier}
+            onTierChange={(tier: DogWeightTier) =>
+              petTab === 0
+                ? patchBoarding({ weightTier: tier })
+                : setExtraPets(extraPets.map((e, i) => (i === petTab - 1 ? { ...e, weightTier: tier } : e)))
+            }
           />
         )}
 
@@ -1337,16 +1452,16 @@ export function OrderForm({
                   <div
                     className={cn(
                       "flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2",
-                      useNewBoarding && "flex-1 gap-x-3 sm:flex-nowrap"
+                      useNewBoarding && "flex-1 gap-x-2 gap-y-2 sm:flex-nowrap"
                     )}
                   >
-                    <span className="flex shrink-0 items-center gap-2.5">
+                    <span className="flex shrink-0 items-center gap-1.5">
                       {isPerVisit ? (
-                        <Sun className="h-6 w-6 shrink-0 text-[#C84B7A]" strokeWidth={1.75} aria-hidden="true" />
+                        <Sun className="h-5 w-5 shrink-0 text-[#C84B7A]" strokeWidth={1.75} aria-hidden="true" />
                       ) : (
-                        <BedDouble className="h-6 w-6 shrink-0 text-[#C84B7A]" strokeWidth={1.75} aria-hidden="true" />
+                        <BedDouble className="h-5 w-5 shrink-0 text-[#C84B7A]" strokeWidth={1.75} aria-hidden="true" />
                       )}
-                      <span className="text-[15px] font-bold whitespace-nowrap text-gray-900 tabular-nums dark:text-foreground">
+                      <span className="text-[13.5px] font-bold whitespace-nowrap text-gray-900 tabular-nums dark:text-foreground">
                         {isPerVisit
                           ? `1 ${t.orders.form.perVisitUnit}`
                           : boardingActive && detectedStay?.ok
@@ -1362,51 +1477,55 @@ export function OrderForm({
                     </span>
                     <span aria-hidden="true" className="hidden h-7 w-px shrink-0 bg-[#F2C3D4] sm:block" />
                     {useNewBoarding ? (
-                      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 sm:flex-nowrap">
-                        <div className="flex h-9 min-w-0 flex-1 items-center justify-center gap-1 rounded-full border border-[#F6CBDA] bg-white px-3 shadow-[0_1px_2px_rgba(200,75,122,0.08)] transition-colors focus-within:border-[#E0457B] focus-within:ring-3 focus-within:ring-[#E0457B]/15 dark:border-primary/30 dark:bg-background">
-                          <span aria-hidden="true" className="mr-1 hidden shrink-0 text-[11px] font-medium text-[#C84B7A] @min-[720px]:inline dark:text-primary">
+                      <div className="grid min-w-0 flex-1 grid-cols-1 items-center gap-2 sm:grid-cols-[1fr_auto_1fr]">
+                        <div className="flex h-11 w-full items-center justify-between gap-2 rounded-full border border-[#F6CBDA] bg-white px-4 shadow-[0_1px_2px_rgba(200,75,122,0.08)] transition-colors focus-within:border-[#E0457B] focus-within:ring-3 focus-within:ring-[#E0457B]/15 dark:border-primary/30 dark:bg-background">
+                          <span aria-hidden="true" className="shrink-0 text-[14px] font-medium text-[#C84B7A] dark:text-primary">
                             {t.orders.form.checkInLabel}
                           </span>
-                          <ThaiDatePicker
-                            className="h-full w-auto shrink-0 cursor-pointer rounded-md border-0 bg-transparent px-0.5 text-[13px] font-semibold tabular-nums whitespace-nowrap hover:bg-[#FFEBF2] focus-visible:ring-2 focus-visible:ring-[#E0457B]/25 dark:bg-transparent dark:hover:bg-primary/10"
-                            aria-label={t.orders.form.checkInLabel}
-                            value={checkInDate}
-                            clearable={false}
-                            onChange={(v) => v && onCheckInDateChange(v)}
-                            triggerContent={<span>{formatStayDateShort(checkInDate, locale)}</span>}
-                          />
-                          <span aria-hidden="true" className="text-[13px] text-[#C84B7A]/60 dark:text-primary/60">·</span>
-                          <BadgeTimeField
-                            ariaLabel={t.orders.form.checkInLabel}
-                            value={checkInTime}
-                            onChange={setCheckInTime}
-                          />
+                          <span className="flex items-center gap-1.5">
+                            <ThaiDatePicker
+                              className="h-full w-auto shrink-0 cursor-pointer rounded-md border-0 bg-transparent px-0.5 text-[16px] font-semibold tabular-nums whitespace-nowrap hover:bg-[#FFEBF2] focus-visible:ring-2 focus-visible:ring-[#E0457B]/25 dark:bg-transparent dark:hover:bg-primary/10"
+                              aria-label={t.orders.form.checkInLabel}
+                              value={checkInDate}
+                              clearable={false}
+                              onChange={(v) => v && onCheckInDateChange(v)}
+                              triggerContent={<span>{formatStayDateShort(checkInDate, locale)}</span>}
+                            />
+                            <span aria-hidden="true" className="text-[15px] text-[#C84B7A]/60 dark:text-primary/60">·</span>
+                            <BadgeTimeField
+                              ariaLabel={t.orders.form.checkInLabel}
+                              value={checkInTime}
+                              onChange={setCheckInTime}
+                            />
+                          </span>
                         </div>
                         <ArrowRight
-                          className="h-4 w-4 shrink-0 text-[#C84B7A] dark:text-primary"
+                          className="hidden h-4 w-4 shrink-0 text-[#C84B7A] sm:block dark:text-primary"
                           strokeWidth={2}
                           aria-hidden="true"
                         />
-                        <div className="flex h-9 min-w-0 flex-1 items-center justify-center gap-1 rounded-full border border-[#F6CBDA] bg-white px-3 shadow-[0_1px_2px_rgba(200,75,122,0.08)] transition-colors focus-within:border-[#E0457B] focus-within:ring-3 focus-within:ring-[#E0457B]/15 dark:border-primary/30 dark:bg-background">
-                          <span aria-hidden="true" className="mr-1 hidden shrink-0 text-[11px] font-medium text-[#C84B7A] @min-[720px]:inline dark:text-primary">
+                        <div className="flex h-11 w-full items-center justify-between gap-2 rounded-full border border-[#F6CBDA] bg-white px-4 shadow-[0_1px_2px_rgba(200,75,122,0.08)] transition-colors focus-within:border-[#E0457B] focus-within:ring-3 focus-within:ring-[#E0457B]/15 dark:border-primary/30 dark:bg-background">
+                          <span aria-hidden="true" className="shrink-0 text-[14px] font-medium text-[#C84B7A] dark:text-primary">
                             {t.orders.form.checkOutLabel}
                           </span>
-                          <ThaiDatePicker
-                            className="h-full w-auto shrink-0 cursor-pointer rounded-md border-0 bg-transparent px-0.5 text-[13px] font-semibold tabular-nums whitespace-nowrap hover:bg-[#FFEBF2] focus-visible:ring-2 focus-visible:ring-[#E0457B]/25 disabled:pointer-events-none disabled:opacity-100 dark:bg-transparent dark:hover:bg-primary/10"
-                            aria-label={t.orders.form.checkOutLabel}
-                            value={checkOutDate}
-                            min={checkInDate}
-                            disabled={isPerVisit}
-                            clearable={false}
-                            onChange={(v) => v && setCheckOutDate(v)}
-                            triggerContent={<span>{formatStayDateShort(checkOutDate, locale)}</span>}
-                          />
-                          <span aria-hidden="true" className="text-[13px] text-[#C84B7A]/60 dark:text-primary/60">·</span>
-                          <BadgeTimeField
-                            ariaLabel={t.orders.form.checkOutLabel}
-                            value={checkOutTime}
-                            onChange={setCheckOutTime}
-                          />
+                          <span className="flex items-center gap-1.5">
+                            <ThaiDatePicker
+                              className="h-full w-auto shrink-0 cursor-pointer rounded-md border-0 bg-transparent px-0.5 text-[16px] font-semibold tabular-nums whitespace-nowrap hover:bg-[#FFEBF2] focus-visible:ring-2 focus-visible:ring-[#E0457B]/25 disabled:pointer-events-none disabled:opacity-100 dark:bg-transparent dark:hover:bg-primary/10"
+                              aria-label={t.orders.form.checkOutLabel}
+                              value={checkOutDate}
+                              min={checkInDate}
+                              disabled={isPerVisit}
+                              clearable={false}
+                              onChange={(v) => v && setCheckOutDate(v)}
+                              triggerContent={<span>{formatStayDateShort(checkOutDate, locale)}</span>}
+                            />
+                            <span aria-hidden="true" className="text-[15px] text-[#C84B7A]/60 dark:text-primary/60">·</span>
+                            <BadgeTimeField
+                              ariaLabel={t.orders.form.checkOutLabel}
+                              value={checkOutTime}
+                              onChange={setCheckOutTime}
+                            />
+                          </span>
                         </div>
                       </div>
                     ) : (
@@ -1442,7 +1561,7 @@ export function OrderForm({
                   </div>
                   <PawPrint
                     className={cn(
-                      "h-7 w-7 shrink-0 rotate-12 fill-[#F5B7CC] text-[#F5B7CC]",
+                      "h-5 w-5 shrink-0 rotate-12 fill-[#F5B7CC] text-[#F5B7CC]",
                       useNewBoarding && "hidden 2xl:block"
                     )}
                     strokeWidth={1.5}
@@ -1502,6 +1621,7 @@ export function OrderForm({
                       overnight={detectedMode === "OVERNIGHT"}
                       nights={stayUnitsForBoarding}
                       freeUnits={boardingCalc?.freeUnits ?? 0}
+                      shareBlocked={packageShareBlocked}
                     />
                   </>
                 )}
@@ -1675,7 +1795,7 @@ export function OrderForm({
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
-                <ShoppingBag className="h-4 w-4" /> {t.orders.form.step4Title}
+                {!useNewBoarding && <ShoppingBag className="h-4 w-4" />} {useNewBoarding ? (locale === "en" ? "6. Additional" : "6. เพิ่มเติม") : t.orders.form.step4Title}
               </CardTitle>
             </CardHeader>
             <CardContent>

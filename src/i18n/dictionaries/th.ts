@@ -525,7 +525,7 @@ const th = {
       fleaTickMedicineNameLabel: "ชื่อของยากำจัดเห็บหมัดที่ใช้",
       fleaMedicinePlaceholder: "ชื่อยา เช่น Nexgard Spectra",
       step4Title: "4. สินค้า / ขนม (เพิ่มเติม)",
-      productSearch: "ค้นหาสินค้า / ขนม แล้วกดเพื่อเพิ่ม...",
+      productSearch: "ค้นหาสินค้าอื่นๆ",
       productNoMatch: "ไม่พบสินค้าที่ค้นหา",
       productSelected: (n: number) => `เลือกแล้ว ${n} รายการ`,
       remainingStock: (qty: number, unit: string) => `เหลือ ${qty} ${unit}`,

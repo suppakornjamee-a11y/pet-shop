@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { allergyText } from "@/lib/pet-notes";
+import { normalizeBoardingOptions } from "@/lib/boarding-pricing";
 import { requireUser } from "@/lib/auth-helpers";
 import { formatBaht, formatDate, formatDateTime } from "@/lib/format";
 import { roomUnitDisplayName } from "@/lib/room-label";
@@ -114,6 +115,16 @@ export default async function OrderDetailPage(props: PageProps<"/orders/[id]">) 
   ]);
 
   if (!order) notFound();
+
+  // สัตว์เลี้ยงตัวที่ 2 ขึ้นไปที่แชร์ห้องเดียวกัน (เก็บไว้ใน boardingOptions.extraPets)
+  const extraPetIds = normalizeBoardingOptions(order.boardingOptions).extraPets.map((e) => e.petId);
+  const extraPets =
+    order.boardingOptions && extraPetIds.length > 0
+      ? await prisma.pet.findMany({
+          where: { id: { in: extraPetIds } },
+          select: { id: true, name: true, species: true },
+        })
+      : [];
 
   const extraChargesTotal = order.extraCharges.reduce((sum, c) => sum + c.amount, 0);
   const isShopOrder = order.orderType === "SHOP";
@@ -543,6 +554,21 @@ export default async function OrderDetailPage(props: PageProps<"/orders/[id]">) 
                               <span className="text-xs font-normal text-rose-600">({allergyText(order.pet.allergies)})</span>
                             )}
                           </div>
+                          {extraPets.length > 0 && (
+                            <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                              <span className="text-xs font-light text-foreground/80">
+                                {locale === "en" ? "Sharing room with" : "พักห้องเดียวกันกับ"}
+                              </span>
+                              {extraPetIds.map((id) => {
+                                const ep = extraPets.find((x) => x.id === id);
+                                return ep ? (
+                                  <span key={id} className="flex items-center gap-1.5 font-medium">
+                                    <SpeciesIcon species={ep.species} className="h-4 w-4" /> {ep.name}
+                                  </span>
+                                ) : null;
+                              })}
+                            </div>
+                          )}
                           {/* ข้อมูลที่ลูกค้ากรอกจากหน้าจอง LINE — น้ำหนัก / ข้อควรระวังระหว่างกรูมมิ่ง / โรคประจำตัว */}
                           <dl className="mt-2 space-y-1 text-xs">
                             {order.pet.weightKg ? (

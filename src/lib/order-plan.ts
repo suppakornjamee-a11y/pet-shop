@@ -14,7 +14,11 @@ import {
   computeBoarding,
   detectBoardingStay,
   normalizeBoardingOptions,
+  boardingRateKey,
+  sameBoardingRateTier,
+  dogTierFromWeight,
   type BoardingOptions,
+  type BoardingExtraPet,
 } from "@/lib/boarding-pricing";
 import { Prisma } from "@/generated/prisma/client";
 
@@ -313,6 +317,33 @@ export async function buildOrderPlan(
     if (opts.package === 'FIVE_FREE_ONE' && !calc.fiveFreeOneEligible) {
       return { ok: false, error: 'แพ็คเกจ 5 ฟรี 1 ใช้ได้เฉพาะลูกค้าที่เข้าพักเกิน 3 ครั้งขึ้นไป' };
     }
+    // สัตว์เลี้ยงตัวที่ 2 ขึ้นไปที่แชร์ห้องเดียวกัน (เก็บใน boardingOptions.extraPets — ไม่ต้องแก้ schema)
+    const extraPets: BoardingExtraPet[] = [];
+    const seenPetIds = new Set<string>([data.petId!]);
+    for (const ep of opts.extraPets) {
+      if (seenPetIds.has(ep.petId)) continue;
+      seenPetIds.add(ep.petId);
+      extraPets.push({ ...ep });
+    }
+    const rateKeys: (string | null)[] = [
+      boardingRateKey(pet.species, pet.weightKg, pet.species === 'DOG' ? calc.tier : null),
+    ];
+    if (extraPets.length > 0) {
+      const extraRows = await prisma.pet.findMany({
+        where: { id: { in: extraPets.map((e) => e.petId) }, customerId: data.customerId },
+        select: { id: true, species: true, weightKg: true },
+      });
+      for (let i = 0; i < extraPets.length; i++) {
+        const row = extraRows.find((x) => x.id === extraPets[i].petId);
+        if (!row) return { ok: false, error: 'สัตว์เลี้ยงที่เลือกไม่ใช่ของลูกค้ารายนี้' };
+        if (row.species !== 'DOG') extraPets[i].weightTier = null;
+        else if (!extraPets[i].weightTier) extraPets[i].weightTier = dogTierFromWeight(row.weightKg);
+        rateKeys.push(boardingRateKey(row.species, row.weightKg, extraPets[i].weightTier));
+      }
+    }
+    if (extraPets.length > 0 && opts.package !== 'NONE' && !sameBoardingRateTier(rateKeys)) {
+      return { ok: false, error: 'สัตว์เลี้ยงต้องอยู่ในช่วงน้ำหนักเดียวกันจึงจะใช้แพ็คเกจร่วมกันได้' };
+    }
     for (const line of calc.lines) {
       items.push({
         itemType: line.itemType,
@@ -327,6 +358,7 @@ export async function buildOrderPlan(
       ...opts,
       weightTier: pet.species === 'DOG' ? calc.tier : null,
       package: opts.package,
+      extraPets,
     };
   } else if (room) {
       const qty = nights > 0 ? nights : 1;

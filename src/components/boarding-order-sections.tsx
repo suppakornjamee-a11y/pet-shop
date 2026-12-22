@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Plus, Minus, Trash2, Gift, Check, X } from "lucide-react";
+import { Plus, Minus, Trash2, Gift, Check, X, Info, Heart } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatBaht } from "@/lib/format";
 import { Input } from "@/components/ui/input";
@@ -76,6 +76,10 @@ export function boardingText(locale: string) {
     freeNights: (n: number) => (en ? n + " free night(s)" : "ฟรี " + n + " คืน"),
     clearPackage: en ? "No package" : "ไม่ใช้แพ็คเกจ",
     nanny: en ? "Special Nanny" : "พี่เลี้ยงดูแลพิเศษ",
+    nannySub: en ? "Dedicated care throughout the stay" : "ดูแลใกล้ชิดตลอดการเข้าพัก",
+    nannyNoneShort: en ? "None" : "ไม่มี",
+    nannyRegularShort: en ? "Nanny" : "พี่เลี้ยง",
+    nannyVipShort: "VIP",
     none: en ? "No Nanny" : "ไม่มีพี่เลี้ยง",
     regular: en ? "Add Nanny" : "เพิ่มพี่เลี้ยง",
     vip: en ? "Add Nanny VIP" : "เพิ่มพี่เลี้ยง VIP",
@@ -113,6 +117,45 @@ export function boardingText(locale: string) {
     faceWashPrice: en ? "฿100/time" : "฿100/ครั้ง",
     addMedRow: en ? "Add medication" : "เพิ่มรายการยา",
     priceBaht: en ? "Price (฿)" : "ราคา (฿)",
+    pkgInfo: en ? "Package details" : "รายละเอียดแพ็คเกจ",
+    pkg9InfoTitle: en ? "Package 9 + 1 free" : "แพ็กเกจ 9 ฟรี 1",
+    pkg9Info: en
+      ? [
+          "Can be purchased from the very first stay",
+          "Equivalent to a 10% discount",
+          "Can be shared when pets are in the same weight range",
+          "Coupon is valid for 6 months",
+          "Stay 9 times/nights and get 1 more time/night free",
+        ]
+      : [
+          "ซื้อได้ตั้งแต่เข้าพักครั้งแรก",
+          "เทียบเท่ากับส่วนลด 10%",
+          "ใช้ร่วมกันได้ หากอยู่ในช่วงน้ำหนักเดียวกัน",
+          "คูปองมีอายุการใช้งาน 6 เดือน",
+          "เข้าพัก 9 ครั้ง/คืน รับฟรีทันทีอีก 1 ครั้ง/คืน",
+        ],
+    pkg5InfoTitle: en ? "Package 5 + 1 free" : "แพ็กเกจ 5 ฟรี 1",
+    pkg5Info: en
+      ? [
+          "Sold only to customers who have stayed 3 times or more",
+          "Equivalent to a ~17% discount",
+          "Can be shared when pets are in the same weight range",
+          "Coupon is valid for 6 months",
+          "Stay 5 times/nights and get 1 more time/night free",
+        ]
+      : [
+          "จำกัดการขายเฉพาะลูกค้าที่เคยพัก 3 ครั้งขึ้นไป",
+          "เทียบเท่ากับส่วนลด ~17%",
+          "ใช้ร่วมกันได้ หากอยู่ในช่วงน้ำหนักเดียวกัน",
+          "คูปองมีอายุการใช้งาน 6 เดือน",
+          "เข้าพัก 5 ครั้ง/คืน รับฟรีทันทีอีก 1 ครั้ง/คืน",
+        ],
+    pkgInfoFootnote: en
+      ? "*You must choose when purchasing whether this package is for Daycare or Overnight"
+      : "*จำเป็นต้องเลือกตั้งแต่ขั้นตอนการซื้อว่าแพ็กเกจนี้จะใช้สำหรับ Daycare หรือ Overnight",
+    packageShareBlocked: en
+      ? "Pets must be in the same weight range to share a package"
+      : "สัตว์เลี้ยงต้องอยู่ในช่วงน้ำหนักเดียวกันจึงจะใช้แพ็คเกจร่วมกันได้",
   };
 }
 
@@ -148,7 +191,7 @@ function NumInput({
         const n = Math.floor(Number(e.target.value));
         onChange(Number.isFinite(n) ? Math.max(min, n) : min);
       }}
-      className={cn("h-8 w-16 px-2 text-center tabular-nums", className)}
+      className={cn("h-8 w-16 px-2 text-center tabular-nums [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none", className)}
     />
   );
 }
@@ -180,7 +223,7 @@ export function BoardingWeightSection({
           <>
             {pet.species === "DOG" && (
               <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-                <span className="font-medium text-foreground">{locale === "en" ? pet.name : `คุณ${pet.name}`}</span>
+                <span className="font-medium text-foreground">{pet.name}</span>
                 <span>{t.petWeight(pet.weightKg)}</span>
               </div>
             )}
@@ -229,8 +272,8 @@ export function BoardingPackagePicker({
   pastStays,
   fiveEligible,
   overnight,
-  nights,
   freeUnits,
+  shareBlocked = false,
 }: {
   locale: string;
   value: BoardingPackage;
@@ -240,15 +283,12 @@ export function BoardingPackagePicker({
   overnight: boolean;
   nights: number;
   freeUnits: number;
+  /** สัตว์เลี้ยงหลายตัวอยู่คนละช่วงน้ำหนัก → ใช้แพ็คเกจร่วมกันไม่ได้ */
+  shareBlocked?: boolean;
 }) {
   const t = boardingText(locale);
-  const fiveDisabled = !fiveEligible || !overnight;
-  const nineDisabled = !overnight;
-  const hint = (p: BoardingPackage) => {
-    if (value !== p) return null;
-    if (freeUnits > 0) return <span className="text-primary">{t.freeNights(freeUnits)}</span>;
-    return <span>{p === "FIVE_FREE_ONE" ? t.pkg5NeedNights : t.pkg9NeedNights}</span>;
-  };
+  const fiveDisabled = !fiveEligible || !overnight || shareBlocked;
+  const nineDisabled = !overnight || shareBlocked;
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
@@ -270,61 +310,115 @@ export function BoardingPackagePicker({
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1">
-          <button
-            type="button"
-            disabled={fiveDisabled}
-            onClick={() => onChange(value === "FIVE_FREE_ONE" ? "NONE" : "FIVE_FREE_ONE")}
-            aria-pressed={value === "FIVE_FREE_ONE"}
+          <div
             className={cn(
-              "flex w-full items-center gap-2.5 rounded-xl border px-4 py-2.5 text-left text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50",
-              value === "FIVE_FREE_ONE" ? pillOn : pillOff
+              "flex w-full items-center rounded-xl border text-sm transition-colors",
+              fiveDisabled ? "border-border/60 bg-muted/30" : (value === "FIVE_FREE_ONE" ? pillOn : pillOff)
             )}
           >
-            <span
-              className={cn(
-                "flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2",
-                value === "FIVE_FREE_ONE" ? "border-primary" : "border-muted-foreground/50"
-              )}
+            <button
+              type="button"
+              disabled={fiveDisabled}
+              onClick={() => onChange(value === "FIVE_FREE_ONE" ? "NONE" : "FIVE_FREE_ONE")}
+              aria-pressed={value === "FIVE_FREE_ONE"}
+              className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl py-2.5 pl-4 pr-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-[#E0457B]/30 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {value === "FIVE_FREE_ONE" && <span className="h-2 w-2 rounded-full bg-primary" />}
-            </span>
-            <span className="font-semibold">{t.pkg5}</span>
-          </button>
-          <p className="px-1 text-[11px] text-red-500 dark:text-red-400">
-            {t.pkg5Note}{" "}
-            {!fiveEligible && <span className="text-muted-foreground">· {t.pkg5Locked}</span>}
-            {fiveEligible && !overnight && <span className="text-muted-foreground">· {t.pkgNeedsOvernight}</span>}
-            {hint("FIVE_FREE_ONE")}
-          </p>
+              <span
+                className={cn(
+                  "flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2",
+                  value === "FIVE_FREE_ONE" ? "border-primary" : "border-muted-foreground/50"
+                )}
+              >
+                {value === "FIVE_FREE_ONE" && <span className="h-2 w-2 rounded-full bg-primary" />}
+              </span>
+              <span className="font-semibold">{t.pkg5}</span>
+            </button>
+            <PackageInfoTip title={t.pkg5InfoTitle} items={t.pkg5Info} footnote={t.pkgInfoFootnote} label={t.pkgInfo} align="left" />
+          </div>
         </div>
         <div className="space-y-1">
-          <button
-            type="button"
-            disabled={nineDisabled}
-            onClick={() => onChange(value === "NINE_FREE_ONE" ? "NONE" : "NINE_FREE_ONE")}
-            aria-pressed={value === "NINE_FREE_ONE"}
+          <div
             className={cn(
-              "flex w-full items-center gap-2.5 rounded-xl border px-4 py-2.5 text-left text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50",
-              value === "NINE_FREE_ONE" ? pillOn : pillOff
+              "flex w-full items-center rounded-xl border text-sm transition-colors",
+              nineDisabled ? "border-border/60 bg-muted/30" : (value === "NINE_FREE_ONE" ? pillOn : pillOff)
             )}
           >
-            <span
-              className={cn(
-                "flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2",
-                value === "NINE_FREE_ONE" ? "border-primary" : "border-muted-foreground/50"
-              )}
+            <button
+              type="button"
+              disabled={nineDisabled}
+              onClick={() => onChange(value === "NINE_FREE_ONE" ? "NONE" : "NINE_FREE_ONE")}
+              aria-pressed={value === "NINE_FREE_ONE"}
+              className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl py-2.5 pl-4 pr-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-[#E0457B]/30 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {value === "NINE_FREE_ONE" && <span className="h-2 w-2 rounded-full bg-primary" />}
-            </span>
-            <span className="font-semibold">{t.pkg9}</span>
-          </button>
-          <p className="px-1 text-[11px] text-muted-foreground">
-            {!overnight ? t.pkgNeedsOvernight : null} {hint("NINE_FREE_ONE")}
-            {overnight && nights > 0 ? null : null}
-          </p>
+              <span
+                className={cn(
+                  "flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2",
+                  value === "NINE_FREE_ONE" ? "border-primary" : "border-muted-foreground/50"
+                )}
+              >
+                {value === "NINE_FREE_ONE" && <span className="h-2 w-2 rounded-full bg-primary" />}
+              </span>
+              <span className="font-semibold">{t.pkg9}</span>
+            </button>
+            <PackageInfoTip title={t.pkg9InfoTitle} items={t.pkg9Info} footnote={t.pkgInfoFootnote} label={t.pkgInfo} align="right" />
+          </div>
         </div>
       </div>
+      {shareBlocked && (
+        <p className="px-1 text-[11px] font-medium text-amber-600 dark:text-amber-400" role="alert">
+          {t.packageShareBlocked}
+        </p>
+      )}
     </div>
+  );
+}
+
+/** ปุ่มวงกลม ⓘ ในแพ็คเกจ — เอาเมาส์ชี้หรือโฟกัสแล้วแสดงรายละเอียดแพ็คเกจ (กดแล้วไม่เปลี่ยนการเลือกแพ็คเกจ) */
+function PackageInfoTip({
+  title,
+  items,
+  footnote,
+  label,
+  align,
+}: {
+  title: string;
+  items: string[];
+  footnote: string;
+  label: string;
+  align: "left" | "right";
+}) {
+  return (
+    <span className="group/pkginfo relative mr-3 inline-flex shrink-0">
+      <button
+        type="button"
+        aria-label={label + ": " + title}
+        onClick={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+        }}
+        className="inline-flex h-5 w-5 items-center justify-center rounded-full text-[#C84B7A] outline-none transition-colors hover:bg-[#FFEBF2] focus-visible:ring-2 focus-visible:ring-[#E0457B]/30 dark:text-primary dark:hover:bg-primary/15"
+      >
+        <Info className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden="true" />
+      </button>
+      <span
+        role="tooltip"
+        className={cn(
+          "pointer-events-none invisible absolute bottom-full z-50 mb-2 w-72 max-w-[80vw] rounded-xl border border-[#F6CBDA] bg-white p-3 text-left text-xs font-normal text-gray-700 opacity-0 shadow-[0_8px_24px_rgba(200,75,122,0.16)] transition-opacity group-hover/pkginfo:visible group-hover/pkginfo:opacity-100 group-focus-within/pkginfo:visible group-focus-within/pkginfo:opacity-100 dark:border-border dark:bg-popover dark:text-popover-foreground",
+          align === "right" ? "right-0" : "left-0 sm:left-auto sm:right-0"
+        )}
+      >
+        <span className="mb-1.5 block text-sm font-semibold text-[#C84B7A] dark:text-primary">{title}</span>
+        <span className="block space-y-1">
+          {items.map((line) => (
+            <span key={line} className="flex gap-1.5">
+              <span aria-hidden="true" className="text-[#E0457B] dark:text-primary">•</span>
+              <span>{line}</span>
+            </span>
+          ))}
+        </span>
+        <span className="mt-2 block text-[11px] text-muted-foreground">{footnote}</span>
+      </span>
+    </span>
   );
 }
 
@@ -537,11 +631,22 @@ export function BoardingAddonsSection({
       </CardHeader>
       <CardContent className="space-y-4">
         {/* พี่เลี้ยงดูแลพิเศษ */}
-        <div className="space-y-2.5">
+        <div className="rounded-2xl border border-[#F3D5E1] bg-[#FFFBFD] px-4 py-3.5 dark:border-border dark:bg-card/60">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <Label className="shrink-0 text-sm font-medium text-gray-800 whitespace-nowrap dark:text-foreground">
-              {t.nanny}
-            </Label>
+            <div className="flex min-w-0 items-center gap-3">
+              <span
+                aria-hidden="true"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FFEBF2] text-[#C84B7A] dark:bg-primary/15 dark:text-primary"
+              >
+                <Heart className="h-4 w-4" strokeWidth={2} />
+              </span>
+              <div className="min-w-0">
+                <Label className="block text-sm font-semibold text-gray-900 dark:text-foreground">
+                  {t.nanny}
+                </Label>
+                <p className="text-xs text-muted-foreground">{t.nannySub}</p>
+              </div>
+            </div>
             <div
               role="radiogroup"
               aria-label={t.nanny}
@@ -563,7 +668,13 @@ export function BoardingAddonsSection({
                         : "font-medium text-gray-600 hover:text-gray-900 dark:text-muted-foreground dark:hover:text-foreground"
                     )}
                   >
-                    <span>{opt === "NONE" ? t.none : opt === "REGULAR" ? t.regular : t.vip}</span>
+                    <span>
+                      {opt === "NONE"
+                        ? t.nannyNoneShort
+                        : opt === "REGULAR"
+                          ? t.nannyRegularShort
+                          : t.nannyVipShort}
+                    </span>
                     {opt !== "NONE" && (
                       <span
                         className={cn(
@@ -580,8 +691,8 @@ export function BoardingAddonsSection({
             </div>
           </div>
           {nannyType !== "NONE" && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#FFF8FA] px-3.5 py-2 dark:bg-primary/8">
-              <span className="text-xs text-muted-foreground">{t.qty}</span>
+            <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-[#F4E8ED] pt-3 dark:border-border/50">
+              <span className="text-xs text-muted-foreground sm:pl-12">{t.qty}</span>
               <span className="flex items-center gap-3">
                 <QtyStepper
                   value={options.nannyNights}
@@ -603,15 +714,21 @@ export function BoardingAddonsSection({
             checked={cctvRequested}
             onToggle={onCctvChange}
             name={t.cctvName}
-            price={t.cctvPrice}
             meta="(16.00-10.00)"
             subtotal={cctvTotal}
           >
-            <QtyStepper
-              value={options.cctvNights}
-              onChange={(n) => onOptionsChange({ cctvNights: n })}
-              unit={t.nightsUnit}
-            />
+            <div className="flex flex-wrap items-center gap-2">
+              <QtyStepper
+                value={options.cctvNights}
+                onChange={(n) => onOptionsChange({ cctvNights: n })}
+                unit={t.nightsUnit}
+              />
+              <AddonNoteInput
+                value={options.cctvNote}
+                onChange={(v) => onOptionsChange({ cctvNote: v })}
+                placeholder={t.note}
+              />
+            </div>
           </AddonCard>
 
           {/* ป้อนยา */}
@@ -619,7 +736,6 @@ export function BoardingAddonsSection({
             checked={medOn}
             onToggle={toggleMeds}
             name={t.medName}
-            price={t.medPrice}
             subtotal={medTotal}
           >
             {medRows.map((m, i) => (
@@ -663,7 +779,6 @@ export function BoardingAddonsSection({
             checked={options.brushing.enabled}
             onToggle={(v) => onOptionsChange({ brushing: { ...options.brushing, enabled: v } })}
             name={t.brushing}
-            price={formatBaht(50) + " / " + formatBaht(100)}
             subtotal={brushTotal}
           >
             <div className="flex flex-wrap items-center gap-2">
@@ -703,7 +818,6 @@ export function BoardingAddonsSection({
             checked={options.faceWash.enabled}
             onToggle={(v) => onOptionsChange({ faceWash: { ...options.faceWash, enabled: v } })}
             name={t.faceWashName}
-            price={t.faceWashPrice}
             subtotal={faceTotal}
           >
             <div className="flex flex-wrap items-center gap-2">
@@ -747,7 +861,7 @@ export function BoardingAddonsSection({
                   }}
                   placeholder={t.priceBaht}
                   aria-label={t.priceBaht}
-                  className={cn(addonFieldCls, "w-24 text-center tabular-nums")}
+                  className={cn(addonFieldCls, "w-24 text-center tabular-nums [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none")}
                 />
                 <QtyStepper
                   value={o.qty}

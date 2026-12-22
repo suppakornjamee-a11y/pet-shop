@@ -511,7 +511,7 @@ const en: Dictionary = {
       fleaTickMedicineNameLabel: "Name of Flea/Tick Medicine Used",
       fleaMedicinePlaceholder: "Medicine name e.g. Nexgard Spectra",
       step4Title: "4. Products / Treats (Add-on)",
-      productSearch: "Search products, then tap to add...",
+      productSearch: "Search other products",
       productNoMatch: "No products found",
       productSelected: (n: number) => `${n} selected`,
       remainingStock: (qty: number, unit: string) => `${qty} ${unit} left`,

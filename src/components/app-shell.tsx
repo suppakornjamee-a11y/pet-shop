@@ -493,15 +493,30 @@ function SidebarContent({
         ))}
       </nav>
 
-      {/* มาสคอตบีเกิ้ลบนเนินชมพูมุมล่าง — ตัดมาจากมอคตรงตัว พื้นสีแถบเมนูถูกทำให้โปร่งใส
+      {/* ลายอุ้งเท้า PAWSOME มุมล่าง — พื้นหลังโปร่งใส รูนิ้วเท้าโปร่งจึงเข้ากับพื้นแถบเมนูทุกธีม
+          ธีมสว่าง = sidebar-corner.webp (PAWSOME GRAPHIC-02) ธีมมืด = sidebar-corner-dark.webp (PAWSOME GRAPHIC-10 สีขาว)
+          สลับด้วย CSS dark: ตัวเลือก "ตามระบบ" จึงตามคลาส .dark ถูกต้อง
           จอเตี้ยกว่า 820px ซ่อนไว้ ไม่งั้นเหลือที่ให้เมนูนิดเดียว */}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src="/images/sidebar-corner.webp"
-        alt=""
-        aria-hidden
-        className="pointer-events-none block w-full shrink-0 select-none [@media(max-height:820px)]:hidden"
-      />
+      <div className="pointer-events-none flex shrink-0 justify-center px-6 pt-2 pb-7 [@media(max-height:820px)]:hidden">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/images/sidebar-corner.webp"
+          alt=""
+          aria-hidden
+          width={600}
+          height={571}
+          className="block h-auto w-[52%] select-none dark:hidden"
+        />
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/images/sidebar-corner-dark.webp"
+          alt=""
+          aria-hidden
+          width={600}
+          height={571}
+          className="hidden h-auto w-[52%] select-none dark:block"
+        />
+      </div>
     </div>
   );
 }
