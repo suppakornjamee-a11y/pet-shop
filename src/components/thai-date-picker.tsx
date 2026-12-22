@@ -208,9 +208,9 @@ export function ThaiDatePicker({
 
         <Popover.Portal>
           <Popover.Positioner side="bottom" align={align} sideOffset={6} className="isolate z-50 outline-none">
-            <Popover.Popup className="z-50 w-[284px] rounded-2xl border border-pink-100 bg-popover p-3 text-popover-foreground shadow-lg ring-1 ring-foreground/5 outline-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 dark:border-border">
+            <Popover.Popup className="z-50 w-[308px] rounded-2xl border border-pink-100 bg-popover p-3 text-popover-foreground shadow-lg ring-1 ring-foreground/5 outline-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 dark:border-border">
               {/* Header: Prev / Month + Buddhist Year selects / Next */}
-              <div className="mb-2.5 flex items-center justify-between gap-1">
+              <div className="mb-2.5 flex items-center justify-between gap-2">
                 <button
                   type="button"
                   onClick={() => shiftMonth(-1)}
@@ -220,12 +220,12 @@ export function ThaiDatePicker({
                   <ChevronLeft className="h-4 w-4" />
                 </button>
 
-                <div className="flex min-w-0 items-center gap-1">
+                <div className="flex min-w-0 items-center gap-1.5">
                   <select
                     aria-label={th ? "เลือกเดือน" : "Select month"}
                     value={view.m}
                     onChange={(e) => setView((v) => ({ ...v, m: Number(e.target.value) }))}
-                    className="h-7 max-w-[116px] cursor-pointer rounded-md bg-transparent px-1 text-sm font-semibold text-foreground outline-none hover:bg-accent focus:bg-accent"
+                    className="h-7 max-w-[120px] cursor-pointer rounded-md bg-transparent px-1.5 text-sm font-semibold text-foreground outline-none hover:bg-accent focus:bg-accent"
                   >
                     {months.map((label, idx) => (
                       <option key={label} value={idx + 1} className="bg-popover text-popover-foreground">
@@ -237,7 +237,7 @@ export function ThaiDatePicker({
                     aria-label={th ? "เลือกปี พ.ศ." : "Select year"}
                     value={view.y}
                     onChange={(e) => setView((v) => ({ ...v, y: Number(e.target.value) }))}
-                    className="h-7 cursor-pointer rounded-md bg-transparent px-1 text-sm font-semibold tabular-nums text-foreground outline-none hover:bg-accent focus:bg-accent"
+                    className="h-7 cursor-pointer rounded-md bg-transparent px-1.5 text-sm font-semibold tabular-nums text-foreground outline-none hover:bg-accent focus:bg-accent"
                   >
                     {years.map((y) => (
                       <option key={y} value={y} className="bg-popover text-popover-foreground">
