@@ -30,7 +30,7 @@ export async function CalendarSlotPanel({
   customerId,
 }: {
   dateStr: string;
-  queueType: "BATH" | "OTHER";
+  queueType: "BATH" | "OTHER" | "PET_TAXI";
   customerId?: string;
 }) {
   const user = await requireUser();
@@ -42,7 +42,7 @@ export async function CalendarSlotPanel({
       appointmentAt: { gte: start, lt: end },
       ...(queueType === "BATH"
         ? { OR: [{ queueType: "BATH" as const }, { queueType: null }] }
-        : { queueType: "OTHER" as const }),
+        : { queueType }),
     },
     select: {
       id: true,
@@ -76,7 +76,7 @@ export async function CalendarSlotPanel({
 
   const newOrderHref = (time: string) =>
     `/orders/new?date=${dateStr}&time=${encodeURIComponent(time)}${
-      queueType === "OTHER" ? "&queueType=OTHER" : ""
+      queueType !== "BATH" ? "&queueType=" + queueType : ""
     }${customerId ? `&customerId=${encodeURIComponent(customerId)}` : ""}`;
 
   return (

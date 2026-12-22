@@ -487,7 +487,7 @@ export async function liffListOrders(idToken: string) {
         remainingAmount: Math.max(0, amountOwed - verifiedSum),
         hasSubmittedSlip: o.payments.some((p) => p.status === "SUBMITTED"),
         bookingRequestId: o.bookingRequestId,
-        kind: o.room ? ("BOARDING" as const) : o.appointmentAt ? (o.queueType === "OTHER" ? ("OTHER" as const) : ("BATH" as const)) : null,
+        kind: o.room ? ("BOARDING" as const) : o.appointmentAt ? (o.queueType === "OTHER" || o.queueType === "PET_TAXI" ? ("OTHER" as const) : ("BATH" as const)) : null,
         appointmentAt: o.appointmentAt?.toISOString() ?? null,
         checkInAt: o.checkInAt?.toISOString() ?? null,
         checkOutAt: o.checkOutAt?.toISOString() ?? null,

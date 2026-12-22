@@ -19,7 +19,7 @@ export function isBeforeServiceDay(
 /** จัดประเภทออเดอร์จากฟิลด์ที่มีอยู่แล้ว — ไม่มีฟิลด์ประเภทแยกต่างหาก */
 export function getOrderKind(order: { roomId: string | null; queueType: string | null }): OrderKind {
   if (order.roomId != null) return "BOARDING";
-  if (order.queueType === "OTHER") return "OTHER";
+  if (order.queueType === "OTHER" || order.queueType === "PET_TAXI") return "OTHER";
   return "BATH"; // queueType === "BATH" หรือ null (ออเดอร์เก่าก่อนมีฟีเจอร์นี้)
 }
 

@@ -44,7 +44,7 @@ type ServiceRow = {
   commissionFlat: number | null;
 };
 
-const GROUP_ORDER = ["BATH", "GROOMING", "ADDON", "TREATMENT", "SPA", "OTHER", "BOARDING"];
+const GROUP_ORDER = ["BATH", "GROOMING", "ADDON", "TREATMENT", "SPA", "OTHER", "PET_TAXI", "BOARDING"];
 
 const empty = {
   name: "",

@@ -439,7 +439,7 @@ export async function deleteRoom(id: string): Promise<ActionResult> {
 const serviceSchema = z.object({
   id: z.string().optional(),
   name: z.string().min(1, "กรุณากรอกชื่อบริการ"),
-  category: z.enum(["BATH", "GROOMING", "BOARDING", "OTHER"]),
+  category: z.enum(["BATH", "GROOMING", "BOARDING", "OTHER", "PET_TAXI"]),
   group: z.enum(["ADDON", "TREATMENT", "SPA"]).optional(),
   speciesScope: z.enum(["DOG", "CAT"]).optional(),
   defaultOn: z.coerce.boolean().default(false),

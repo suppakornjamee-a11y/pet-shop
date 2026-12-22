@@ -50,7 +50,7 @@ export async function ServiceHistoryList({
   status,
   date,
 }: {
-  queueType: "BATH" | "OTHER";
+  queueType: "BATH" | "OTHER" | "PET_TAXI";
   basePath: string;
   status: string;
   /** วันที่ที่เลือก (YYYY-MM-DD) — ไม่ส่งมา = วันนี้ */
@@ -85,7 +85,7 @@ export async function ServiceHistoryList({
       appointmentAt: { not: null },
       ...(queueType === "BATH"
         ? { OR: [{ queueType: "BATH" as const }, { queueType: null }] }
-        : { queueType: "OTHER" as const }),
+        : { queueType }),
       ...(activeStatus !== "all" ? { status: activeStatus } : {}),
     },
     include: {
@@ -190,15 +190,19 @@ export async function ServiceHistoryList({
             rows={rows}
             kind={queueType}
             fileDate={selectedDate}
-            title={queueType === "BATH" ? t.orders.titleBath : t.orders.titleOther}
+            title={queueType === "BATH" ? t.orders.titleBath : queueType === "PET_TAXI" ? t.orders.titlePetTaxi : t.orders.titleOther}
             subtitle={
               queueType === "BATH"
                 ? en
                   ? "Check bath booking statuses and follow up on your bookings here"
                   : "ตรวจสอบสถานะการจองอาบน้ำและติดตามรายการได้ที่นี่"
-                : en
-                  ? "Check service booking statuses and follow up on your bookings here"
-                  : "ตรวจสอบสถานะการจองบริการและติดตามรายการได้ที่นี่"
+                : queueType === "PET_TAXI"
+                  ? en
+                    ? "Check Pet Taxi booking statuses and follow up on your bookings here"
+                    : "ตรวจสอบสถานะการจองเพ็ทแท็กซี่และติดตามรายการได้ที่นี่"
+                  : en
+                    ? "Check service booking statuses and follow up on your bookings here"
+                    : "ตรวจสอบสถานะการจองบริการและติดตามรายการได้ที่นี่"
             }
           />
         </div>

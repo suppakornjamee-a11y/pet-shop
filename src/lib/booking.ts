@@ -49,21 +49,21 @@ export function isSlotHolding(o: OrderForHold, now: Date = new Date()): boolean 
 
 /**
  * เช็คว่า slot คิวส่วนกลางนี้ยังรับได้ไหม — ออเดอร์ที่ "กันคิว" อยู่ยังไม่ครบ SLOT_CAPACITY ตัว
- * แยกพูลคิวตาม queueType (BATH = จองอาบน้ำ, OTHER = จองบริการอื่นๆ) ไม่แย่งเวลากัน
+ * แยกพูลคิวตาม queueType (BATH = จองอาบน้ำ, OTHER = จองบริการอื่นๆ, PET_TAXI = จองเพ็ทแท็กซี่) ไม่แย่งเวลากัน
  * ออเดอร์เก่าก่อนมีฟีเจอร์นี้ (queueType เป็น null) ถือเป็นพูล BATH
  */
 export async function isSlotAvailable(
   dateStr: string,
   timeStr: string,
   excludeOrderId?: string,
-  queueType: "BATH" | "OTHER" = "BATH"
+  queueType: "BATH" | "OTHER" | "PET_TAXI" = "BATH"
 ): Promise<boolean> {
   if (!isValidDateStr(dateStr) || !isValidTimeStr(timeStr)) return false;
   const at = buildSlotDate(dateStr, timeStr);
   const orders = await prisma.order.findMany({
     where: {
       appointmentAt: at,
-      ...(queueType === "BATH" ? { OR: [{ queueType: "BATH" }, { queueType: null }] } : { queueType: "OTHER" }),
+      ...(queueType === "BATH" ? { OR: [{ queueType: "BATH" }, { queueType: null }] } : { queueType }),
       ...(excludeOrderId ? { id: { not: excludeOrderId } } : {}),
     },
     select: {
@@ -87,14 +87,14 @@ export async function isSlotAvailable(
  */
 export async function firstOpenSlot(
   dateStr: string,
-  queueType: "BATH" | "OTHER" = "BATH"
+  queueType: "BATH" | "OTHER" | "PET_TAXI" = "BATH"
 ): Promise<string | null> {
   if (!isValidDateStr(dateStr)) return null;
   const { start, end } = thaiDayRange(dateStr);
   const orders = await prisma.order.findMany({
     where: {
       appointmentAt: { gte: start, lt: end },
-      ...(queueType === "BATH" ? { OR: [{ queueType: "BATH" }, { queueType: null }] } : { queueType: "OTHER" }),
+      ...(queueType === "BATH" ? { OR: [{ queueType: "BATH" }, { queueType: null }] } : { queueType }),
     },
     select: {
       appointmentAt: true,

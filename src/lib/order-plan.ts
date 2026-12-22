@@ -55,7 +55,7 @@ export const createOrderSchema = z.object({
     .default([]),
   appointmentDate: z.string().optional(),
   appointmentTime: z.string().optional(),
-  queueType: z.enum(["BATH", "OTHER"]).default("BATH"),
+  queueType: z.enum(["BATH", "OTHER", "PET_TAXI"]).default("BATH"),
   // คิดราคาโรงแรมตามชนิดสัตว์/น้ำหนัก + แพ็คเกจ + บริการเสริม — ส่งมาเฉพาะจากฟอร์มสร้าง/แก้ไขออเดอร์ของพนักงาน
   // (ฝั่ง LINE LIFF ไม่ส่งมา → คิดราคาแบบเดิม ไม่เปลี่ยนพฤติกรรม)
   useBoardingPricing: z.boolean().optional(),

@@ -135,7 +135,7 @@ export default async function DashboardPage(props: PageProps<"/">) {
     checkout: { checkOutAt: dayRange, status: notCancelled },
     grooming: {
       appointmentAt: dayRange,
-      queueType: { not: "OTHER" as const },
+      OR: [{ queueType: "BATH" as const }, { queueType: null }],
       status: notCancelled,
     },
     cafe: { orderType: "SHOP" as const, createdAt: dayRange, status: notCancelled },
@@ -287,7 +287,7 @@ export default async function DashboardPage(props: PageProps<"/">) {
       todayEvents.push({
         id: `${o.id}-apt`,
         time: o.appointmentAt,
-        kind: o.queueType === "OTHER" ? "other" : "bath",
+        kind: o.queueType === "OTHER" || o.queueType === "PET_TAXI" ? "other" : "bath",
         name,
       });
     }

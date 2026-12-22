@@ -187,7 +187,7 @@ function shortRoomSummaryName(name: string, locale: string) {
   return base.startsWith("ห้อง") ? base : `ห้อง ${base}`;
 }
 
-const GROUP_ORDER = ["BATH", "GROOMING", "ADDON", "TREATMENT", "SPA", "OTHER", "BOARDING"];
+const GROUP_ORDER = ["BATH", "GROOMING", "ADDON", "TREATMENT", "SPA", "OTHER", "PET_TAXI", "BOARDING"];
 const BATH_DEPOSIT_AMOUNT = 300; // มัดจำจองอาบน้ำ บังคับ 300 ต่อออเดอร์เสมอ (เซิร์ฟเวอร์เป็นคนตัดสินจริง — ค่านี้ใช้แค่แสดงผล)
 const NANNY_REGULAR_RATE = 300; // พี่เลี้ยงดูแลพิเศษ ต่อคืนต่อตัว
 const NANNY_VIP_RATE = 400; // พี่เลี้ยงดูแลพิเศษ VIP ต่อคืนต่อตัว (คิดเหมือนแบบปกติ)
@@ -424,7 +424,7 @@ export function OrderForm({
   initial?: OrderInitial;
   appointmentDate?: string;
   appointmentTime?: string;
-  queueType?: "BATH" | "OTHER";
+  queueType?: "BATH" | "OTHER" | "PET_TAXI";
   /** มาจากหน้าจองห้องพัก (/boarding) หรือแก้ออเดอร์ห้องพัก — ใช้รูปแบบคิดราคาโรงแรมใหม่ */
   boardingFlow?: boolean;
 }) {

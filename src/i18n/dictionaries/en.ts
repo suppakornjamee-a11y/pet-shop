@@ -46,6 +46,9 @@ const en: Dictionary = {
     boardingCalendar: "Boarding Booking",
     otherServiceCalendar: "Book Other Services",
     ordersOther: "Service Booking History",
+    groupPetTaxi: "Pet Taxi",
+    petTaxiCalendar: "Book Pet Taxi",
+    ordersPetTaxi: "Pet Taxi Booking History",
     ordersBoarding: "Hotel Booking History",
     customers: "Customer History",
     shopCafe: "Restaurant",
@@ -342,6 +345,7 @@ const en: Dictionary = {
   orders: {
     titleBath: "Bath Booking History",
     titleOther: "Service Booking History",
+    titlePetTaxi: "Pet Taxi Booking History",
     titleBoarding: "Hotel Booking History",
     bookOrder: "Book / Create Order",
     filterAll: "All",
@@ -1107,6 +1111,7 @@ const en: Dictionary = {
       GROOMING: "Grooming",
       BOARDING: "Boarding",
       OTHER: "Other Services",
+      PET_TAXI: "Pet Taxi",
     },
     serviceGroup: {
       ADDON: "Add-ons",

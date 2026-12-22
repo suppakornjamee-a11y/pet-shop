@@ -206,7 +206,9 @@ export default async function OrderDetailPage(props: PageProps<"/orders/[id]">) 
     ? "/boarding"
     : order.queueType === "OTHER"
       ? "/orders/other"
-      : "/orders/bath";
+      : order.queueType === "PET_TAXI"
+        ? "/orders/pet-taxi"
+        : "/orders/bath";
 
   // ---------- ข้อมูลใบงานสำหรับปุ่ม "Export เป็นภาพ" (จัดรูปแบบเป็นข้อความตั้งแต่ฝั่งเซิร์ฟเวอร์) ----------
   const exportStatusLabel = (() => {
@@ -774,7 +776,7 @@ export default async function OrderDetailPage(props: PageProps<"/orders/[id]">) 
                 orderStatus={order.status}
                 orderTotal={order.total}
                 extraChargesTotal={extraChargesTotal}
-                isQueueBooking={Boolean(order.appointmentAt) && order.queueType !== "OTHER"}
+                isQueueBooking={Boolean(order.appointmentAt) && order.queueType !== "OTHER" && order.queueType !== "PET_TAXI"}
                 isOnlineBooking={order.createdVia === "LIFF"}
                 customerLineLinked={Boolean(order.customer?.lineUserId)}
                 payments={order.payments.map((p) => ({

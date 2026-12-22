@@ -13,6 +13,7 @@ import {
   BedDouble,
   Bug,
   CalendarDays,
+  CarTaxiFront,
   CalendarOff,
   ChartColumn,
   ChevronDown,
@@ -130,6 +131,20 @@ function getNavEntries(t: Dictionary): NavEntry[][] {
             label: t.nav.otherServiceCalendar,
             icon: CalendarCheck,
             match: ["/orders/other"],
+          },
+        ],
+      },
+      {
+        type: "group",
+        id: "pet-taxi",
+        label: t.nav.groupPetTaxi,
+        icon: CarTaxiFront,
+        items: [
+          {
+            href: "/calendar-pet-taxi",
+            label: t.nav.petTaxiCalendar,
+            icon: CalendarCheck,
+            match: ["/orders/pet-taxi"],
           },
         ],
       },

@@ -92,6 +92,9 @@ export default async function EditOrderPage(props: PageProps<"/orders/[id]/edit"
         }}
         appointmentDate={order.appointmentAt ? toThaiDateStr(order.appointmentAt) : undefined}
         appointmentTime={order.appointmentAt ? toThaiTimeStr(order.appointmentAt) : undefined}
+        queueType={
+          order.queueType === "OTHER" ? "OTHER" : order.queueType === "PET_TAXI" ? "PET_TAXI" : "BATH"
+        }
         initial={{
           petId: order.petId,
           serviceIds,
