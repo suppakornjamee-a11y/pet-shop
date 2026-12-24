@@ -204,10 +204,8 @@ export default async function OrderDetailPage(props: PageProps<"/orders/[id]">) 
     }).kind === "COVERED";
   const backHref = order.roomId
     ? "/boarding"
-    : order.queueType === "OTHER"
+    : order.queueType === "OTHER" || order.queueType === "PET_TAXI"
       ? "/orders/other"
-      : order.queueType === "PET_TAXI"
-        ? "/orders/pet-taxi"
         : "/orders/bath";
 
   // ---------- ข้อมูลใบงานสำหรับปุ่ม "Export เป็นภาพ" (จัดรูปแบบเป็นข้อความตั้งแต่ฝั่งเซิร์ฟเวอร์) ----------

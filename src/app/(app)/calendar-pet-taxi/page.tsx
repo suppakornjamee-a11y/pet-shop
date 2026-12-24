@@ -1,185 +1,138 @@
-import Link from "next/link";
-import { ChevronLeft, ChevronRight } from "lucide-react";
 import { prisma } from "@/lib/prisma";
-import { toThaiDateStr, todayThaiStr, thaiMonthRange, isValidDateStr } from "@/lib/slots";
-import { isSlotHolding } from "@/lib/booking";
-import { cn } from "@/lib/utils";
+import { toThaiDateStr, toThaiTimeStr, todayThaiStr, isValidDateStr, addDaysThai } from "@/lib/slots";
 import { requireUser } from "@/lib/auth-helpers";
-import { ServiceHistoryTabs } from "@/components/service-history-tabs";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { CalendarSlotPanel } from "@/components/calendar-slot-panel";
-import { getDictionary } from "@/i18n/get-dictionary";
-import { getLocale } from "@/i18n/get-locale";
+import {
+  PetTaxiBoard,
+  type PetTaxiCustomerOption,
+  type PetTaxiHoliday,
+  type PetTaxiReminderItem,
+} from "@/components/pet-taxi-board";
 
+/**
+ * ปฏิทิน Pet Taxi — จองคิวบริการรับ-ส่งสัตว์เลี้ยง (เป็นแค่การเตือนนัด ไม่มีออเดอร์/การเงิน)
+ * ปฏิทินรายเดือน/รายสัปดาห์ด้านซ้าย · ช่วงเวลาของวันที่เลือกด้านขวา · popup จอง และ popup รายละเอียดน้อง
+ */
 export default async function CalendarPetTaxiPage(props: PageProps<"/calendar-pet-taxi">) {
   await requireUser();
   const sp = await props.searchParams;
-  const locale = await getLocale();
-  const t = getDictionary(locale);
-  const WEEKDAYS = t.common.weekdaysShort;
-  const intlLocale = locale === "th" ? "th-TH" : "en-US";
   const today = todayThaiStr();
-  const monthStr =
-    typeof sp.month === "string" && /^\d{4}-\d{2}$/.test(sp.month) ? sp.month : today.slice(0, 7);
   const selectedDate = typeof sp.date === "string" && isValidDateStr(sp.date) ? sp.date : today;
-  const customerId = typeof sp.customerId === "string" ? sp.customerId : undefined;
-  const cq = customerId ? `&customerId=${customerId}` : "";
+  const monthStr =
+    typeof sp.month === "string" && /^\d{4}-\d{2}$/.test(sp.month) ? sp.month : selectedDate.slice(0, 7);
+  const view: "month" | "week" = sp.view === "week" ? "week" : "month";
 
+  // โหลดช่วงที่ครอบคลุมตารางเดือน (รวมวันของเดือนก่อน/ถัดไป) + สัปดาห์ของวันที่เลือก + วันที่เลือก
   const [y, m] = monthStr.split("-").map(Number);
-
-  // จองในเดือนนี้ — เฉพาะพูลคิว "เพ็ทแท็กซี่" (แยกจากคิวอาบน้ำ บริการอื่นๆ และห้องพัก)
-  // ดึงเท่าที่ isSlotHolding ต้องใช้ + วันนัด เพราะหน้านี้ใช้แค่ "นับจำนวนคิวต่อวัน" อย่างเดียว
-  const { start, end } = thaiMonthRange(monthStr);
-  const rawBookings = await prisma.order.findMany({
-    where: { appointmentAt: { gte: start, lt: end }, queueType: "PET_TAXI" },
-    select: {
-      appointmentAt: true,
-      status: true,
-      queueHoldExpiresAt: true,
-      payments: { select: { status: true, expiresAt: true } },
-    },
-  });
-  const bookings = rawBookings.filter((b) => isSlotHolding(b));
-
-  const countByDay = new Map<string, number>();
-  for (const b of bookings) {
-    if (!b.appointmentAt) continue;
-    const d = toThaiDateStr(b.appointmentAt);
-    countByDay.set(d, (countByDay.get(d) ?? 0) + 1);
-  }
-
+  const firstOfMonth = `${monthStr}-01`;
+  const leading = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
   const daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate();
-  const leadingBlank = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
-  const monthLabel = new Intl.DateTimeFormat(intlLocale, {
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(Date.UTC(y, m - 1, 1)));
+  const gridStart = addDaysThai(firstOfMonth, -leading);
+  const gridEnd = addDaysThai(gridStart, Math.ceil((leading + daysInMonth) / 7) * 7);
+  const weekStart = addDaysThai(selectedDate, -new Date(`${selectedDate}T00:00:00Z`).getUTCDay());
+  const weekEnd = addDaysThai(weekStart, 7);
+  const selEnd = addDaysThai(selectedDate, 1);
+  const rangeStartStr = [gridStart, weekStart, selectedDate].sort()[0];
+  const rangeEndStr = [gridEnd, weekEnd, selEnd].sort()[2];
+  const rangeStart = new Date(`${rangeStartStr}T00:00:00+07:00`);
+  const rangeEnd = new Date(`${rangeEndStr}T00:00:00+07:00`);
 
-  const prevMonth = new Date(Date.UTC(y, m - 2, 1));
-  const nextMonth = new Date(Date.UTC(y, m, 1));
-  const fmtMonth = (d: Date) => `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+  const [rows, customerRows, holidayRows] = await Promise.all([
+    prisma.petTaxiReminder.findMany({
+      where: { scheduledAt: { gte: rangeStart, lt: rangeEnd } },
+      orderBy: [{ scheduledAt: "asc" }, { createdAt: "asc" }],
+      include: {
+        pet: {
+          select: {
+            id: true,
+            name: true,
+            species: true,
+            breed: true,
+            gender: true,
+            birthDate: true,
+            photoUrl: true,
+            photoUrls: true,
+          },
+        },
+        createdBy: { select: { name: true } },
+        customer: { select: { nickname: true } },
+      },
+    }),
+    prisma.customer.findMany({
+      orderBy: { name: "asc" },
+      select: {
+        id: true,
+        name: true,
+        nickname: true,
+        phone: true,
+        address: true,
+        pets: {
+          orderBy: { name: "asc" },
+          select: {
+            id: true,
+            name: true,
+            species: true,
+            breed: true,
+            gender: true,
+            birthDate: true,
+            photoUrl: true,
+            photoUrls: true,
+          },
+        },
+      },
+    }),
+    prisma.holiday.findMany({
+      where: { date: { gte: rangeStart, lt: rangeEnd } },
+      select: { date: true, title: true },
+    }),
+  ]);
 
-  const cells: (number | null)[] = [
-    ...Array(leadingBlank).fill(null),
-    ...Array.from({ length: daysInMonth }, (_, i) => i + 1),
-  ];
+  const toPet = (p: (typeof customerRows)[number]["pets"][number]) => ({
+    id: p.id,
+    name: p.name,
+    species: p.species,
+    breed: p.breed,
+    gender: p.gender,
+    birthDate: p.birthDate ? p.birthDate.toISOString().slice(0, 10) : null,
+    photoUrl: p.photoUrls[0] ?? p.photoUrl ?? null,
+  });
 
-  const selectedLabel = new Intl.DateTimeFormat(intlLocale, {
-    dateStyle: "full",
-    timeZone: "UTC",
-  }).format(new Date(`${selectedDate}T00:00:00Z`));
+  const reminders: PetTaxiReminderItem[] = rows.map((r) => ({
+    id: r.id,
+    date: toThaiDateStr(r.scheduledAt),
+    time: toThaiTimeStr(r.scheduledAt),
+    customerId: r.customerId,
+    petId: r.petId,
+    customerName: r.customerName,
+    customerNickname: r.customer?.nickname ?? null,
+    petName: r.petName,
+    phone: r.phone,
+    pickupLocation: r.pickupLocation,
+    note: r.note,
+    done: r.done,
+    createdByName: r.createdByName ?? r.createdBy?.name ?? null,
+    pet: r.pet ? toPet(r.pet) : null,
+  }));
+
+  const customers: PetTaxiCustomerOption[] = customerRows.map((c) => ({
+    id: c.id,
+    name: c.name,
+    nickname: c.nickname,
+    phone: c.phone,
+    address: c.address,
+    pets: c.pets.map(toPet),
+  }));
+
+  const holidays: PetTaxiHoliday[] = holidayRows.map((h) => ({ date: toThaiDateStr(h.date), title: h.title }));
+
   return (
-    <div className="mx-auto max-w-[1400px]">
-      <div className="mb-6"><ServiceHistoryTabs kind="PET_TAXI" active="booking" /></div>
-
-      {/* ปฏิทินซ้าย · ช่วงเวลาของวันที่เลือกขวา (จอแคบเรียงบนล่าง) */}
-      <div className="grid items-start gap-6 lg:grid-cols-[1.3fr_1fr]">
-      <Card>
-        <CardHeader className="flex-row items-center justify-between">
-          <CardTitle className="text-base">{monthLabel}</CardTitle>
-          <div className="flex gap-1">
-            <Button
-              render={
-                <Link
-                  href={`/calendar-pet-taxi?month=${fmtMonth(prevMonth)}&date=${selectedDate}${cq}`}
-                />
-              }
-              nativeButton={false}
-              variant="outline"
-              size="icon"
-              className="h-8 w-8"
-            >
-              <ChevronLeft />
-            </Button>
-            <Button
-              render={
-                <Link
-                  href={`/calendar-pet-taxi?month=${fmtMonth(nextMonth)}&date=${selectedDate}${cq}`}
-                />
-              }
-              nativeButton={false}
-              variant="outline"
-              size="icon"
-              className="h-8 w-8"
-            >
-              <ChevronRight />
-            </Button>
-          </div>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {/* วันที่เลือกไว้ + ปุ่มเปิดออเดอร์ อยู่บนสุด เห็นก่อนต้องเลื่อนดูปฏิทิน */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
-            <p className="text-sm font-medium">{selectedLabel}</p>
-          </div>
-          <div className="grid grid-cols-7 gap-1 text-center">
-            {WEEKDAYS.map((w) => (
-              <div key={w} className="pb-1 text-xs font-medium text-muted-foreground">
-                {w}
-              </div>
-            ))}
-            {cells.map((day, i) => {
-              if (day === null) return <div key={`b${i}`} />;
-              const dateStr = `${monthStr}-${String(day).padStart(2, "0")}`;
-              const count = countByDay.get(dateStr) ?? 0;
-              const isSelected = dateStr === selectedDate;
-              const isToday = dateStr === today;
-              const isPastDay = dateStr < today;
-
-              const badge = count > 0 && (
-                <span
-                  className={cn(
-                    "mt-0.5 rounded-full px-1.5 text-[10px] font-medium",
-                    isSelected ? "bg-white/25" : "bg-primary/15 text-primary"
-                  )}
-                >
-                  {t.calendar.queueCountBadge(count)}
-                </span>
-              );
-
-              if (isPastDay) {
-                return (
-                  <Link
-                    key={dateStr}
-                    href={`/calendar-pet-taxi?month=${monthStr}&date=${dateStr}${cq}`}
-                    className={cn(
-                      "flex aspect-square flex-col items-center justify-center rounded-lg border border-transparent text-sm text-muted-foreground/40 transition-colors hover:bg-accent/50",
-                      isSelected && "border-border bg-muted text-muted-foreground"
-                    )}
-                  >
-                    <span>{day}</span>
-                    {badge}
-                  </Link>
-                );
-              }
-
-              return (
-                <Link
-                  key={dateStr}
-                  href={`/calendar-pet-taxi?month=${monthStr}&date=${dateStr}${cq}`}
-                  className={cn(
-                    "flex aspect-square flex-col items-center justify-center rounded-lg border text-sm transition-colors",
-                    isSelected
-                      ? "border-primary bg-primary text-primary-foreground"
-                      : "border-transparent hover:bg-accent",
-                    !isSelected && isToday && "border-primary/40"
-                  )}
-                >
-                  <span className={cn(isToday && !isSelected && "font-bold text-primary")}>
-                    {day}
-                  </span>
-                  {badge}
-                </Link>
-              );
-            })}
-          </div>
-
-        </CardContent>
-      </Card>
-
-      <CalendarSlotPanel dateStr={selectedDate} queueType="PET_TAXI" customerId={customerId} />
-      </div>
-    </div>
+    <PetTaxiBoard
+      monthStr={monthStr}
+      selectedDate={selectedDate}
+      today={today}
+      view={view}
+      reminders={reminders}
+      customers={customers}
+      holidays={holidays}
+    />
   );
 }

@@ -19,14 +19,14 @@ export default async function NewOrderPage(props: PageProps<"/orders/new">) {
   const roomUnitId = typeof searchParams.roomUnitId === "string" ? searchParams.roomUnitId : "";
   const checkIn = typeof searchParams.checkIn === "string" ? searchParams.checkIn : "";
   const queueType =
-    searchParams.queueType === "OTHER" ? "OTHER" : searchParams.queueType === "PET_TAXI" ? "PET_TAXI" : "BATH";
+    searchParams.queueType === "OTHER" ? "OTHER" : "BATH";
   const calendarPath =
-    queueType === "OTHER" ? "/calendar-other" : queueType === "PET_TAXI" ? "/calendar-pet-taxi" : "/calendar";
+    queueType === "OTHER" ? "/calendar-other" : "/calendar";
 
   const hasQueueEntry = isValidDateStr(date) && isValidTimeStr(time);
   const hasRoomEntry = roomId.length > 0;
 
-  // ต้องมาจาก /calendar (จองอาบน้ำ), /calendar-other (จองบริการอื่นๆ), /calendar-pet-taxi (จองเพ็ทแท็กซี่) หรือ /boarding (จองห้อง/พื้นที่) อย่างใดอย่างหนึ่งเสมอ
+  // ต้องมาจาก /calendar (จองอาบน้ำ), /calendar-other (จองบริการอื่นๆ) หรือ /boarding (จองห้อง/พื้นที่) อย่างใดอย่างหนึ่งเสมอ
   if (!hasQueueEntry && !hasRoomEntry) {
     redirect("/calendar");
   }
@@ -47,8 +47,6 @@ export default async function NewOrderPage(props: PageProps<"/orders/new">) {
         ...(hasQueueEntry
           ? queueType === "OTHER"
             ? { category: "OTHER" as const }
-            : queueType === "PET_TAXI"
-              ? { category: "PET_TAXI" as const }
               : { category: { in: ["BATH", "GROOMING"] } }
           : {}),
       },

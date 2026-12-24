@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { CalendarDays, CarTaxiFront, ClipboardList, Scissors } from "lucide-react";
+import { CalendarDays, ClipboardList, Scissors } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/components/i18n-provider";
 
@@ -12,7 +12,7 @@ export function ServiceHistoryTabs({
   active = "history",
   className,
 }: {
-  kind: "BATH" | "OTHER" | "PET_TAXI";
+  kind: "BATH" | "OTHER";
   active?: "booking" | "history";
   className?: string;
 }) {
@@ -23,19 +23,14 @@ export function ServiceHistoryTabs({
           { href: "/calendar", label: t.nav.queueCalendar, icon: Scissors, active: active === "booking" },
           { href: "/orders/bath", label: t.nav.ordersBath, icon: ClipboardList, active: active === "history" },
         ]
-      : kind === "PET_TAXI"
-        ? [
-            { href: "/calendar-pet-taxi", label: t.nav.petTaxiCalendar, icon: CarTaxiFront, active: active === "booking" },
-            { href: "/orders/pet-taxi", label: t.nav.ordersPetTaxi, icon: ClipboardList, active: active === "history" },
-          ]
-        : [
+      : [
           { href: "/calendar-other", label: t.nav.otherServiceCalendar, icon: CalendarDays, active: active === "booking" },
           { href: "/orders/other", label: t.nav.ordersOther, icon: ClipboardList, active: active === "history" },
         ];
 
   return (
     <nav
-      aria-label={kind === "BATH" ? t.nav.groupGrooming : kind === "PET_TAXI" ? t.nav.groupPetTaxi : t.nav.groupOther}
+      aria-label={kind === "BATH" ? t.nav.groupGrooming : t.nav.groupOther}
       className={cn(
         "inline-flex items-center gap-1 rounded-full bg-white p-1.5 shadow-[0_10px_30px_rgba(244,63,140,0.12),0_2px_8px_rgba(0,0,0,0.04)] dark:bg-card dark:shadow-[0_10px_28px_rgba(0,0,0,0.35)]",
         className

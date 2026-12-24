@@ -13,13 +13,11 @@ import {
   ArrowUp,
   ChevronsUpDown,
   Filter,
-  PawPrint as PawPrintIcon,
 } from "lucide-react";
 import { listCustomers, type CustomerFilter } from "@/app/actions/customers";
 import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/components/i18n-provider";
-import { SpeciesIcon } from "@/components/species-icon";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -104,7 +102,7 @@ function pageNumbers(page: number, totalPages: number): number[] {
 export function CustomerTable({
   initial,
   title,
-  subtitle,
+
 }: {
   initial: CustomerRow[];
   title: string;
@@ -145,7 +143,6 @@ export function CustomerTable({
       <div className="flex flex-col gap-3 border-b border-pink-200/60 bg-gradient-to-r from-[#ffd6e7] via-[#ffe3ef] to-[#ffedf5] px-5 py-4 sm:px-6 dark:border-border dark:from-pink-500/20 dark:via-pink-500/15 dark:to-pink-500/10 xl:flex-row xl:items-center xl:justify-between">
         <div className="min-w-0">
           <h1 className="text-xl font-bold text-foreground">{title}</h1>
-          <p className="text-sm text-foreground/70">{subtitle}</p>
         </div>
 
         <div className="flex w-full flex-col gap-2.5 sm:flex-row sm:items-center xl:w-auto xl:shrink-0">
@@ -189,7 +186,6 @@ export function CustomerTable({
             ]}
           >
             <SelectTrigger className={pillTriggerClass} aria-label={t.customers.filterSpeciesAll}>
-              <PawPrintIcon className="h-4 w-4 shrink-0 text-primary" />
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -245,12 +241,6 @@ export function CustomerTable({
                 <TableRow key={c.id} className="border-pink-100/60 hover:bg-pink-50/30 dark:border-border dark:hover:bg-muted/30">
                   <TableCell className="px-4 py-2.5">
                     <div className="flex items-center gap-3">
-                      <span
-                        aria-hidden
-                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-pink-50 text-xs font-semibold text-primary ring-1 ring-pink-100 dark:bg-primary/15 dark:ring-primary/25"
-                      >
-                        {c.name.trim().charAt(0).toUpperCase()}
-                      </span>
                       <div className="min-w-0">
                         <div className="font-medium">{c.name}</div>
                         {c.nickname && (
@@ -269,7 +259,6 @@ export function CustomerTable({
                             key={p.id}
                             className="inline-flex items-center gap-1.5 rounded-full bg-pink-50/90 px-3 py-1 text-sm dark:bg-muted/60"
                           >
-                            <SpeciesIcon species={p.species} className="h-3.5 w-3.5" />
                             {p.name}
                           </span>
                         ))}

@@ -424,7 +424,7 @@ export function OrderForm({
   initial?: OrderInitial;
   appointmentDate?: string;
   appointmentTime?: string;
-  queueType?: "BATH" | "OTHER" | "PET_TAXI";
+  queueType?: "BATH" | "OTHER";
   /** มาจากหน้าจองห้องพัก (/boarding) หรือแก้ออเดอร์ห้องพัก — ใช้รูปแบบคิดราคาโรงแรมใหม่ */
   boardingFlow?: boolean;
 }) {

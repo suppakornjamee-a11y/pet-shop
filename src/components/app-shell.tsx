@@ -144,7 +144,6 @@ function getNavEntries(t: Dictionary): NavEntry[][] {
             href: "/calendar-pet-taxi",
             label: t.nav.petTaxiCalendar,
             icon: CalendarCheck,
-            match: ["/orders/pet-taxi"],
           },
         ],
       },

@@ -44,7 +44,7 @@ type ServiceRow = {
   commissionFlat: number | null;
 };
 
-const GROUP_ORDER = ["BATH", "GROOMING", "ADDON", "TREATMENT", "SPA", "OTHER", "PET_TAXI", "BOARDING"];
+const GROUP_ORDER = ["BATH", "GROOMING", "ADDON", "TREATMENT", "SPA", "OTHER", "BOARDING"];
 
 const empty = {
   name: "",
@@ -314,7 +314,9 @@ export function ServiceManager({ services }: { services: ServiceRow[] }) {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {(Object.keys(t.labels.serviceCategory) as ServiceCategory[]).map((c) => (
+                  {(Object.keys(t.labels.serviceCategory) as ServiceCategory[])
+                    .filter((c) => c !== "PET_TAXI" || form.category === "PET_TAXI")
+                    .map((c) => (
                     <SelectItem key={c} value={c}>
                       {t.labels.serviceCategory[c]}
                     </SelectItem>

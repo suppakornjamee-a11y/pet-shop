@@ -1,13 +1,12 @@
 import Link from "next/link";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { PawPrint } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { toThaiDateStr, todayThaiStr, thaiMonthRange, isValidDateStr } from "@/lib/slots";
 import { isSlotHolding } from "@/lib/booking";
 import { cn } from "@/lib/utils";
 import { requireUser } from "@/lib/auth-helpers";
 import { ServiceHistoryTabs } from "@/components/service-history-tabs";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import { CalendarDateJumpPicker } from "@/components/calendar-date-jump-picker";
 import { CalendarSlotPanel } from "@/components/calendar-slot-panel";
 import { getDictionary } from "@/i18n/get-dictionary";
 import { getLocale } from "@/i18n/get-locale";
@@ -18,7 +17,6 @@ export default async function CalendarOtherPage(props: PageProps<"/calendar-othe
   const locale = await getLocale();
   const t = getDictionary(locale);
   const WEEKDAYS = t.common.weekdaysShort;
-  const intlLocale = locale === "th" ? "th-TH" : "en-US";
   const today = todayThaiStr();
   const monthStr =
     typeof sp.month === "string" && /^\d{4}-\d{2}$/.test(sp.month) ? sp.month : today.slice(0, 7);
@@ -51,71 +49,34 @@ export default async function CalendarOtherPage(props: PageProps<"/calendar-othe
 
   const daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate();
   const leadingBlank = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
-  const monthLabel = new Intl.DateTimeFormat(intlLocale, {
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(Date.UTC(y, m - 1, 1)));
 
-  const prevMonth = new Date(Date.UTC(y, m - 2, 1));
-  const nextMonth = new Date(Date.UTC(y, m, 1));
-  const fmtMonth = (d: Date) => `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
 
   const cells: (number | null)[] = [
     ...Array(leadingBlank).fill(null),
     ...Array.from({ length: daysInMonth }, (_, i) => i + 1),
   ];
 
-  const selectedLabel = new Intl.DateTimeFormat(intlLocale, {
-    dateStyle: "full",
-    timeZone: "UTC",
-  }).format(new Date(`${selectedDate}T00:00:00Z`));
   return (
-    <div className="mx-auto max-w-[1400px]">
-      <div className="mb-6"><ServiceHistoryTabs kind="OTHER" active="booking" /></div>
+    <div className="mx-auto max-w-[1400px] space-y-5">
+      <div><ServiceHistoryTabs kind="OTHER" active="booking" /></div>
 
+      {/* ตัวเลือกวันที่ชิดขวาเหนือการ์ดปฏิทิน */}
+      <div className="grid grid-cols-1 items-center gap-5 lg:grid-cols-[1fr_380px]">
+        <div className="flex justify-end">
+          <CalendarDateJumpPicker value={selectedDate} basePath="/calendar-other" customerId={customerId} />
+        </div>
+        <div className="hidden lg:block" />
+      </div>
       {/* ปฏิทินซ้าย · ช่วงเวลาของวันที่เลือกขวา (จอแคบเรียงบนล่าง) */}
-      <div className="grid items-start gap-6 lg:grid-cols-[1.3fr_1fr]">
-      <Card>
-        <CardHeader className="flex-row items-center justify-between">
-          <CardTitle className="text-base">{monthLabel}</CardTitle>
-          <div className="flex gap-1">
-            <Button
-              render={
-                <Link
-                  href={`/calendar-other?month=${fmtMonth(prevMonth)}&date=${selectedDate}${cq}`}
-                />
-              }
-              nativeButton={false}
-              variant="outline"
-              size="icon"
-              className="h-8 w-8"
-            >
-              <ChevronLeft />
-            </Button>
-            <Button
-              render={
-                <Link
-                  href={`/calendar-other?month=${fmtMonth(nextMonth)}&date=${selectedDate}${cq}`}
-                />
-              }
-              nativeButton={false}
-              variant="outline"
-              size="icon"
-              className="h-8 w-8"
-            >
-              <ChevronRight />
-            </Button>
-          </div>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {/* วันที่เลือกไว้ + ปุ่มเปิดออเดอร์ อยู่บนสุด เห็นก่อนต้องเลื่อนดูปฏิทิน */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
-            <p className="text-sm font-medium">{selectedLabel}</p>
-          </div>
-          <div className="grid grid-cols-7 gap-1 text-center">
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[1fr_380px]">
+        <div className="relative overflow-hidden rounded-3xl border border-[#F5DCE6] bg-white p-5 shadow-sm sm:p-6 dark:border-border dark:bg-card">
+          <PawPrint
+            aria-hidden
+            className="pointer-events-none absolute -right-2 bottom-8 h-20 w-20 text-[#FBE3EC] dark:text-primary/10"
+          />
+          <div className="relative grid grid-cols-7 gap-y-2 text-center">
             {WEEKDAYS.map((w) => (
-              <div key={w} className="pb-1 text-xs font-medium text-muted-foreground">
+              <div key={w} className="pb-3 text-sm font-semibold text-foreground/80">
                 {w}
               </div>
             ))}
@@ -127,58 +88,44 @@ export default async function CalendarOtherPage(props: PageProps<"/calendar-othe
               const isToday = dateStr === today;
               const isPastDay = dateStr < today;
 
-              const badge = count > 0 && (
-                <span
-                  className={cn(
-                    "mt-0.5 rounded-full px-1.5 text-[10px] font-medium",
-                    isSelected ? "bg-white/25" : "bg-primary/15 text-primary"
-                  )}
-                >
-                  {t.calendar.queueCountBadge(count)}
-                </span>
-              );
-
-              if (isPastDay) {
-                return (
+              return (
+                <div key={dateStr} className="flex justify-center py-1">
                   <Link
-                    key={dateStr}
                     href={`/calendar-other?month=${monthStr}&date=${dateStr}${cq}`}
+                    title={count > 0 ? t.calendar.queueCountBadge(count) : undefined}
                     className={cn(
-                      "flex aspect-square flex-col items-center justify-center rounded-lg border border-transparent text-sm text-muted-foreground/40 transition-colors hover:bg-accent/50",
-                      isSelected && "border-border bg-muted text-muted-foreground"
+                      "flex h-14 w-14 flex-col items-center justify-center rounded-2xl text-base font-medium transition-colors sm:h-16 sm:w-16",
+                      isSelected
+                        ? "bg-[#E0457B] font-bold text-white shadow-md shadow-[#E0457B]/25"
+                        : "hover:bg-[#FDE7EF] dark:hover:bg-muted",
+                      !isSelected && isPastDay && "text-muted-foreground/40",
+                      !isSelected && isToday && "ring-1 ring-[#E0457B]/40"
                     )}
                   >
-                    <span>{day}</span>
-                    {badge}
+                    <span className={cn(isToday && !isSelected && "font-bold text-[#E0457B]")}>{day}</span>
+                    {count > 0 && (
+                      <span
+                        className={cn(
+                          "mt-1 h-1.5 w-1.5 rounded-full",
+                          isSelected ? "bg-white" : "bg-[#E0457B]"
+                        )}
+                      />
+                    )}
                   </Link>
-                );
-              }
-
-              return (
-                <Link
-                  key={dateStr}
-                  href={`/calendar-other?month=${monthStr}&date=${dateStr}${cq}`}
-                  className={cn(
-                    "flex aspect-square flex-col items-center justify-center rounded-lg border text-sm transition-colors",
-                    isSelected
-                      ? "border-primary bg-primary text-primary-foreground"
-                      : "border-transparent hover:bg-accent",
-                    !isSelected && isToday && "border-primary/40"
-                  )}
-                >
-                  <span className={cn(isToday && !isSelected && "font-bold text-primary")}>
-                    {day}
-                  </span>
-                  {badge}
-                </Link>
+                </div>
               );
             })}
           </div>
+          {/* คำอธิบายสัญลักษณ์ */}
+          <div className="relative mt-5 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-muted-foreground">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-full bg-[#E0457B]" />
+              {t.calendar.hasBooking}
+            </span>
+          </div>
+        </div>
 
-        </CardContent>
-      </Card>
-
-      <CalendarSlotPanel dateStr={selectedDate} queueType="OTHER" customerId={customerId} />
+        <CalendarSlotPanel dateStr={selectedDate} queueType="OTHER" customerId={customerId} />
       </div>
     </div>
   );

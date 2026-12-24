@@ -86,7 +86,7 @@ export function ServiceHistoryTable({
   subtitle,
 }: {
   rows: ServiceHistoryRow[];
-  kind: "BATH" | "OTHER" | "PET_TAXI";
+  kind: "BATH" | "OTHER";
   fileDate: string;
   title: string;
   subtitle: string;
@@ -162,7 +162,7 @@ export function ServiceHistoryTable({
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `${kind === "BATH" ? "bath" : kind === "PET_TAXI" ? "pet-taxi" : "service"}-booking-history-${fileDate}.csv`;
+    a.download = `${kind === "BATH" ? "bath" : "service"}-booking-history-${fileDate}.csv`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -172,7 +172,7 @@ export function ServiceHistoryTable({
   function ServiceIcon({ item }: { item: ServiceHistoryItem }) {
     const cls = "h-3.5 w-3.5";
     if (item.kind === "PRODUCT") return <Package className={cn(cls, "text-violet-500")} aria-hidden />;
-    if (kind === "OTHER" || kind === "PET_TAXI") return <Sparkles className={cn(cls, "text-violet-500")} aria-hidden />;
+    if (kind === "OTHER") return <Sparkles className={cn(cls, "text-violet-500")} aria-hidden />;
     if (/ตัดขน|groom/i.test(item.name)) return <Scissors className={cn(cls, "text-sky-500")} aria-hidden />;
     return <Bath className={cn(cls, "text-sky-500")} aria-hidden />;
   }
@@ -269,7 +269,7 @@ export function ServiceHistoryTable({
                               key={`${item.name}-${i}`}
                               className={cn(
                                 servicePill,
-                                item.kind === "PRODUCT" || kind === "OTHER" || kind === "PET_TAXI"
+                                item.kind === "PRODUCT" || kind === "OTHER"
                                   ? "bg-violet-50 text-violet-700 dark:bg-violet-950 dark:text-violet-300"
                                   : "bg-sky-50 text-sky-700 dark:bg-sky-950 dark:text-sky-300"
                               )}

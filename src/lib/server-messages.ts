@@ -158,6 +158,7 @@ const EN: Record<string, string> = {
   "แพ็คเกจ 5 ฟรี 1 ใช้ได้เฉพาะลูกค้าที่เข้าพักเกิน 3 ครั้งขึ้นไป": "The 5+1 free package is only available to customers with more than 3 previous stays",
   "กรุณาเลือกวันและเวลาคิวจากปฏิทินก่อนสร้างออเดอร์": "Please select a queue date and time from the calendar before creating the order",
   "ไม่สามารถจองคิวย้อนหลังได้ กรุณาเลือกเวลาในอนาคต": "Past queue times cannot be booked. Please choose a future time",
+  "ไม่สามารถจองคิวย้อนหลังได้ กรุณาเลือกวันนี้หรือวันถัดไป": "Past dates cannot be booked. Please choose today or a later date",
   "ช่วงเวลานี้มีคิวแล้ว กรุณาเลือกช่วงเวลาอื่น": "This time slot is already booked. Please choose another slot",
   "กรุณาระบุวัน-เวลาเช็คอินและเช็คเอาท์ของห้อง/พื้นที่": "Please specify the check-in and check-out date/time for the room/area",
   "เวลาเช็คเอาท์ต้องอยู่หลังเวลาเช็คอิน": "Check-out time must be after check-in time",

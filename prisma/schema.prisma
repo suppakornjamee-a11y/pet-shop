@@ -170,6 +170,7 @@ model User {
   bookingRequestsApproved  BookingRequest[]        @relation("BookingRequestApprovedBy")
   bookingRequestsConfirmed BookingRequest[]        @relation("BookingRequestConfirmedBy")
   bookingPaymentsVerified  BookingRequestPayment[] @relation("BookingRequestPaymentVerifiedBy")
+  petTaxiRemindersCreated  PetTaxiReminder[]       @relation("PetTaxiReminderCreatedBy")
   customerCredits          CustomerCredit[]
 }
 
@@ -197,6 +198,7 @@ model Customer {
   pets            Pet[]
   orders          Order[]
   bookingRequests BookingRequest[]
+  petTaxiReminders PetTaxiReminder[]
   credits         CustomerCredit[]
 
   @@index([phone])
@@ -246,6 +248,8 @@ model Pet {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  petTaxiReminders PetTaxiReminder[]
 
   orders Order[]
 
@@ -680,4 +684,33 @@ model Setting {
   value     String
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+// นัดคิวเรียกรถ Pet Taxi — เป็นแค่การเตือนนัด ไม่มีออเดอร์/การเงิน/ธุรกรรมใดๆ
+model PetTaxiReminder {
+  id             String   @id @default(cuid())
+  scheduledAt    DateTime // วัน+เวลานัด (เก็บเป็น UTC แสดง/แก้ไขตามเวลาไทย Asia/Bangkok)
+  customerName   String // ชื่อลูกค้า — พิมพ์เองหรือเลือกจากลูกค้าในระบบก็ได้
+  petName        String? // ชื่อสัตว์เลี้ยง
+  phone          String? // เบอร์โทร
+  pickupLocation String? // จุดรับ / สถานที่รับ-ส่ง
+  note           String? // หมายเหตุ / รายละเอียดเพิ่มเติม
+  done           Boolean  @default(false) // เรียกรถแล้ว / เสร็จสิ้น
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  // ผูกลูกค้า/สัตว์เลี้ยงในระบบ (ถ้าเลือกจากรายชื่อ) — ลบลูกค้า/สัตว์แล้วข้อมูลที่บันทึกไว้ (snapshot) ยังอยู่
+  customer       Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  customerId     String?
+  pet            Pet?      @relation(fields: [petId], references: [id], onDelete: SetNull)
+  petId          String?
+  // พนักงานที่บันทึกการจอง — เก็บชื่อไว้เป็น snapshot เพื่อให้แสดงได้เสมอ
+  createdBy      User?     @relation("PetTaxiReminderCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdById    String?
+  createdByName  String?
+
+  @@index([customerId])
+  @@index([petId])
+  @@index([createdById])
+  @@index([scheduledAt])
 }

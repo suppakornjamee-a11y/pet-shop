@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Loader2, Plus, Trash2, Save, ImagePlus, X, Syringe, Bug } from "lucide-react";
@@ -302,6 +302,11 @@ export function RegisterForm({
   const router = useRouter();
   const isEdit = mode === "edit";
   const readOnly = mode === "view";
+  // โหมดดูอย่างเดียว (หน้าประวัติลูกค้า): แยกข้อมูลเจ้าของและสัตว์เลี้ยงแต่ละตัวเป็นแท็บ
+  // แท็บ 0 = ข้อมูลเจ้าของ, แท็บ 1..n = สัตว์เลี้ยงตัวที่ 1..n
+  const tabbed = readOnly;
+  const [activeTab, setActiveTab] = useState(0);
+  const formRef = useRef<HTMLFormElement>(null);
   const [isPending, startTransition] = useTransition();
 
   const [customer, setCustomer] = useState<CustomerForm>(initialCustomer ?? emptyCustomer);
@@ -329,13 +334,32 @@ export function RegisterForm({
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const missingPhotos = pets.some((p) => p.photoUrls.length === 0);
-    if (missingPhotos) {
+    // ช่องบังคับที่อยู่ในแท็บซึ่งถูกซ่อนอยู่ เบราว์เซอร์จะไม่แจ้งเตือนให้ — สลับไปแท็บนั้นก่อนตรวจ
+    if (tabbed) {
+      const invalid = formRef.current?.querySelector<HTMLElement>(":invalid");
+      const panel = invalid?.closest<HTMLElement>("[data-detail-tab]");
+      if (panel) {
+        const idx = Number(panel.dataset.detailTab);
+        if (idx !== activeTab) {
+          setActiveTab(idx);
+          setTimeout(() => {
+            const el = invalid as HTMLInputElement;
+            el.focus?.();
+            el.reportValidity?.();
+          }, 0);
+          return;
+        }
+      }
+    }
+    const missingPhotoIdx = pets.findIndex((p) => p.photoUrls.length === 0);
+    if (missingPhotoIdx !== -1) {
+      if (tabbed) setActiveTab(missingPhotoIdx + 1);
       toast.error(t.register.petPhotoRequired);
       return;
     }
-    const missingVaccinePhotos = pets.some((p) => p.vaccinePhotoUrls.length === 0);
-    if (missingVaccinePhotos) {
+    const missingVaccineIdx = pets.findIndex((p) => p.vaccinePhotoUrls.length === 0);
+    if (missingVaccineIdx !== -1) {
+      if (tabbed) setActiveTab(missingVaccineIdx + 1);
       toast.error(t.register.vaccinePhotoRequired);
       return;
     }
@@ -360,8 +384,42 @@ export function RegisterForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
+    <form ref={formRef} onSubmit={handleSubmit} className="space-y-6">
+      {tabbed && (
+        <div className="max-w-full overflow-x-auto pb-1">
+          <div
+            role="tablist"
+            className="inline-flex w-max max-w-full flex-wrap items-center gap-1 rounded-3xl bg-white p-1 shadow-sm ring-1 ring-pink-100 sm:rounded-full dark:bg-card dark:ring-border"
+          >
+            {[
+              { key: "owner", label: t.register.ownerInfoTitle },
+              ...pets.map((p, i) => ({
+                key: p.id ?? `pet-${i}`,
+                label: p.name.trim() || t.register.petNumberTitle(i + 1),
+              })),
+            ].map((tab, idx) => (
+              <button
+                key={tab.key}
+                type="button"
+                role="tab"
+                aria-selected={activeTab === idx}
+                onClick={() => setActiveTab(idx)}
+                className={
+                  "rounded-full px-5 py-2 text-sm whitespace-nowrap transition-all " +
+                  (activeTab === idx
+                    ? "bg-[#E0457B] font-semibold text-white shadow-sm"
+                    : "font-medium text-neutral-600 hover:bg-pink-50 hover:text-neutral-900 dark:text-neutral-300 dark:hover:bg-accent dark:hover:text-white")
+                }
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Section 1: ข้อมูลเจ้าของ */}
+      <div data-detail-tab={0} className={tabbed && activeTab !== 0 ? "hidden" : undefined}>
       <Card>
         <CardHeader>
           <CardTitle className="text-base">{t.register.ownerInfoTitle}</CardTitle>
@@ -420,10 +478,16 @@ export function RegisterForm({
           </div>
         </CardContent>
       </Card>
+      </div>
 
       {/* Section 2: ข้อมูลสัตว์เลี้ยงรายตัว */}
       {pets.map((pet, i) => (
-        <Card key={i}>
+        <div
+          key={i}
+          data-detail-tab={i + 1}
+          className={tabbed && activeTab !== i + 1 ? "hidden" : undefined}
+        >
+        <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <SpeciesIcon species={pet.species} className="h-5 w-5" />
@@ -672,6 +736,7 @@ export function RegisterForm({
             </div>
           </CardContent>
         </Card>
+        </div>
       ))}
 
       {!readOnly && (
