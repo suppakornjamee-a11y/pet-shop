@@ -46,7 +46,10 @@ export const petRegisterSchema = petSchema.extend({
   foodNote: z.string().min(1, "กรุณากรอกรายละเอียดการให้อาหาร"),
   medicationNote: z.string().min(1, "กรุณากรอกรายละเอียดการให้ยา"),
   photoUrls: z.array(z.string()).min(1, "กรุณาแนบรูปสัตว์เลี้ยงอย่างน้อย 1 รูป"),
-  vaccinePhotoUrls: z.array(z.string()).min(1, "กรุณาแนบรูปสมุดวัคซีนอย่างน้อย 1 รูป"),
+  vaccinePhotoUrls: z
+    .array(z.string())
+    .min(2, "กรุณาแนบรูปสมุดวัคซีนอย่างน้อย 2 รูป")
+    .max(4, "แนบรูปสมุดวัคซีนได้ไม่เกิน 4 รูป"),
 });
 
 export function petCreateData(p: z.infer<typeof petSchema>) {

@@ -88,21 +88,27 @@ const emptyPet: PetForm = {
 };
 
 const MAX_PHOTOS = 2;
+// รูปสมุดวัคซีน: แนบได้สูงสุด 4 รูป และต้องแนบอย่างน้อย 2 รูป
+const MAX_VACCINE_PHOTOS = 4;
+const MIN_VACCINE_PHOTOS = 2;
 
 function MultiPhotoUpload({
   label,
   values,
   onChange,
   readOnly,
+  max = MAX_PHOTOS,
 }: {
   label: string;
   values: string[];
   onChange: (dataUrls: string[]) => void;
   readOnly?: boolean;
+  /** จำนวนรูปสูงสุดที่แนบได้ (ค่าเริ่มต้น = MAX_PHOTOS) */
+  max?: number;
 }) {
   const { t, locale } = useI18n();
   const [loading, setLoading] = useState(false);
-  const remaining = MAX_PHOTOS - values.length;
+  const remaining = max - values.length;
 
   async function handleFiles(files: FileList | null) {
     if (!files || files.length === 0 || remaining <= 0) return;
@@ -357,7 +363,7 @@ export function RegisterForm({
       toast.error(t.register.petPhotoRequired);
       return;
     }
-    const missingVaccineIdx = pets.findIndex((p) => p.vaccinePhotoUrls.length === 0);
+    const missingVaccineIdx = pets.findIndex((p) => p.vaccinePhotoUrls.length < MIN_VACCINE_PHOTOS);
     if (missingVaccineIdx !== -1) {
       if (tabbed) setActiveTab(missingVaccineIdx + 1);
       toast.error(t.register.vaccinePhotoRequired);
@@ -515,9 +521,10 @@ export function RegisterForm({
                 readOnly={readOnly}
               />
               <MultiPhotoUpload
-                label={t.register.vaccinePhotoLabel(MAX_PHOTOS)}
+                label={t.register.vaccinePhotoLabel(MIN_VACCINE_PHOTOS, MAX_VACCINE_PHOTOS)}
                 values={pet.vaccinePhotoUrls}
                 onChange={(v) => updatePet(i, { vaccinePhotoUrls: v })}
+                max={MAX_VACCINE_PHOTOS}
                 readOnly={readOnly}
               />
             </div>
