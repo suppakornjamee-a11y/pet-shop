@@ -1259,7 +1259,7 @@ export async function getBookedRoomUnitIdsAction(roomId: string, checkInDate: st
   return localizeActionResult(await getBookedRoomUnitIdsActionImpl(roomId, checkInDate, checkInTime, checkOutDate, checkOutTime, excludeOrderId));
 }
 
-/** จำนวนครั้งที่ลูกค้าเคยเข้าพักโรงแรม — ใช้แสดง/ตรวจสิทธิ์แพ็คเกจ 5 ฟรี 1 ในฟอร์มสร้างออเดอร์ */
+/** จำนวนครั้งที่ลูกค้าเคยเข้าพักโรงแรมที่ชำระเงินครบแล้ว (ไม่นับที่ยกเลิก) — ใช้แสดง/ตรวจสิทธิ์แพ็คเกจ 5 ฟรี 1 ในฟอร์มสร้างออเดอร์ */
 export async function getCustomerBoardingStayCountAction(
   customerId: string,
   excludeOrderId?: string

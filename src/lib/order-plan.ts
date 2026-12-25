@@ -21,6 +21,7 @@ import {
   type BoardingExtraPet,
 } from "@/lib/boarding-pricing";
 import { Prisma } from "@/generated/prisma/client";
+import { isOrderFullyPaid } from "@/lib/order-kind";
 
 // ตรรกะคำนวณราคา + ตรวจสอบคิว/ห้องว่าง ใช้ร่วมกันทั้งฝั่งพนักงาน (src/app/actions/orders.ts)
 // และฝั่งลูกค้าเองผ่าน LINE LIFF (src/app/actions/liff.ts) — ห้ามแยกกฎเป็นคนละชุด
@@ -129,17 +130,30 @@ function fmtStay(d: Date): string {
   }).format(d);
 }
 
-/** จำนวนครั้งที่ลูกค้าเคยเข้าพักโรงแรม (ออเดอร์ที่มีห้อง และไม่ถูกยกเลิก) — ใช้ตรวจสิทธิ์แพ็คเกจ 5 ฟรี 1 */
+/**
+ * จำนวนครั้งที่ลูกค้าเคยเข้าพักโรงแรม — นับเฉพาะออเดอร์ที่มีห้อง ชำระเงินครบแล้ว และไม่ถูกยกเลิก
+ * ใช้แสดง "เข้าพักแล้ว X ครั้ง" และตรวจสิทธิ์แพ็คเกจ 5 ฟรี 1 ทั้งฝั่งหน้าจอและ buildOrderPlan
+ *
+ * "ชำระเงินแล้ว" ในระบบนี้ไม่ใช่ PaymentStatus.PAID (enum นั้นไม่มีค่านี้) และไม่ใช่แค่ Order.status === PAID
+ * เพราะออเดอร์ที่จ่ายครบแล้วยังเดินต่อไปเป็น IN_PROGRESS / COMPLETED ได้ — ใช้ isOrderFullyPaid
+ * (ยอด Payment ที่ VERIFIED >= total + extraCharges) แบบเดียวกับ badge/ปุ่มเริ่มงานฝากเลี้ยง
+ */
 export async function countPastBoardingStays(customerId: string, excludeOrderId?: string): Promise<number> {
   if (!customerId) return 0;
-  return prisma.order.count({
+  const orders = await prisma.order.findMany({
     where: {
       customerId,
       roomId: { not: null },
-      status: { not: 'CANCELLED' },
+      status: { not: "CANCELLED" },
       ...(excludeOrderId ? { id: { not: excludeOrderId } } : {}),
     },
+    select: {
+      total: true,
+      payments: { select: { status: true, amount: true } },
+      extraCharges: { select: { amount: true } },
+    },
   });
+  return orders.filter((order) => isOrderFullyPaid(order)).length;
 }
 
 /**
