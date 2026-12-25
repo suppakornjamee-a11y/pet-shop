@@ -5,10 +5,17 @@ import { ProductImportExport } from "@/components/product-import-export";
 import { getDictionary } from "@/i18n/get-dictionary";
 import { getLocale } from "@/i18n/get-locale";
 import { requireStaffUser } from "@/lib/auth-helpers";
+import { getBranchScope } from "@/lib/branch";
+import { getBranchStockMap } from "@/lib/branch-stock";
+import { BranchPageFilter } from "@/components/branch-page-filter";
 
 export default async function StockSettingsPage() {
   await requireStaffUser();
-  const products = await prisma.product.findMany({ orderBy: { createdAt: "desc" } });
+  const scope = await getBranchScope();
+  const [products, stockMap] = await Promise.all([
+    prisma.product.findMany({ orderBy: { createdAt: "desc" } }),
+    getBranchStockMap(scope.filterBranchId),
+  ]);
   const t = getDictionary(await getLocale());
   return (
     <div className="mx-auto max-w-5xl">
@@ -16,6 +23,7 @@ export default async function StockSettingsPage() {
         title={t.settings.stock.title}
         action={<ProductImportExport />}
       />
+      <BranchPageFilter scope={scope} />
       <StockManager
         products={products.map((p) => ({
           id: p.id,
@@ -26,7 +34,7 @@ export default async function StockSettingsPage() {
           price: p.price,
           cost: p.cost,
           unit: p.unit,
-          stockQty: p.stockQty,
+          stockQty: stockMap.get(p.id) ?? 0,
           imageUrl: p.imageUrl,
           active: p.active,
         }))}

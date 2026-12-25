@@ -149,7 +149,8 @@ export async function countPastBoardingStays(customerId: string, excludeOrderId?
  */
 export async function buildOrderPlan(
   data: OrderFormData,
-  excludeOrderId?: string
+  excludeOrderId?: string,
+  branchId?: string
 ): Promise<
   | {
       ok: true;
@@ -194,7 +195,10 @@ export async function buildOrderPlan(
       ? prisma.service.findMany({ where: { id: { in: data.serviceIds } } })
       : Promise.resolve([]),
     data.roomId
-      ? prisma.room.findUnique({ where: { id: data.roomId }, include: { category: true } })
+      ? prisma.room.findFirst({
+          where: { id: data.roomId, ...(branchId ? { branchId } : {}) },
+          include: { category: true },
+        })
       : Promise.resolve(null),
     data.productLines.length
       ? prisma.product.findMany({ where: { id: { in: data.productLines.map((p) => p.productId) } } })
@@ -219,7 +223,7 @@ export async function buildOrderPlan(
     if (appointmentAt.getTime() < Date.now()) {
       return { ok: false, error: "ไม่สามารถจองคิวย้อนหลังได้ กรุณาเลือกเวลาในอนาคต" };
     }
-    if (!(await isSlotAvailable(appointmentDate, appointmentTime, excludeOrderId, data.queueType))) {
+    if (!(await isSlotAvailable(appointmentDate, appointmentTime, excludeOrderId, data.queueType, branchId))) {
       return { ok: false, error: "ช่วงเวลานี้มีคิวแล้ว กรุณาเลือกช่วงเวลาอื่น" };
     }
   }
@@ -428,9 +432,14 @@ export async function buildOrderPlan(
   let holidaySurcharge = 0;
   let holidayLabel: string | null = null;
   if (serviceDateStr && isValidDateStr(serviceDateStr)) {
-    const holiday = await prisma.holiday.findUnique({
-      where: { date: thaiDayRange(serviceDateStr).start },
-    });
+    const holidayDate = thaiDayRange(serviceDateStr).start;
+    const holiday = branchId
+      ? await prisma.holiday.findUnique({
+          where: { branchId_date: { branchId, date: holidayDate } },
+        })
+      : await prisma.holiday.findFirst({
+          where: { date: holidayDate },
+        });
     // วันหยุดปกติแสดงบนปฏิทินเฉยๆ ไม่คิดค่าธรรมเนียม
     if (holiday && holiday.kind === "SPECIAL") {
       holidaySurcharge = holiday.extraCharge;
@@ -506,6 +515,8 @@ export async function persistOrder(
     status?: "PENDING_APPROVAL" | "PENDING_PAYMENT";
     groomingStyleNote?: string | null;
     groomingStyleImages?: string[];
+    branchId: string;
+    branchCode: string;
   }
 ): Promise<{ ok: true; id: string; total: number } | { ok: false; error: string }> {
   const total = plan.subtotal + plan.holidaySurcharge;
@@ -513,7 +524,7 @@ export async function persistOrder(
 
   let order: { id: string } | null = null;
   for (let attempt = 0; attempt < 5; attempt++) {
-    const code = await generateOrderCode();
+    const code = await generateOrderCode(meta.branchCode);
     try {
       order = await prisma.$transaction(async (tx) => {
         if (plan.roomUnitId && plan.room && plan.checkInAt && plan.checkOutAt) {
@@ -523,6 +534,7 @@ export async function persistOrder(
         return tx.order.create({
         data: {
           code,
+          branchId: meta.branchId,
           customerId: data.customerId,
           petId: data.petId || null,
           roomId: plan.room?.id ?? null,

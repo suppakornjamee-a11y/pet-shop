@@ -26,6 +26,8 @@ import {
   Sparkle,
 } from "@/components/dashboard-illustrations";
 import { requireStaffUser } from "@/lib/auth-helpers";
+import { branchWhere, getBranchScope, requestedBranchParam } from "@/lib/branch";
+import { BranchPageFilter } from "@/components/branch-page-filter";
 import { loadStaffAlerts, type StaffAlert } from "@/lib/staff-alerts";
 import { isValidDateStr, thaiDayRange, toThaiDateStr } from "@/lib/slots";
 
@@ -117,6 +119,8 @@ export default async function DashboardPage(props: PageProps<"/">) {
   const locale = await getLocale();
   const t = getDictionary(locale);
   const searchParams = await props.searchParams;
+  const scope = await getBranchScope(requestedBranchParam(searchParams));
+  const scoped = branchWhere(scope);
   const dateParam = typeof searchParams.date === "string" ? searchParams.date : undefined;
   // "วันนี้" และขอบวันต้องนับตามเวลาไทย — เดิมใช้เวลาของเครื่อง บน Vercel (UTC) วันใหม่จึงเริ่มตอน 07:00
   // งานช่วงเที่ยงคืนถึงเจ็ดโมงเช้าไปโผล่ในวันก่อนหน้า และหน้าแรกยังเปิดเป็นเมื่อวานจนถึง 07:00
@@ -131,14 +135,15 @@ export default async function DashboardPage(props: PageProps<"/">) {
   const dayRange = { gte: startOfDay, lt: endOfDay };
   const notCancelled = { not: "CANCELLED" as const };
   const STAT_FILTERS = {
-    checkin: { checkInAt: dayRange, status: notCancelled },
-    checkout: { checkOutAt: dayRange, status: notCancelled },
+    checkin: { ...scoped, checkInAt: dayRange, status: notCancelled },
+    checkout: { ...scoped, checkOutAt: dayRange, status: notCancelled },
     grooming: {
+      ...scoped,
       appointmentAt: dayRange,
       OR: [{ queueType: "BATH" as const }, { queueType: null }],
       status: notCancelled,
     },
-    cafe: { orderType: "SHOP" as const, createdAt: dayRange, status: notCancelled },
+    cafe: { ...scoped, orderType: "SHOP" as const, createdAt: dayRange, status: notCancelled },
   };
   const rawFilter = typeof searchParams.f === "string" ? searchParams.f : undefined;
   const activeFilter = (
@@ -162,7 +167,7 @@ export default async function DashboardPage(props: PageProps<"/">) {
     return buildHref({ f: activeFilter === key ? null : key }, "#day-orders");
   }
 
-  const futureWhere = { status: notCancelled };
+  const futureWhere = { ...scoped, status: notCancelled };
   const [
     dayOrderList,
     checkInsToday,
@@ -175,7 +180,7 @@ export default async function DashboardPage(props: PageProps<"/">) {
     staffAlerts,
   ] = await Promise.all([
     prisma.order.findMany({
-      where: activeFilter ? STAT_FILTERS[activeFilter] : { createdAt: dayRange },
+      where: activeFilter ? STAT_FILTERS[activeFilter] : { ...scoped, createdAt: dayRange },
       // กรองอยู่แล้วอยากเห็นครบ ไม่ใช่แค่ 10 รายการล่าสุดเหมือนตอนดูรวม
       take: activeFilter ? 50 : 10,
       orderBy: { createdAt: "desc" },
@@ -195,6 +200,7 @@ export default async function DashboardPage(props: PageProps<"/">) {
     // เหตุการณ์ของวันที่เลือก (เช็คอิน/เช็คเอ้าท์/คิวอาบน้ำ-ตัดขน-บริการอื่น) — ใช้ประกอบ "ตารางงานวันนี้"
     prisma.order.findMany({
       where: {
+        ...scoped,
         status: notCancelled,
         OR: [{ checkInAt: dayRange }, { checkOutAt: dayRange }, { appointmentAt: dayRange }],
       },
@@ -214,7 +220,7 @@ export default async function DashboardPage(props: PageProps<"/">) {
       orderBy: { appointmentAt: "asc" },
       take: 20,
     }),
-    loadStaffAlerts(user),
+    loadStaffAlerts(user, scope.filterBranchId),
   ]);
   const alerts = staffAlerts.items;
 
@@ -323,6 +329,7 @@ export default async function DashboardPage(props: PageProps<"/">) {
 
   return (
     <div>
+      <BranchPageFilter scope={scope} />
       <PageHeader
         title={t.dashboard.title}
         description={isToday ? t.dashboard.overviewToday : t.dashboard.overviewOn(dateLabel)}

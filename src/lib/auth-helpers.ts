@@ -15,7 +15,14 @@ export async function getSessionUser() {
   if (!session?.user?.id) return null;
   const current = await prisma.user.findUnique({
     where: { id: session.user.id },
-    select: { active: true, role: true, groomerLevel: true, name: true },
+    select: {
+      active: true,
+      role: true,
+      groomerLevel: true,
+      name: true,
+      branchId: true,
+      branch: { select: { code: true, name: true, nameEn: true } },
+    },
   });
   if (!current || !current.active) return null;
   return {
@@ -23,6 +30,10 @@ export async function getSessionUser() {
     role: current.role,
     groomerLevel: current.groomerLevel,
     name: current.name,
+    branchId: current.role === "MANAGER" ? null : current.branchId,
+    branchCode: current.role === "MANAGER" ? null : (current.branch?.code ?? null),
+    branchName: current.role === "MANAGER" ? null : (current.branch?.name ?? null),
+    branchNameEn: current.role === "MANAGER" ? null : (current.branch?.nameEn ?? null),
   };
 }
 
@@ -33,10 +44,17 @@ export async function requireUser() {
   return user;
 }
 
-/** ต้องเป็น ADMIN เท่านั้น (สิทธิ์เต็ม) */
+/** ต้องเป็น ADMIN ประจำสาขา หรือ MANAGER ภาพรวม */
 export async function requireAdmin() {
   const user = await requireUser();
-  if (user.role !== "ADMIN") redirect("/");
+  if (user.role !== "ADMIN" && user.role !== "MANAGER") redirect("/");
+  return user;
+}
+
+/** ต้องเป็นผู้จัดการภาพรวมทุกสาขา */
+export async function requireManager() {
+  const user = await requireUser();
+  if (user.role !== "MANAGER") redirect("/");
   return user;
 }
 

@@ -18,6 +18,8 @@ import { prisma } from "@/lib/prisma";
 import { allergyText } from "@/lib/pet-notes";
 import { normalizeBoardingOptions } from "@/lib/boarding-pricing";
 import { requireUser } from "@/lib/auth-helpers";
+import { branchDisplayName, canMutateBranchRecord } from "@/lib/branch";
+import { BranchBadge } from "@/components/branch-badge";
 import { formatBaht, formatDate, formatDateTime } from "@/lib/format";
 import { roomUnitDisplayName } from "@/lib/room-label";
 import { getOrderKind, getMyGroomerPhase, getStatusBadgeInfo, isBeforeServiceDay } from "@/lib/order-kind";
@@ -81,6 +83,7 @@ export default async function OrderDetailPage(props: PageProps<"/orders/[id]">) 
       where: { id },
       include: {
         customer: true,
+        branch: { select: { name: true, nameEn: true, code: true } },
         pet: { include: { fleaTickProduct: true } },
         room: { include: { category: true } },
         roomUnit: true,
@@ -132,8 +135,9 @@ export default async function OrderDetailPage(props: PageProps<"/orders/[id]">) 
     .filter((p) => p.status === "VERIFIED")
     .reduce((sum, p) => sum + p.amount, 0);
   // แก้ไข/เพิ่มรายการในออเดอร์ได้ตราบใดที่ยังไม่ยกเลิกและยอดคงเหลือ (รวมค่าเสียหายเพิ่มเติม) ยังไม่ชำระครบ
+  const canMutateOrder = canMutateBranchRecord(user, order.branchId);
   const canEditItems =
-    order.status !== "CANCELLED" && verifiedSum < order.total + extraChargesTotal;
+    canMutateOrder && order.status !== "CANCELLED" && verifiedSum < order.total + extraChargesTotal;
   const isGroomer = user.role === "GROOMER";
   const orderKind = getOrderKind(order);
   const isFullyPaid = verifiedSum >= order.total + extraChargesTotal;
@@ -391,6 +395,14 @@ export default async function OrderDetailPage(props: PageProps<"/orders/[id]">) 
 
   return (
     <div className="mx-auto max-w-5xl">
+      {!canMutateOrder && (
+        <div className="mb-4 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300">
+          {t.branch.viewOnlyOtherBranch}
+        </div>
+      )}
+      <div className="mb-3">
+        <BranchBadge label={branchDisplayName(order.branch, locale)} />
+      </div>
       <PageHeader
         title={order.code}
         description={t.orders.detailCreatedAt(formatDateTime(order.createdAt, locale))}
@@ -401,6 +413,7 @@ export default async function OrderDetailPage(props: PageProps<"/orders/[id]">) 
             </Button>
             {/* หน้าแก้ไขออเดอร์เป็นฟอร์มลูกค้า+สัตว์เลี้ยง บิลร้านอาหารไม่มีข้อมูลพวกนี้ จึงไม่มีปุ่ม */}
             {!isShopOrder &&
+              canMutateOrder &&
               (order.status === "PENDING_PAYMENT" || order.status === "PENDING_APPROVAL") &&
               !isGroomer && (
               <Button
@@ -430,7 +443,7 @@ export default async function OrderDetailPage(props: PageProps<"/orders/[id]">) 
 
       <div className={cn("grid gap-6", !isGroomer && "xl:grid-cols-3")}>
         <div className={cn("space-y-6", !isGroomer && "lg:col-span-2")}>
-          {requestView && <BookingRequestPanel request={requestView} canManage={!isGroomer} />}
+          {requestView && <BookingRequestPanel request={requestView} canManage={!isGroomer && canMutateOrder} />}
           <Card className="rounded-3xl border-pink-100 dark:border-pink-900/40">
             <CardHeader>
               {/* ชื่อ + ป้ายสถานะอยู่ซ้าย ปุ่มดำเนินการชิดขวาในแถวเดียวกัน · จอแคบ: ปุ่มลงมาอยู่ใต้ชื่อ ชิดซ้าย */}
@@ -439,7 +452,7 @@ export default async function OrderDetailPage(props: PageProps<"/orders/[id]">) 
                   <CardTitle className="whitespace-nowrap text-base">{t.orders.orderDetails}</CardTitle>
                   <OrderStatusBadges info={badgeInfo} t={t} />
                 </div>
-                <OrderStatusControl
+                {canMutateOrder && <OrderStatusControl
                   isShopOrder={isShopOrder}
                   orderId={order.id}
                   status={order.status}
@@ -450,7 +463,7 @@ export default async function OrderDetailPage(props: PageProps<"/orders/[id]">) 
                   iHaveStartedNotFinished={iHaveStartedNotFinished}
                   badgeInfo={badgeInfo}
                   beforeServiceDay={isBeforeServiceDay(order)}
-                />
+                />}
               </div>
               {orderKind === "BATH" && activeWorkers.length > 0 && (
                 <p className="text-xs text-muted-foreground">
@@ -700,7 +713,7 @@ export default async function OrderDetailPage(props: PageProps<"/orders/[id]">) 
           </Card>
 
           {/* เพิ่มบริการเข้าออเดอร์ใช้กับงานบริการเท่านั้น บิลร้านอาหารเพิ่มของผ่านหน้าเมนู */}
-          {!isShopOrder && (isGroomer || canEditItems) && order.status !== "CANCELLED" && (
+          {canMutateOrder && !isShopOrder && (isGroomer || canEditItems) && order.status !== "CANCELLED" && (
             <Card className="rounded-3xl border-pink-100 dark:border-pink-900/40">
               <CardHeader>
                 <CardTitle className="text-base">{t.orders.addItem.title}</CardTitle>
@@ -717,7 +730,7 @@ export default async function OrderDetailPage(props: PageProps<"/orders/[id]">) 
           )}
 
           {/* ค่าเสียหายเพิ่มเติมใช้กับงานบริการ/ห้องพักเท่านั้น */}
-          {!isShopOrder && (
+          {canMutateOrder && !isShopOrder && (
           <OrderExtraCharges
             orderId={order.id}
             charges={order.extraCharges.map((c) => ({
@@ -766,7 +779,7 @@ export default async function OrderDetailPage(props: PageProps<"/orders/[id]">) 
           )}
         </div>
 
-        {!isGroomer && (
+        {!isGroomer && canMutateOrder && (
           <div className="lg:col-span-1">
             {order.payments.length > 0 ? (
               <PaymentPanel

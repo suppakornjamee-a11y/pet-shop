@@ -14,6 +14,10 @@ export const authConfig = {
         token.role = (user as { role: Role }).role;
         token.username = (user as { username: string }).username;
         token.groomerLevel = (user as { groomerLevel: GroomerLevel | null }).groomerLevel;
+        token.branchId = (user as { branchId: string | null }).branchId ?? null;
+        token.branchCode = (user as { branchCode: string | null }).branchCode ?? null;
+        token.branchName = (user as { branchName: string | null }).branchName ?? null;
+        token.branchNameEn = (user as { branchNameEn: string | null }).branchNameEn ?? null;
       }
       return token;
     },
@@ -23,6 +27,10 @@ export const authConfig = {
         session.user.role = token.role as Role;
         session.user.username = token.username as string;
         session.user.groomerLevel = token.groomerLevel as GroomerLevel | null;
+        session.user.branchId = (token.branchId as string | null) ?? null;
+        session.user.branchCode = (token.branchCode as string | null) ?? null;
+        session.user.branchName = (token.branchName as string | null) ?? null;
+        session.user.branchNameEn = (token.branchNameEn as string | null) ?? null;
       }
       return session;
     },

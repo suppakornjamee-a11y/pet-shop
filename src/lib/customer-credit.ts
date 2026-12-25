@@ -13,6 +13,7 @@ export async function recordCustomerCredit(params: {
   reason: string;
   orderId?: string | null;
   createdById?: string | null;
+  branchId?: string | null;
 }): Promise<void> {
   await prisma.$transaction([
     prisma.customer.update({
@@ -26,6 +27,7 @@ export async function recordCustomerCredit(params: {
         reason: params.reason,
         orderId: params.orderId ?? null,
         createdById: params.createdById ?? null,
+        branchId: params.branchId ?? null,
       },
     }),
   ]);

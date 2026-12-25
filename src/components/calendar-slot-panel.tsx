@@ -2,6 +2,7 @@ import Link from "next/link";
 import { CalendarDays, Clock } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth-helpers";
+import { branchWhere, getBranchScope } from "@/lib/branch";
 import { isSlotHolding } from "@/lib/booking";
 import { getStatusBadgeInfo } from "@/lib/order-kind";
 import { SLOT_CAPACITY, TIME_SLOTS, isPastSlot, thaiDayRange, toThaiTimeStr } from "@/lib/slots";
@@ -36,9 +37,11 @@ export async function CalendarSlotPanel({
   const locale = await getLocale();
   const t = getDictionary(locale);
   const { start, end } = thaiDayRange(dateStr);
+  const scope = await getBranchScope();
 
   const rows = await prisma.order.findMany({
     where: {
+      ...branchWhere(scope),
       appointmentAt: { gte: start, lt: end },
       ...(queueType === "BATH"
         ? { OR: [{ queueType: "BATH" as const }, { queueType: null }] }

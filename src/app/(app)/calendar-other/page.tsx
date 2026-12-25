@@ -5,6 +5,8 @@ import { toThaiDateStr, todayThaiStr, thaiMonthRange, isValidDateStr } from "@/l
 import { isSlotHolding } from "@/lib/booking";
 import { cn } from "@/lib/utils";
 import { requireUser } from "@/lib/auth-helpers";
+import { branchWhere, getBranchScope, requestedBranchParam } from "@/lib/branch";
+import { BranchPageFilter } from "@/components/branch-page-filter";
 import { ServiceHistoryTabs } from "@/components/service-history-tabs";
 import { CalendarDateJumpPicker } from "@/components/calendar-date-jump-picker";
 import { CalendarSlotPanel } from "@/components/calendar-slot-panel";
@@ -14,6 +16,7 @@ import { getLocale } from "@/i18n/get-locale";
 export default async function CalendarOtherPage(props: PageProps<"/calendar-other">) {
   await requireUser();
   const sp = await props.searchParams;
+  const scope = await getBranchScope(requestedBranchParam(sp));
   const locale = await getLocale();
   const t = getDictionary(locale);
   const WEEKDAYS = t.common.weekdaysShort;
@@ -30,7 +33,7 @@ export default async function CalendarOtherPage(props: PageProps<"/calendar-othe
   // ดึงเท่าที่ isSlotHolding ต้องใช้ + วันนัด เพราะหน้านี้ใช้แค่ "นับจำนวนคิวต่อวัน" อย่างเดียว
   const { start, end } = thaiMonthRange(monthStr);
   const rawBookings = await prisma.order.findMany({
-    where: { appointmentAt: { gte: start, lt: end }, queueType: "OTHER" },
+    where: { ...branchWhere(scope), appointmentAt: { gte: start, lt: end }, queueType: "OTHER" },
     select: {
       appointmentAt: true,
       status: true,
@@ -58,6 +61,7 @@ export default async function CalendarOtherPage(props: PageProps<"/calendar-othe
 
   return (
     <div className="mx-auto max-w-[1400px] space-y-5">
+      <BranchPageFilter scope={scope} />
       <div><ServiceHistoryTabs kind="OTHER" active="booking" /></div>
 
       {/* ตัวเลือกวันที่ชิดขวาเหนือการ์ดปฏิทิน */}

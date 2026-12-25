@@ -2,6 +2,8 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { OrderStatus } from "@/generated/prisma/enums";
 import { requireUser } from "@/lib/auth-helpers";
+import { branchWhere, getBranchScope, requestedBranchParam } from "@/lib/branch";
+import { BranchPageFilter } from "@/components/branch-page-filter";
 import { formatBaht, formatDate } from "@/lib/format";
 import { getStatusBadgeInfo, type StatusBadgeInfo } from "@/lib/order-kind";
 import { thaiDayRange, todayThaiStr, isValidDateStr } from "@/lib/slots";
@@ -62,6 +64,7 @@ export default async function BoardingOrdersPage(props: PageProps<"/orders/board
   const user = await requireUser();
   const locale = await getLocale();
   const t = getDictionary(locale);
+  const scope = await getBranchScope(requestedBranchParam(searchParams));
   const en = locale === "en";
 
   const filters: { label: string; value: string }[] = [
@@ -80,6 +83,7 @@ export default async function BoardingOrdersPage(props: PageProps<"/orders/board
 
   const orders = await prisma.order.findMany({
     where: {
+      ...branchWhere(scope),
       orderType: "SERVICE", // กันบิลร้านอาหารหลุดมาปนในลิสต์งานบริการ
       // โรงแรมกรองตามช่วงวันเข้าพักที่ครอบคลุมวันที่เลือก (ตรงกับตารางหน้า /boarding)
       OR: [
@@ -147,6 +151,7 @@ export default async function BoardingOrdersPage(props: PageProps<"/orders/board
 
   return (
     <div className="relative mx-auto max-w-[1400px]">
+      <BranchPageFilter scope={scope} />
       {/* ลายอุ้งเท้าชมพูจาง ๆ ด้านบน (ไม่รับคลิก) */}
       <div aria-hidden className="pointer-events-none absolute -top-3 right-48 hidden h-16 w-72 select-none lg:block">
         <PawPrint className="absolute top-0 right-10 h-8 w-8 rotate-12 text-primary/15" />

@@ -42,7 +42,7 @@ export default async function FleaTickSettingsPage() {
     <div className="mx-auto max-w-4xl">
       <PageHeader title={t.fleaTick.title} />
       <FleaTickManager
-        isAdmin={user.role === "ADMIN"}
+        isAdmin={user.role === "ADMIN" || user.role === "MANAGER"}
         products={products.map((p) => ({
           id: p.id,
           name: p.name,

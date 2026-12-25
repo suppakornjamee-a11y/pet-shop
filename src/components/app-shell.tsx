@@ -35,6 +35,7 @@ import {
   CalendarCheck,
   IdCard,
   BookUser,
+  Building2,
 } from "lucide-react";
 import type { Role } from "@/generated/prisma/enums";
 import type { Dictionary } from "@/i18n/dictionaries/th";
@@ -58,12 +59,15 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ProfileDialog } from "@/components/profile-dialog";
+import { BranchSwitcher } from "@/components/branch-switcher";
+import { isAdminLikeRole, isManagerRole } from "@/lib/roles";
 
 type NavItem = {
   href: string;
   label: string;
   icon: LucideIcon;
   adminOnly?: boolean;
+  managerOnly?: boolean;
   hiddenForGroomer?: boolean;
   /** เส้นทางอื่นที่ถือว่าอยู่ในเมนูนี้ด้วย (ใช้ไฮไลต์ + กางกลุ่มอัตโนมัติ) */
   match?: string[];
@@ -171,6 +175,7 @@ function getNavEntries(t: Dictionary): NavEntry[][] {
           { href: "/settings/users", label: t.nav.users, icon: UserCog, adminOnly: true },
           { href: "/settings/shop-info", label: t.nav.shopInfo, icon: Store, adminOnly: true },
           { href: "/settings/holidays", label: t.nav.holidays, icon: CalendarOff, adminOnly: true },
+          { href: "/settings/branches", label: t.nav.branches, icon: Building2, managerOnly: true },
         ],
       },
     ],
@@ -190,7 +195,11 @@ function isItemActive(pathname: string, item: NavItem) {
 }
 
 function canSee(item: NavItem, role: Role) {
-  return (!item.adminOnly || role === "ADMIN") && (!item.hiddenForGroomer || role !== "GROOMER");
+  return (
+    (!item.adminOnly || isAdminLikeRole(role)) &&
+    (!item.managerOnly || isManagerRole(role)) &&
+    (!item.hiddenForGroomer || role !== "GROOMER")
+  );
 }
 
 type User = {
@@ -202,7 +211,10 @@ type User = {
 };
 
 function roleLabel(t: Dictionary, role: Role) {
-  return role === "ADMIN" ? t.nav.admin : role === "GROOMER" ? t.nav.groomer : t.nav.staff;
+  if (role === "MANAGER") return t.nav.manager;
+  if (role === "ADMIN") return t.nav.admin;
+  if (role === "GROOMER") return t.nav.groomer;
+  return t.nav.staff;
 }
 
 const FLAGS: { value: Locale; name: string; src: string }[] = [
@@ -538,10 +550,17 @@ function SidebarContent({
 export function AppShell({
   user,
   shopName,
+  branchSwitcher,
   children,
 }: {
   user: User;
   shopName: string;
+  branchSwitcher: {
+    isManager: boolean;
+    branches: { id: string; code: string; name: string; nameEn: string }[];
+    value: string;
+    lockedLabel: string | null;
+  };
   children: React.ReactNode;
 }) {
   const { t } = useI18n();
@@ -577,7 +596,13 @@ export function AppShell({
             </SheetContent>
           </Sheet>
 
-          <ShopPill name={shopName} canEdit={user.role === "ADMIN"} />
+          <ShopPill name={shopName} canEdit={isAdminLikeRole(user.role)} />
+
+          <BranchSwitcher
+            branches={branchSwitcher.branches}
+            value={branchSwitcher.value}
+            lockedLabel={branchSwitcher.isManager ? null : branchSwitcher.lockedLabel}
+          />
 
           <div className="flex-1" />
 

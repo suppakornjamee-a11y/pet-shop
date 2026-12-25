@@ -4,14 +4,20 @@ import { ShopMenu } from "@/components/shop-menu";
 import { getDictionary } from "@/i18n/get-dictionary";
 import { getLocale } from "@/i18n/get-locale";
 import { requireStaffUser } from "@/lib/auth-helpers";
+import { getBranchScope } from "@/lib/branch";
+import { getBranchStockMap } from "@/lib/branch-stock";
 
 export default async function ShopPage(props: PageProps<"/shop">) {
   await requireStaffUser();
   const { tab } = await props.searchParams;
-  const products = await prisma.product.findMany({
-    where: { active: true },
-    orderBy: { name: "asc" },
-  });
+  const scope = await getBranchScope();
+  const [products, stockMap] = await Promise.all([
+    prisma.product.findMany({
+      where: { active: true },
+      orderBy: { name: "asc" },
+    }),
+    getBranchStockMap(scope.writeBranchId ?? scope.filterBranchId),
+  ]);
   const t = getDictionary(await getLocale());
 
   const toMenuItem = (p: (typeof products)[number]) => ({
@@ -21,7 +27,7 @@ export default async function ShopPage(props: PageProps<"/shop">) {
     category: p.category,
     price: p.price,
     unit: p.unit,
-    stockQty: p.stockQty,
+    stockQty: stockMap.get(p.id) ?? 0,
     imageUrl: p.imageUrl,
   });
 

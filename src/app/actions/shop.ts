@@ -7,6 +7,8 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth-helpers";
 import { generateOrderCode } from "@/lib/order-code";
+import { requireWriteBranch } from "@/lib/branch";
+import { decrementBranchStock, getProductStockQty } from "@/lib/branch-stock";
 import { buildPromptPayPayload } from "@/lib/promptpay";
 import type { ActionResult } from "./customers";
 
@@ -24,11 +26,11 @@ const shopOrderSchema = z.object({
   paymentMethod: z.enum(["CASH", "PROMPTPAY"]),
 });
 
-async function defaultPromptPayAccount() {
+async function defaultPromptPayAccount(branchId: string) {
   return (
     (await prisma.bankAccount.findFirst({
-      where: { type: "PROMPTPAY", active: true, isDefault: true },
-    })) ?? (await prisma.bankAccount.findFirst({ where: { type: "PROMPTPAY", active: true } }))
+      where: { branchId, type: "PROMPTPAY", active: true, isDefault: true },
+    })) ?? (await prisma.bankAccount.findFirst({ where: { branchId, type: "PROMPTPAY", active: true } }))
   );
 }
 
@@ -47,6 +49,9 @@ export async function createShopOrderImpl(
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
   const { items, paymentMethod } = parsed.data;
 
+  const write = await requireWriteBranch();
+  if (!write.ok) return write;
+
   const products = await prisma.product.findMany({
     where: { id: { in: items.map((i) => i.productId) }, active: true },
   });
@@ -57,10 +62,11 @@ export async function createShopOrderImpl(
     const product = byId.get(item.productId);
     if (!product) return { ok: false, error: "มีสินค้าบางรายการถูกปิดการขายหรือถูกลบไปแล้ว" };
     // ของสัตว์นับสต็อก ของคน (คาเฟ่) ทำสดตามออเดอร์ จึงไม่จำกัดจำนวน
-    if (product.target === "PET" && item.quantity > product.stockQty) {
+    const branchStock = await getProductStockQty(product.id, write.branchId);
+    if (product.target === "PET" && item.quantity > branchStock) {
       return {
         ok: false,
-        error: `${product.name} มีคงเหลือ ${product.stockQty} ${product.unit} ไม่พอกับที่สั่ง`,
+        error: `${product.name} มีคงเหลือ ${branchStock} ${product.unit} ไม่พอกับที่สั่ง`,
       };
     }
     lines.push({ product, quantity: item.quantity, subtotal: product.price * item.quantity });
@@ -69,16 +75,17 @@ export async function createShopOrderImpl(
   const total = lines.reduce((sum, l) => sum + l.subtotal, 0);
   const isCash = paymentMethod === "CASH";
 
-  const account = isCash ? null : await defaultPromptPayAccount();
+  const account = isCash ? null : await defaultPromptPayAccount(write.branchId);
   const qrPayload =
     !isCash && account?.promptpayId ? buildPromptPayPayload(account.promptpayId, total) : null;
 
-  const code = await generateOrderCode();
+  const code = await generateOrderCode(write.branch.code);
 
   const order = await prisma.$transaction(async (tx) => {
     const created = await tx.order.create({
       data: {
         code,
+        branchId: write.branchId,
         orderType: "SHOP",
         status: isCash ? "COMPLETED" : "PENDING_PAYMENT",
         subtotal: total,
@@ -114,18 +121,12 @@ export async function createShopOrderImpl(
     // ตัดสต็อกเฉพาะของสัตว์ที่นับสต็อกจริง — ตัดตอนเปิดบิลเลยเพราะของถูกหยิบออกจากชั้นแล้ว
     for (const l of lines) {
       if (l.product.target !== "PET") continue;
-      await tx.product.update({
-        where: { id: l.product.id },
-        data: { stockQty: { decrement: l.quantity } },
-      });
-      await tx.stockMovement.create({
-        data: {
-          productId: l.product.id,
-          type: "OUT",
-          quantity: l.quantity,
-          reason: `ขายหน้าร้าน ${code}`,
-          createdById: user.id,
-        },
+      await decrementBranchStock(tx, {
+        productId: l.product.id,
+        branchId: write.branchId,
+        quantity: l.quantity,
+        reason: `ขายหน้าร้าน ${code}`,
+        createdById: user.id,
       });
     }
 

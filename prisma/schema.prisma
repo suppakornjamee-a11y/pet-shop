@@ -13,7 +13,8 @@ datasource db {
 // ---------- Enums ----------
 
 enum Role {
-  ADMIN // สิทธิ์เต็ม (จัดการบัญชีธนาคาร + ผู้ใช้งานได้ + แก้ไขออเดอร์เก่าได้ไม่จำกัด)
+  MANAGER // ผู้จัดการภาพรวมทุกสาขา (branchId เป็น null) — ดู/กรองได้ทุกสาขา จัดการสาขาและผู้ใช้
+  ADMIN // แอดมินประจำสาขา (branchId บังคับ) — สิทธิ์เต็มภายในสาขาของตัวเอง
   USER // พนักงานทั่วไป
   GROOMER // ช่างอาบน้ำ (junior/senior — ดูคิวงานตัวเอง เพิ่มรายการได้ แต่แตะการชำระเงินไม่ได้)
 }
@@ -142,6 +143,34 @@ enum CreationChannel {
   LIFF // ลูกค้าทำเองผ่าน LINE LIFF mini-app
 }
 
+// ---------- Branches ----------
+
+model Branch {
+  id        String   @id @default(cuid())
+  code      String   @unique // เช่น BKK, CHO
+  name      String // ชื่อไทย เช่น กรุงเทพ
+  nameEn    String // ชื่ออังกฤษ เช่น Bangkok
+  address   String?
+  phone     String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users            User[]
+  orders           Order[]
+  bookingRequests  BookingRequest[]
+  petTaxiReminders PetTaxiReminder[]
+  roomCategories   RoomCategory[]
+  rooms            Room[]
+  roomUnits        RoomUnit[]
+  stockMovements   StockMovement[]
+  productStocks    ProductBranchStock[]
+  bankAccounts     BankAccount[]
+  holidays         Holiday[]
+  settings         Setting[]
+  customerCredits  CustomerCredit[]
+}
+
 // ---------- Staff / Auth ----------
 
 model User {
@@ -154,6 +183,9 @@ model User {
   role         Role          @default(USER)
   groomerLevel GroomerLevel? // ใช้เฉพาะ role = GROOMER — คิดคอมมิชชั่นไม่เท่ากันตาม level
   active       Boolean       @default(true)
+  // MANAGER = null (ดูได้ทุกสาขา); ADMIN/USER/GROOMER ต้องผูกสาขา
+  branch       Branch?       @relation(fields: [branchId], references: [id])
+  branchId     String?
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
 
@@ -172,6 +204,8 @@ model User {
   bookingPaymentsVerified  BookingRequestPayment[] @relation("BookingRequestPaymentVerifiedBy")
   petTaxiRemindersCreated  PetTaxiReminder[]       @relation("PetTaxiReminderCreatedBy")
   customerCredits          CustomerCredit[]
+
+  @@index([branchId])
 }
 
 // ---------- Customers & Pets ----------
@@ -273,6 +307,8 @@ enum BookingRequestStatus {
 model BookingRequest {
   id               String               @id @default(cuid())
   code             String               @unique // เช่น BK-20260920-0001
+  branch           Branch               @relation(fields: [branchId], references: [id])
+  branchId         String
   customer         Customer             @relation(fields: [customerId], references: [id])
   customerId       String
   status           BookingRequestStatus @default(PENDING_APPROVAL)
@@ -293,6 +329,7 @@ model BookingRequest {
 
   @@index([status])
   @@index([customerId])
+  @@index([branchId])
 }
 
 // ชำระมัดจำของทั้งคำขอ (QR เดียว สลิปเดียว) — พอแอดมินยืนยัน ระบบกระจายเป็น Payment ของแต่ละออเดอร์
@@ -393,7 +430,9 @@ model Service {
 
 model RoomCategory {
   id          String      @id @default(cuid())
-  name        String      @unique // เช่น Daycare, Nanny Room, BIG DOG, SMALL DOG, CAT, Pawsome Play
+  branch      Branch      @relation(fields: [branchId], references: [id])
+  branchId    String
+  name        String // เช่น Daycare, Nanny Room, BIG DOG, SMALL DOG, CAT, Pawsome Play
   billingUnit BillingUnit
   sortOrder   Int         @default(0)
   description String? // คำอธิบายหมวด เช่น "ห้องวิ่งเล่นสุนัข/แมวไซร์เล็ก"
@@ -402,10 +441,15 @@ model RoomCategory {
   updatedAt   DateTime    @updatedAt
 
   rooms Room[]
+
+  @@unique([branchId, name])
+  @@index([branchId])
 }
 
 model Room {
   id            String       @id @default(cuid())
+  branch        Branch       @relation(fields: [branchId], references: [id])
+  branchId      String
   category      RoomCategory @relation(fields: [categoryId], references: [id])
   categoryId    String
   name          String // ชื่อ/เลขยูนิตภายในหมวด เช่น "1 (คอกเบอร์ 5)", "Small Dog เลนที่ 1"
@@ -428,11 +472,14 @@ model Room {
 
   @@unique([categoryId, name])
   @@index([categoryId])
+  @@index([branchId])
 }
 
 // ห้องย่อยภายในประเภทห้อง (Room) เช่น "ห้อง A Size S คอกกระจก" มีห้องย่อย 1–9
 model RoomUnit {
   id        String   @id @default(cuid())
+  branch    Branch   @relation(fields: [branchId], references: [id])
+  branchId  String
   room      Room     @relation(fields: [roomId], references: [id], onDelete: Cascade)
   roomId    String
   name      String // เช่น "1", "Private I (มีห้องน้ำ)"
@@ -445,6 +492,7 @@ model RoomUnit {
 
   @@unique([roomId, name])
   @@index([roomId])
+  @@index([branchId])
 }
 
 model Product {
@@ -456,7 +504,7 @@ model Product {
   category    String? // เช่น ขนม, อาหารเปียก, อาหารเม็ด
   price       Int
   cost        Int?
-  stockQty    Int           @default(0)
+  stockQty    Int           @default(0) // ยอดรวมทุกสาขา (denormalized) — ยอดจริงรายสาขาอยู่ที่ ProductBranchStock
   unit        String        @default("ชิ้น")
   imageUrl    String? // รูปสินค้า (data URL) — โชว์บนหน้าร้านอาหาร
   active      Boolean       @default(true)
@@ -467,15 +515,33 @@ model Product {
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
 
-  movements StockMovement[]
+  movements    StockMovement[]
+  branchStocks ProductBranchStock[]
 
   @@index([target])
+}
+
+// สต็อกสินค้าแยกรายสาขา — แคตตาล็อก Product ใช้ร่วมกัน แต่จำนวนคงเหลือเป็นของแต่ละสาขา
+model ProductBranchStock {
+  id        String   @id @default(cuid())
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  productId String
+  branch    Branch   @relation(fields: [branchId], references: [id])
+  branchId  String
+  stockQty  Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([productId, branchId])
+  @@index([branchId])
 }
 
 model StockMovement {
   id          String            @id @default(cuid())
   product     Product           @relation(fields: [productId], references: [id], onDelete: Cascade)
   productId   String
+  branch      Branch            @relation(fields: [branchId], references: [id])
+  branchId    String
   type        StockMovementType
   quantity    Int
   reason      String?
@@ -484,10 +550,13 @@ model StockMovement {
   createdAt   DateTime          @default(now())
 
   @@index([productId])
+  @@index([branchId])
 }
 
 model BankAccount {
   id            String      @id @default(cuid())
+  branch        Branch      @relation(fields: [branchId], references: [id])
+  branchId      String
   bankName      String // ชื่อธนาคาร
   accountName   String // ชื่อบัญชี
   accountNumber String // เลขบัญชี
@@ -500,13 +569,17 @@ model BankAccount {
 
   payments               Payment[]
   bookingRequestPayments BookingRequestPayment[]
+
+  @@index([branchId])
 }
 
 // ---------- Orders / Payments ----------
 
 model Order {
   id               String          @id @default(cuid())
-  code             String          @unique // รหัสออเดอร์ เช่น ORD-20260811-0001
+  code             String          @unique // รหัสออเดอร์ เช่น ORD-20260811-0001-BKK
+  branch           Branch          @relation(fields: [branchId], references: [id])
+  branchId         String
   customer         Customer?       @relation(fields: [customerId], references: [id])
   customerId       String? // บิลร้านอาหาร (SHOP) เปิดได้โดยไม่ต้องผูกลูกค้า
   pet              Pet?            @relation(fields: [petId], references: [id])
@@ -574,6 +647,7 @@ model Order {
   @@index([checkInAt])
   @@index([checkOutAt])
   @@index([queueHoldExpiresAt])
+  @@index([branchId])
 }
 
 // log ว่าใครเพิ่ม/แก้ไขรายการอะไรในออเดอร์ เมื่อไหร่ (ไว้ตรวจสอบย้อนหลัง โดยเฉพาะตอนช่างเพิ่มรายการเอง)
@@ -597,12 +671,17 @@ enum HolidayKind {
 
 model Holiday {
   id          String      @id @default(cuid())
-  date        DateTime    @unique
+  branch      Branch      @relation(fields: [branchId], references: [id])
+  branchId    String
+  date        DateTime
   title       String // เช่น "วันปีใหม่"
   kind        HolidayKind @default(SPECIAL)
   extraCharge Int // ค่าบริการเพิ่มเติมวันหยุด (บาท) — ใช้เฉพาะวันหยุดพิเศษ
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt
+
+  @@unique([branchId, date])
+  @@index([branchId])
 }
 
 // ค่าเสียหายเพิ่มเติม (เช่น อาบน้ำแล้วโดนกัดต้องพาไปทำแผล) — เห็นเฉพาะฝั่งหลังบ้าน
@@ -668,27 +747,38 @@ model CustomerCredit {
   reason      String
   order       Order?   @relation(fields: [orderId], references: [id], onDelete: SetNull)
   orderId     String?
+  branch      Branch?  @relation(fields: [branchId], references: [id])
+  branchId    String? // สาขาที่ทำรายการ — ใช้กระทบยอดบัญชีรายสาขา (ยอดคงเหลือยังใช้ร่วมกันได้ทุกสาขา)
   createdBy   User?    @relation(fields: [createdById], references: [id])
   createdById String?
   createdAt   DateTime @default(now())
 
   @@index([customerId])
   @@index([orderId])
+  @@index([branchId])
 }
 
 // ---------- App settings (ชื่อร้าน / ข้อมูลใบเสร็จ ฯลฯ) ----------
 
 model Setting {
   id        String   @id @default(cuid())
-  key       String   @unique
+  key       String
   value     String
+  // null = ค่าตั้งต้นทั้งระบบ; มีค่า = ทับเฉพาะสาขานั้น (หัวใบเสร็จ ที่อยู่ เบอร์โทร ฯลฯ)
+  branch    Branch?  @relation(fields: [branchId], references: [id])
+  branchId  String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@unique([branchId, key])
+  @@index([key])
 }
 
 // นัดคิวเรียกรถ Pet Taxi — เป็นแค่การเตือนนัด ไม่มีออเดอร์/การเงิน/ธุรกรรมใดๆ
 model PetTaxiReminder {
   id             String   @id @default(cuid())
+  branch         Branch   @relation(fields: [branchId], references: [id])
+  branchId       String
   scheduledAt    DateTime // วัน+เวลานัด (เก็บเป็น UTC แสดง/แก้ไขตามเวลาไทย Asia/Bangkok)
   customerName   String // ชื่อลูกค้า — พิมพ์เองหรือเลือกจากลูกค้าในระบบก็ได้
   petName        String? // ชื่อสัตว์เลี้ยง
@@ -713,4 +803,5 @@ model PetTaxiReminder {
   @@index([petId])
   @@index([createdById])
   @@index([scheduledAt])
+  @@index([branchId])
 }

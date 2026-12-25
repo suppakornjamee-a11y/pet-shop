@@ -1,4 +1,6 @@
 import { requireAdmin } from "@/lib/auth-helpers";
+import { branchWhere, getBranchScope } from "@/lib/branch";
+import { BranchPageFilter } from "@/components/branch-page-filter";
 import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/page-header";
 import { BankManager } from "@/components/settings/bank-manager";
@@ -7,7 +9,8 @@ import { getLocale } from "@/i18n/get-locale";
 
 export default async function BankAccountsSettingsPage() {
   await requireAdmin(); // เฉพาะแอดมินเท่านั้น
-  const accounts = await prisma.bankAccount.findMany({ orderBy: { createdAt: "asc" } });
+  const scope = await getBranchScope();
+  const accounts = await prisma.bankAccount.findMany({ where: branchWhere(scope), orderBy: { createdAt: "asc" } });
   const t = getDictionary(await getLocale());
 
   return (
@@ -15,6 +18,7 @@ export default async function BankAccountsSettingsPage() {
       <PageHeader
         title={t.settings.bankAccounts.title}
       />
+      <BranchPageFilter scope={scope} />
       <BankManager
         accounts={accounts.map((a) => ({
           id: a.id,

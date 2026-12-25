@@ -45,7 +45,7 @@ export default async function PrintOrderPage(props: PageProps<"/print/orders/[id
 
   const extraChargesTotal = order.extraCharges.reduce((sum, c) => sum + c.amount, 0);
   const grandTotal = order.total + extraChargesTotal;
-  const shop = await getShopInfo();
+  const shop = await getShopInfo(order.branchId);
   const locale = await getLocale();
   const t = getDictionary(locale);
 

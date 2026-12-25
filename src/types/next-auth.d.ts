@@ -8,6 +8,10 @@ declare module "next-auth" {
       role: Role;
       username: string;
       groomerLevel: GroomerLevel | null;
+      branchId: string | null;
+      branchCode: string | null;
+      branchName: string | null;
+      branchNameEn: string | null;
     } & DefaultSession["user"];
   }
 
@@ -15,6 +19,10 @@ declare module "next-auth" {
     role: Role;
     username: string;
     groomerLevel: GroomerLevel | null;
+    branchId: string | null;
+    branchCode: string | null;
+    branchName: string | null;
+    branchNameEn: string | null;
   }
 }
 
@@ -24,5 +32,9 @@ declare module "next-auth/jwt" {
     role: Role;
     username: string;
     groomerLevel: GroomerLevel | null;
+    branchId: string | null;
+    branchCode: string | null;
+    branchName: string | null;
+    branchNameEn: string | null;
   }
 }
