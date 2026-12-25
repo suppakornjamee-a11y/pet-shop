@@ -242,6 +242,7 @@ export type BoardingCalcInput = {
   roomSurcharge: number;
   /** จำนวนคืน (ค้างคืน) หรือจำนวนวัน (รายวัน) */
   stayUnits: number;
+  /** จำนวนออเดอร์ฝากเลี้ยงที่ชำระเงินครบแล้วและไม่ถูกยกเลิก — ใช้ปลดล็อกแพ็คเกจ 5 ฟรี 1 */
   pastBoardingStays: number;
 };
 
