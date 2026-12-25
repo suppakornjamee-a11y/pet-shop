@@ -56,13 +56,15 @@ export async function isSlotAvailable(
   dateStr: string,
   timeStr: string,
   excludeOrderId?: string,
-  queueType: "BATH" | "OTHER" | "PET_TAXI" = "BATH"
+  queueType: "BATH" | "OTHER" | "PET_TAXI" = "BATH",
+  branchId?: string
 ): Promise<boolean> {
   if (!isValidDateStr(dateStr) || !isValidTimeStr(timeStr)) return false;
   const at = buildSlotDate(dateStr, timeStr);
   const orders = await prisma.order.findMany({
     where: {
       appointmentAt: at,
+      ...(branchId ? { branchId } : {}),
       ...(queueType === "BATH" ? { OR: [{ queueType: "BATH" }, { queueType: null }] } : { queueType }),
       ...(excludeOrderId ? { id: { not: excludeOrderId } } : {}),
     },
@@ -87,13 +89,15 @@ export async function isSlotAvailable(
  */
 export async function firstOpenSlot(
   dateStr: string,
-  queueType: "BATH" | "OTHER" | "PET_TAXI" = "BATH"
+  queueType: "BATH" | "OTHER" | "PET_TAXI" = "BATH",
+  branchId?: string
 ): Promise<string | null> {
   if (!isValidDateStr(dateStr)) return null;
   const { start, end } = thaiDayRange(dateStr);
   const orders = await prisma.order.findMany({
     where: {
       appointmentAt: { gte: start, lt: end },
+      ...(branchId ? { branchId } : {}),
       ...(queueType === "BATH" ? { OR: [{ queueType: "BATH" }, { queueType: null }] } : { queueType }),
     },
     select: {

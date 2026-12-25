@@ -4,6 +4,7 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth-helpers";
+import { canMutateBranchRecord, requireWriteBranch } from "@/lib/branch";
 import { localizeActionResult } from "@/lib/server-messages";
 import { buildSlotDate, isValidDateStr, isValidTimeStr, toThaiDateStr, todayThaiStr, toThaiTimeStr } from "@/lib/slots";
 import type { ActionResult } from "./customers";
@@ -196,10 +197,14 @@ async function createPetTaxiReminderImpl(input: unknown): Promise<PetTaxiSaveRes
   const createdByName =
     staff?.name?.trim() || user.name?.trim() || staff?.email || user.email || staff?.username || null;
 
+  const write = await requireWriteBranch();
+  if (!write.ok) return write;
+
   const row = await prisma.petTaxiReminder.create({
     data: {
       scheduledAt: buildSlotDate(d.date, d.time),
       ...resolved.data,
+      branchId: write.branchId,
       createdById: user.id,
       createdByName,
     },
@@ -209,15 +214,19 @@ async function createPetTaxiReminderImpl(input: unknown): Promise<PetTaxiSaveRes
 }
 
 async function updatePetTaxiReminderImpl(id: string, input: unknown): Promise<PetTaxiSaveResult> {
-  if (!(await getSessionUser())) return { ok: false, error: "กรุณาเข้าสู่ระบบใหม่" };
+  const user = await getSessionUser();
+  if (!user) return { ok: false, error: "กรุณาเข้าสู่ระบบใหม่" };
   const parsed = reminderSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
   const d = parsed.data;
   const existing = await prisma.petTaxiReminder.findUnique({
     where: { id },
-    select: { id: true, customerId: true, petId: true, customerName: true, petName: true, scheduledAt: true },
+    select: { id: true, customerId: true, petId: true, customerName: true, petName: true, scheduledAt: true, branchId: true },
   });
   if (!existing) return { ok: false, error: "ไม่พบนัดเรียกรถนี้" };
+  if (!canMutateBranchRecord(user, existing.branchId)) {
+    return { ok: false, error: "ไม่มีสิทธิ์แก้ไขออเดอร์ของสาขาอื่น" };
+  }
   // ย้ายนัดไปวันที่ผ่านมาแล้วไม่ได้ (แก้ไขนัดเก่าโดยคงวันเดิมไว้ได้)
   if (d.date < todayThaiStr() && d.date !== toThaiDateStr(existing.scheduledAt)) {
     return { ok: false, error: "ไม่สามารถจองคิวย้อนหลังได้ กรุณาเลือกวันนี้หรือวันถัดไป" };
@@ -234,18 +243,26 @@ async function updatePetTaxiReminderImpl(id: string, input: unknown): Promise<Pe
 }
 
 async function togglePetTaxiReminderDoneImpl(id: string, done: boolean): Promise<ActionResult> {
-  if (!(await getSessionUser())) return { ok: false, error: "กรุณาเข้าสู่ระบบใหม่" };
-  const existing = await prisma.petTaxiReminder.findUnique({ where: { id }, select: { id: true } });
+  const user = await getSessionUser();
+  if (!user) return { ok: false, error: "กรุณาเข้าสู่ระบบใหม่" };
+  const existing = await prisma.petTaxiReminder.findUnique({ where: { id }, select: { id: true, branchId: true } });
   if (!existing) return { ok: false, error: "ไม่พบนัดเรียกรถนี้" };
+  if (!canMutateBranchRecord(user, existing.branchId)) {
+    return { ok: false, error: "ไม่มีสิทธิ์แก้ไขออเดอร์ของสาขาอื่น" };
+  }
   await prisma.petTaxiReminder.update({ where: { id }, data: { done: Boolean(done) } });
   revalidate();
   return { ok: true, id };
 }
 
 async function deletePetTaxiReminderImpl(id: string): Promise<ActionResult> {
-  if (!(await getSessionUser())) return { ok: false, error: "กรุณาเข้าสู่ระบบใหม่" };
-  const existing = await prisma.petTaxiReminder.findUnique({ where: { id }, select: { id: true } });
+  const user = await getSessionUser();
+  if (!user) return { ok: false, error: "กรุณาเข้าสู่ระบบใหม่" };
+  const existing = await prisma.petTaxiReminder.findUnique({ where: { id }, select: { id: true, branchId: true } });
   if (!existing) return { ok: false, error: "ไม่พบนัดเรียกรถนี้" };
+  if (!canMutateBranchRecord(user, existing.branchId)) {
+    return { ok: false, error: "ไม่มีสิทธิ์แก้ไขออเดอร์ของสาขาอื่น" };
+  }
   await prisma.petTaxiReminder.delete({ where: { id } });
   revalidate();
   return { ok: true, id, message: "ยกเลิกการจอง Pet Taxi แล้ว" };

@@ -9,6 +9,8 @@ import {
 } from "@/lib/slots";
 import { isSlotHolding } from "@/lib/booking";
 import { requireUser } from "@/lib/auth-helpers";
+import { branchWhere, getBranchScope, requestedBranchParam } from "@/lib/branch";
+import { BranchPageFilter } from "@/components/branch-page-filter";
 import { cn } from "@/lib/utils";
 import { ServiceHistoryTabs } from "@/components/service-history-tabs";
 import { CalendarDateJumpPicker } from "@/components/calendar-date-jump-picker";
@@ -19,6 +21,7 @@ import { getLocale } from "@/i18n/get-locale";
 export default async function CalendarPage(props: PageProps<"/calendar">) {
   await requireUser();
   const sp = await props.searchParams;
+  const scope = await getBranchScope(requestedBranchParam(sp));
   const locale = await getLocale();
   const t = getDictionary(locale);
   const WEEKDAYS = t.common.weekdaysShort;
@@ -39,6 +42,7 @@ export default async function CalendarPage(props: PageProps<"/calendar">) {
   const rawBookings = await prisma.order.findMany({
     // เฉพาะพูลคิวอาบน้ำ (queueType null = ออเดอร์เก่าก่อนแยกพูล) — เดิมนับคิวบริการอื่นๆ ปนมาด้วย
     where: {
+      ...branchWhere(scope),
       appointmentAt: { gte: thaiMonthRange(monthStr).start, lt: thaiMonthRange(monthStr).end },
       OR: [{ queueType: "BATH" }, { queueType: null }],
     },
@@ -70,6 +74,7 @@ export default async function CalendarPage(props: PageProps<"/calendar">) {
 
   return (
     <div className="mx-auto max-w-[1400px] space-y-5">
+      <BranchPageFilter scope={scope} />
       <div><ServiceHistoryTabs kind="BATH" active="booking" /></div>
 
       {/* ตัวเลือกวันที่ชิดขวาเหนือการ์ดปฏิทิน */}

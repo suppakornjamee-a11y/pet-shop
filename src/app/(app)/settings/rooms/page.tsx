@@ -6,12 +6,16 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { getDictionary } from "@/i18n/get-dictionary";
 import { getLocale } from "@/i18n/get-locale";
 import { requireStaffUser } from "@/lib/auth-helpers";
+import { branchWhere, getBranchScope } from "@/lib/branch";
+import { BranchPageFilter } from "@/components/branch-page-filter";
 
 export default async function RoomsSettingsPage() {
   await requireStaffUser();
+  const scope = await getBranchScope();
   const [categories, rooms] = await Promise.all([
-    prisma.roomCategory.findMany({ orderBy: { sortOrder: "asc" } }),
+    prisma.roomCategory.findMany({ where: branchWhere(scope), orderBy: { sortOrder: "asc" } }),
     prisma.room.findMany({
+      where: branchWhere(scope),
       include: { category: true },
       orderBy: [{ category: { sortOrder: "asc" } }, { sortOrder: "asc" }],
     }),
@@ -23,6 +27,7 @@ export default async function RoomsSettingsPage() {
       <PageHeader
         title={t.settings.rooms.title}
       />
+      <BranchPageFilter scope={scope} />
 
       <Tabs defaultValue="rooms">
         <TabsList>

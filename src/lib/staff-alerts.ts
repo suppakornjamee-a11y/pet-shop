@@ -61,7 +61,16 @@ function isBirthdayToday(birthDate: Date, today: string): boolean {
  * รายการแจ้งเตือนของพนักงาน — ใช้ร่วมกันทั้งกระดิ่งมุมขวาบนและการ์ด "แจ้งเตือน" บนหน้าแรก
  * ลำดับ: ยาเห็บหมัดถึงกำหนด → วันเกิดวันนี้ → คิวใหม่/สลิป (ใหม่สุดก่อน)
  */
-export async function loadStaffAlerts(user: { id: string; role: string }): Promise<StaffAlerts> {
+export async function loadStaffAlerts(
+  user: {
+    id: string;
+    role: string;
+    branchId?: string | null;
+  },
+  filterBranchId?: string | null
+): Promise<StaffAlerts> {
+  const scopedBranchId =
+    filterBranchId ?? (user.role !== "MANAGER" ? user.branchId ?? undefined : undefined);
   // ช่างอาบน้ำยืนยันคิว/ตรวจสลิปไม่ได้อยู่แล้ว ไม่ต้องรบกวนด้วยตัวเลขที่กดอะไรไม่ได้
   if (user.role === "GROOMER") return { count: 0, items: [], userId: user.id };
 
@@ -71,7 +80,10 @@ export async function loadStaffAlerts(user: { id: string; role: string }): Promi
   const [queues, slips, pets] = await Promise.all([
     // ออเดอร์ที่รอเช็คคิว — รวมรายการในคำขอจองจาก LINE ด้วย (แอดมินอนุมัติทีละรายการ)
     prisma.order.findMany({
-      where: { status: "PENDING_APPROVAL" },
+      where: {
+        status: "PENDING_APPROVAL",
+        ...(scopedBranchId ? { branchId: scopedBranchId } : {}),
+      },
       orderBy: { createdAt: "desc" },
       take: 10,
       select: {
@@ -84,7 +96,13 @@ export async function loadStaffAlerts(user: { id: string; role: string }): Promi
     }),
     // สลิปที่ลูกค้าอัปโหลดมาแล้วยังไม่มีใครกดยืนยัน — ออเดอร์ที่ยกเลิกไปแล้วไม่ต้องเตือน
     prisma.payment.findMany({
-      where: { status: "SUBMITTED", order: { status: { not: "CANCELLED" } } },
+      where: {
+        status: "SUBMITTED",
+        order: {
+          status: { not: "CANCELLED" },
+          ...(scopedBranchId ? { branchId: scopedBranchId } : {}),
+        },
+      },
       orderBy: { submittedAt: "desc" },
       take: 10,
       select: {

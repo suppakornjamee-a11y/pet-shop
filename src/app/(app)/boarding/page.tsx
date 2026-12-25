@@ -14,6 +14,8 @@ import { BoardingCalendar, type BoardingView, type BoardingSection } from "@/com
 import { getDictionary } from "@/i18n/get-dictionary";
 import { getLocale } from "@/i18n/get-locale";
 import { requireStaffUser } from "@/lib/auth-helpers";
+import { branchWhere, getBranchScope, requestedBranchParam } from "@/lib/branch";
+import { BranchPageFilter } from "@/components/branch-page-filter";
 
 const WINDOW_DAYS = 14;
 
@@ -39,6 +41,7 @@ function roomLetter(name: string): string {
 export default async function BoardingPage(props: PageProps<"/boarding">) {
   await requireStaffUser();
   const sp = await props.searchParams;
+  const scope = await getBranchScope(requestedBranchParam(sp));
   const locale = await getLocale();
   const t = getDictionary(locale);
   const today = todayThaiStr();
@@ -69,7 +72,7 @@ export default async function BoardingPage(props: PageProps<"/boarding">) {
 
   const [rooms, rawOrders, yearOrders] = await Promise.all([
     prisma.room.findMany({
-      where: { active: true, category: { active: true } },
+      where: { ...branchWhere(scope), active: true, category: { active: true } },
       include: {
         category: true,
         units: { where: { active: true }, orderBy: { sortOrder: "asc" } },
@@ -78,6 +81,7 @@ export default async function BoardingPage(props: PageProps<"/boarding">) {
     }),
     prisma.order.findMany({
       where: {
+        ...branchWhere(scope),
         roomId: { not: null },
         checkInAt: { lt: rangeEnd },
         checkOutAt: { gt: rangeStart },
@@ -86,6 +90,7 @@ export default async function BoardingPage(props: PageProps<"/boarding">) {
     }),
     prisma.order.findMany({
       where: {
+        ...branchWhere(scope),
         roomId: { not: null },
         room: { active: true, category: { active: true } },
         checkInAt: { lt: yearEnd },
@@ -270,6 +275,8 @@ export default async function BoardingPage(props: PageProps<"/boarding">) {
   }
 
   return (
+    <>
+    <BranchPageFilter scope={scope} />
     <BoardingCalendar
       locale={locale}
       roomColumnHeader={locale === "th" ? "ห้อง / คอก" : "Room / Cage"}
@@ -287,5 +294,6 @@ export default async function BoardingPage(props: PageProps<"/boarding">) {
       days={days}
       sections={uiSections}
     />
+    </>
   );
 }

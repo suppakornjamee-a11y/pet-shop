@@ -6,9 +6,11 @@ import { OrderForm } from "@/components/order-form";
 import { getDictionary } from "@/i18n/get-dictionary";
 import { getLocale } from "@/i18n/get-locale";
 import { requireStaffUser } from "@/lib/auth-helpers";
+import { canMutateBranchRecord } from "@/lib/branch";
+import { getBranchStockMap } from "@/lib/branch-stock";
 
 export default async function EditOrderPage(props: PageProps<"/orders/[id]/edit">) {
-  await requireStaffUser();
+  const user = await requireStaffUser();
   const { id } = await props.params;
 
   const order = await prisma.order.findUnique({
@@ -20,6 +22,7 @@ export default async function EditOrderPage(props: PageProps<"/orders/[id]/edit"
   });
   // บิลร้านอาหารไม่ผูกลูกค้า จึงไม่มีอะไรให้แก้ในฟอร์มนี้
   if (!order || !order.customer) notFound();
+  if (!canMutateBranchRecord(user, order.branchId)) redirect(`/orders/${id}`);
 
   // แก้ไขได้เฉพาะออเดอร์ที่ยังรอชำระเงิน
   // แก้ไขได้ทั้งตอนรอเช็คคิวและรอชำระเงิน — สองสถานะนี้ยังไม่มีเงินเข้ามาเกี่ยวข้อง
@@ -32,6 +35,7 @@ export default async function EditOrderPage(props: PageProps<"/orders/[id]/edit"
     prisma.room.findMany({
       // ห้อง/หมวดที่ปิดใช้งานแล้วไม่ให้เลือกใหม่ — แต่คงห้องเดิมของออเดอร์ไว้ให้แก้รายการอื่นได้
       where: {
+        branchId: order.branchId,
         OR: [
           { active: true, category: { active: true } },
           ...(order.roomId ? [{ id: order.roomId }] : []),
@@ -40,7 +44,10 @@ export default async function EditOrderPage(props: PageProps<"/orders/[id]/edit"
       include: { category: true, units: { where: { active: true }, orderBy: { sortOrder: "asc" } } },
       orderBy: [{ category: { sortOrder: "asc" } }, { sortOrder: "asc" }],
     }),
-    prisma.product.findMany({ where: { active: true, target: "PET" }, orderBy: { name: "asc" } }),
+    prisma.product.findMany({ where: { active: true, target: "PET" }, orderBy: { name: "asc" } }).then(async (products) => {
+      const stockMap = await getBranchStockMap(order.branchId);
+      return products.map((p) => ({ ...p, stockQty: stockMap.get(p.id) ?? 0 }));
+    }),
   ]);
 
   const productQty: Record<string, number> = {};
