@@ -123,6 +123,8 @@ const en: Dictionary = {
     subtitle: "Sign in to manage your shop",
     username: "Username",
     password: "Password",
+    usernamePlaceholder: "Enter username",
+    passwordPlaceholder: "Password",
     showPassword: "Show password",
     hidePassword: "Hide password",
     submit: "Sign in",

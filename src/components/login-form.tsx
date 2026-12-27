@@ -4,19 +4,18 @@ import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { toast } from "sonner";
-import { AlertCircle, Eye, EyeOff, Loader2, Lock, User } from "lucide-react";
+import { AlertCircle, ArrowRight, Eye, EyeOff, Loader2, Lock, User } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/components/i18n-provider";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 // สีชุดเดียวกับหน้า login — ตรึงโทนสว่างไว้โทนเดียว ไม่ตามธีมมืดของแอป จึงต้องเขียน dark:
 // ทับทุกจุดที่ component พื้นฐานตั้งค่าไว้ ไม่งั้นสีจะเพี้ยนเมื่อผู้ใช้เปิดธีมมืด
 const FIELD =
-  "h-12 rounded-full border-[#e4d9c9] bg-white pr-4 pl-11 text-sm text-[#2f2a24] " +
-  "shadow-[0_1px_2px_rgba(47,42,36,0.05)] placeholder:text-[#a79a8a] " +
-  "focus-visible:border-[#ba4775] focus-visible:ring-[#ba4775]/20 " +
-  "dark:border-[#e4d9c9] dark:bg-white dark:text-[#2f2a24]";
+  "h-12 rounded-full border-[#f0d5de] bg-white/80 pr-4 pl-11 text-sm text-[#3a2c32] " +
+  "shadow-[0_1px_2px_rgba(186,92,128,0.06)] placeholder:text-[#c2a3af] " +
+  "focus-visible:border-[#ee8eae] focus-visible:ring-[#ee8eae]/25 " +
+  "dark:border-[#f0d5de] dark:bg-white/80 dark:text-[#3a2c32]";
 
 // ช่องที่กรอกไม่ครบ — ขอบและวงโฟกัสเป็นสีแดงให้เห็นชัดว่าต้องแก้ตรงไหน
 const FIELD_ERROR =
@@ -71,7 +70,7 @@ export function LoginForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="space-y-3 text-left">
+    <form onSubmit={handleSubmit} noValidate className="space-y-3.5 text-left">
       {formError && (
         <div className="flex items-start gap-2 rounded-2xl border border-[#f0c9c9] bg-[#fdf0f0] px-4 py-2.5 text-sm text-[#a32f2f]">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -83,18 +82,23 @@ export function LoginForm() {
         <div className="relative">
           <User
             aria-hidden
-            className={cn(LEADING_ICON, errors.username ? "text-[#d64545]" : "text-[#a79a8a]")}
+            className={cn(LEADING_ICON, errors.username ? "text-[#d64545]" : "text-[#c2a3af]")}
           />
           <Input
             id="username"
             ref={usernameRef}
+            type="text"
+            name="username"
             value={username}
             onChange={(e) => {
               setUsername(e.target.value);
               if (errors.username) setErrors((p) => ({ ...p, username: undefined }));
             }}
-            placeholder={t.login.username}
+            placeholder={t.login.usernamePlaceholder}
             autoComplete="username"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
             aria-invalid={!!errors.username}
             className={cn(FIELD, errors.username && FIELD_ERROR)}
           />
@@ -108,18 +112,19 @@ export function LoginForm() {
         <div className="relative">
           <Lock
             aria-hidden
-            className={cn(LEADING_ICON, errors.password ? "text-[#d64545]" : "text-[#a79a8a]")}
+            className={cn(LEADING_ICON, errors.password ? "text-[#d64545]" : "text-[#c2a3af]")}
           />
           <Input
             id="password"
             ref={passwordRef}
             type={showPassword ? "text" : "password"}
+            name="password"
             value={password}
             onChange={(e) => {
               setPassword(e.target.value);
               if (errors.password) setErrors((p) => ({ ...p, password: undefined }));
             }}
-            placeholder={t.login.password}
+            placeholder={t.login.passwordPlaceholder}
             autoComplete="current-password"
             aria-invalid={!!errors.password}
             className={cn(FIELD, "pr-12", errors.password && FIELD_ERROR)}
@@ -128,7 +133,7 @@ export function LoginForm() {
             type="button"
             onClick={() => setShowPassword((v) => !v)}
             aria-label={showPassword ? t.login.hidePassword : t.login.showPassword}
-            className="absolute top-1/2 right-2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-[#a79a8a] transition-colors hover:bg-[#f7f1e8] hover:text-[#2f2a24]"
+            className="absolute top-1/2 right-2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-[#c2a3af] transition-colors hover:bg-[#fde8ef] hover:text-[#3a2c32]"
           >
             {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
           </button>
@@ -138,14 +143,23 @@ export function LoginForm() {
         )}
       </div>
 
-      <Button
+      <button
         type="submit"
         disabled={isPending}
-        className="mt-5 h-12 w-full rounded-full bg-[#ba4775] text-[0.95rem] font-medium text-white shadow-[0_6px_18px_rgba(186,71,117,0.25)] hover:bg-[#99355f]"
+        className="relative mt-5 flex h-12 w-full items-center justify-center rounded-full bg-[linear-gradient(90deg,#f4a0b8_0%,#ee7fa3_48%,#e56b96_100%)] text-[0.95rem] font-medium text-white shadow-[0_10px_24px_rgba(229,107,150,0.32)] transition-[filter,transform,opacity] hover:brightness-[1.03] active:translate-y-px disabled:pointer-events-none disabled:opacity-70"
       >
-        {isPending ? <Loader2 className="animate-spin" /> : null}
-        {t.login.submit}
-      </Button>
+        {isPending ? (
+          <span className="inline-flex items-center gap-2">
+            <Loader2 className="h-4 w-4 animate-spin" />
+            {t.login.submit}
+          </span>
+        ) : (
+          t.login.submit
+        )}
+        <span className="absolute top-1/2 right-1.5 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white text-[#e56b96] shadow-sm">
+          {isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4" />}
+        </span>
+      </button>
     </form>
   );
 }
