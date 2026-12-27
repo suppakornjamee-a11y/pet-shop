@@ -61,15 +61,15 @@ export function isOrderFullyPaid(order: {
  * และฝั่ง UI (ตัดสินใจว่าจะโชว์/บล็อกปุ่ม กับ badge สถานะ) เพื่อไม่ให้ตรรกะสองฝั่งเพี้ยนไปคนละทาง
  */
 export function canCheckoutOrder(orderKind: OrderKind, role: Role): boolean {
-  if (orderKind === "BOARDING") return role === "ADMIN";
-  if (orderKind === "BATH") return role === "ADMIN" || role === "USER";
+  if (orderKind === "BOARDING") return role === "ADMIN" || role === "MANAGER";
+  if (orderKind === "BATH") return role === "ADMIN" || role === "MANAGER" || role === "USER";
   return true;
 }
 
 /** ใครกด "เริ่มดำเนินการ" ออเดอร์นี้ได้บ้าง (ตาม role + ประเภทออเดอร์) — คู่กับ canCheckoutOrder ด้านบน */
 export function canStartOrder(orderKind: OrderKind, role: Role): boolean {
-  if (orderKind === "BOARDING") return role === "ADMIN";
-  if (orderKind === "BATH") return role === "ADMIN" || role === "GROOMER";
+  if (orderKind === "BOARDING") return role === "ADMIN" || role === "MANAGER";
+  if (orderKind === "BATH") return role === "ADMIN" || role === "MANAGER" || role === "GROOMER";
   return true;
 }
 

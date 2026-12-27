@@ -7,6 +7,9 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@/generated/prisma/client";
 import { requireUser } from "@/lib/auth-helpers";
+import { assertOrderBranchAccess, requireWriteBranch } from "@/lib/branch";
+import { decrementBranchStock } from "@/lib/branch-stock";
+import { isAdminLikeRole } from "@/lib/roles";
 import { buildPromptPayPayload } from "@/lib/promptpay";
 import { sendLinePush, buildLiffDeepLink } from "@/lib/line";
 import { CUSTOMER_CONFIRMED_LOG_SUFFIX, QUEUE_REJECT_LOG_PREFIX, SCHEDULE_CHANGED_LOG } from "@/lib/order-log";
@@ -30,7 +33,7 @@ function assertOrderEditable(
   user: { role: Role }
 ): { ok: true } | { ok: false; error: string } {
   const isOld = Date.now() - order.createdAt.getTime() > EDIT_LOCK_MS;
-  if (isOld && user.role !== "ADMIN") {
+  if (isOld && !isAdminLikeRole(user.role)) {
     return { ok: false, error: "ออเดอร์นี้สร้างมาเกิน 2 วันแล้ว แก้ไขได้เฉพาะผู้จัดการเท่านั้น" };
   }
   return { ok: true };
@@ -115,10 +118,18 @@ export async function createOrderImpl(input: unknown): Promise<ActionResult> {
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
   const data = parsed.data;
 
-  const plan = await buildOrderPlan(data);
+  const write = await requireWriteBranch();
+  if (!write.ok) return write;
+
+  const plan = await buildOrderPlan(data, undefined, write.branchId);
   if (!plan.ok) return plan;
 
-  const result = await persistOrder(plan, data, { createdById: user.id, createdVia: "STAFF" });
+  const result = await persistOrder(plan, data, {
+    createdById: user.id,
+    createdVia: "STAFF",
+    branchId: write.branchId,
+    branchCode: write.branch.code,
+  });
   if (!result.ok) return result;
 
   await createInitialPayments(result.id, result.total, plan.depositAmount);
@@ -142,13 +153,15 @@ export async function updateOrderImpl(orderId: string, input: unknown): Promise<
 
   const existing = await prisma.order.findUnique({ where: { id: orderId } });
   if (!existing) return { ok: false, error: "ไม่พบออเดอร์" };
+  const branchAccess = await assertOrderBranchAccess(user, existing);
+  if (!branchAccess.ok) return branchAccess;
   if (existing.status !== "PENDING_PAYMENT") {
     return { ok: false, error: "แก้ไขได้เฉพาะออเดอร์ที่ยังรอชำระเงินเท่านั้น" };
   }
   const editable = assertOrderEditable(existing, user);
   if (!editable.ok) return editable;
 
-  const plan = await buildOrderPlan(data, orderId);
+  const plan = await buildOrderPlan(data, orderId, existing.branchId);
   if (!plan.ok) return plan;
 
   const total = plan.subtotal + plan.holidaySurcharge;
@@ -219,11 +232,11 @@ export async function updateOrder(orderId: string, input: unknown): Promise<Acti
   return localizeActionResult(await updateOrderImpl(orderId, input));
 }
 
-async function defaultPromptPayAccount() {
+async function defaultPromptPayAccount(branchId: string) {
   return (
     (await prisma.bankAccount.findFirst({
-      where: { type: "PROMPTPAY", active: true, isDefault: true },
-    })) ?? (await prisma.bankAccount.findFirst({ where: { type: "PROMPTPAY", active: true } }))
+      where: { branchId, type: "PROMPTPAY", active: true, isDefault: true },
+    })) ?? (await prisma.bankAccount.findFirst({ where: { branchId, type: "PROMPTPAY", active: true } }))
   );
 }
 
@@ -233,7 +246,8 @@ async function insertPayment(
   purpose: "DEPOSIT" | "BALANCE",
   ttlMs = PAYMENT_TTL_MS
 ) {
-  const account = await defaultPromptPayAccount();
+  const order = await prisma.order.findUnique({ where: { id: orderId }, select: { branchId: true } });
+  const account = await defaultPromptPayAccount(order?.branchId ?? "");
   const qrPayload =
     account?.promptpayId ? buildPromptPayPayload(account.promptpayId, amount) : null;
   const expiresAt = new Date(Date.now() + ttlMs);
@@ -271,12 +285,14 @@ export async function createInitialPayments(orderId: string, total: number, depo
 
 /** เก็บส่วนที่เหลือ (หลังมัดจำยืนยันแล้ว) */
 export async function createBalancePaymentImpl(orderId: string): Promise<ActionResult> {
-  await requireUser();
+  const user = await requireUser();
   const order = await prisma.order.findUnique({
     where: { id: orderId },
     include: { payments: true, extraCharges: true },
   });
   if (!order) return { ok: false, error: "ไม่พบออเดอร์" };
+  const balanceAccess = await assertOrderBranchAccess(user, order);
+  if (!balanceAccess.ok) return balanceAccess;
   // เก็บยอดคงเหลือได้ตั้งแต่เริ่มดำเนินการแล้ว (ให้พนักงานขอ QR ตอนลูกค้ามาจ่ายหน้างานได้ ไม่ต้องรอเช็คเอ้าท์ก่อน)
   // — ออเดอร์อาบน้ำต้องจ่ายครบก่อนถึงจะเช็คเอ้าท์ได้อยู่แล้ว ถ้าบังคับ COMPLETED ก่อนถึงจะสร้าง QR ได้จะกลายเป็นชนกันเอง
   if (order.status === "PENDING_PAYMENT") {
@@ -323,12 +339,14 @@ export async function createBalancePayment(orderId: string): Promise<ActionResul
 }
 
 export async function regeneratePaymentImpl(paymentId: string): Promise<ActionResult> {
-  await requireUser();
+  const user = await requireUser();
   const payment = await prisma.payment.findUnique({
     where: { id: paymentId },
     include: { order: true },
   });
   if (!payment) return { ok: false, error: "ไม่พบรายการชำระเงิน" };
+  const regenAccess = await assertOrderBranchAccess(user, payment.order);
+  if (!regenAccess.ok) return regenAccess;
   if (payment.status === "VERIFIED") {
     return { ok: false, error: "รายการนี้ยืนยันแล้ว ไม่ต้องสร้าง QR ใหม่" };
   }
@@ -340,7 +358,7 @@ export async function regeneratePaymentImpl(paymentId: string): Promise<ActionRe
   if (payment.order.status === "PENDING_APPROVAL") {
     return { ok: false, error: "ต้องยืนยันคิวก่อนจึงจะสร้าง QR ให้ลูกค้าชำระเงินได้" };
   }
-  const account = await defaultPromptPayAccount();
+  const account = await defaultPromptPayAccount(payment.order.branchId);
   const qrPayload =
     account?.promptpayId ? buildPromptPayPayload(account.promptpayId, payment.amount) : null;
   const expiresAt = new Date(Date.now() + PAYMENT_TTL_MS);
@@ -386,6 +404,8 @@ export async function sendPaymentToLineActionImpl(orderId: string): Promise<Acti
     },
   });
   if (!order) return { ok: false, error: "ไม่พบออเดอร์" };
+  const sendAccess = await assertOrderBranchAccess(user, order);
+  if (!sendAccess.ok) return sendAccess;
   if (order.status === "CANCELLED") return { ok: false, error: "ออเดอร์นี้ถูกยกเลิกแล้ว" };
   if (order.status === "PENDING_APPROVAL" || order.status === "RESCHEDULE_REQUIRED") {
     return { ok: false, error: "ต้องยืนยันคิวก่อนจึงจะส่งยอดให้ลูกค้าชำระเงินได้" };
@@ -413,7 +433,7 @@ export async function sendPaymentToLineActionImpl(orderId: string): Promise<Acti
   const expired = payment.expiresAt !== null && payment.expiresAt.getTime() <= Date.now();
   // สลิปที่ถูกปฏิเสธ ลูกค้าแนบใหม่ได้แม้ QR หมดอายุ จึงไม่ต้องแตะรายการ (กันล้างเหตุผลที่ปฏิเสธทิ้ง)
   if (payment.status !== "REJECTED" && (expired || payment.status === "EXPIRED" || !payment.qrPayload)) {
-    const account = await defaultPromptPayAccount();
+    const account = await defaultPromptPayAccount(order.branchId);
     const qrPayload = account?.promptpayId ? buildPromptPayPayload(account.promptpayId, payment.amount) : null;
     payment = await prisma.payment.update({
       where: { id: payment.id },
@@ -515,8 +535,13 @@ export async function sendPaymentToLineAction(orderId: string): Promise<ActionRe
 export async function verifyPaymentImpl(paymentId: string): Promise<ActionResult> {
   const user = await requireUser();
 
-  const lookup = await prisma.payment.findUnique({ where: { id: paymentId }, select: { orderId: true } });
+  const lookup = await prisma.payment.findUnique({
+    where: { id: paymentId },
+    select: { orderId: true, order: { select: { branchId: true } } },
+  });
   if (!lookup) return { ok: false, error: "ไม่พบรายการชำระเงิน" };
+  const verifyAccess = await assertOrderBranchAccess(user, lookup.order);
+  if (!verifyAccess.ok) return verifyAccess;
   const orderId = lookup.orderId;
 
   const result = await prisma.$transaction(async (tx) => {
@@ -568,18 +593,12 @@ export async function verifyPaymentImpl(paymentId: string): Promise<ActionResult
       // ตัดสต็อกสินค้า (เฉพาะตอนชำระครบยอดครั้งแรกเท่านั้น ไม่ว่าสถานะงานจะไปถึงไหนแล้วก็ตาม)
       for (const it of order.items) {
         if (it.itemType === "PRODUCT" && it.refId) {
-          await tx.product.update({
-            where: { id: it.refId },
-            data: { stockQty: { decrement: it.quantity } },
-          });
-          await tx.stockMovement.create({
-            data: {
-              productId: it.refId,
-              type: "OUT",
-              quantity: it.quantity,
-              reason: `ขายในออเดอร์ ${order.code}`,
-              createdById: user.id,
-            },
+          await decrementBranchStock(tx, {
+            productId: it.refId,
+            branchId: order.branchId,
+            quantity: it.quantity,
+            reason: `ขายในออเดอร์ ${order.code}`,
+            createdById: user.id,
           });
         }
       }
@@ -669,10 +688,18 @@ export async function verifyPayment(paymentId: string): Promise<ActionResult> {
 }
 
 export async function rejectPaymentImpl(paymentId: string, reason: string): Promise<ActionResult> {
-  await requireUser();
+  const user = await requireUser();
   // เหตุผลนี้ไปขึ้นบนหน้าชำระเงินของลูกค้าตรงๆ — ห้ามว่าง ไม่งั้นลูกค้าไม่รู้ว่าต้องแก้อะไรก่อนแนบใหม่
   const note = reason.trim();
   if (!note) return { ok: false, error: "กรุณาระบุเหตุผลที่ปฏิเสธสลิป" };
+
+  const existingPayment = await prisma.payment.findUnique({
+    where: { id: paymentId },
+    include: { order: { select: { branchId: true } } },
+  });
+  if (!existingPayment) return { ok: false, error: "ไม่พบรายการชำระเงิน" };
+  const rejectPayAccess = await assertOrderBranchAccess(user, existingPayment.order);
+  if (!rejectPayAccess.ok) return rejectPayAccess;
 
   const payment = await prisma.payment.update({
     where: { id: paymentId },
@@ -715,6 +742,8 @@ export async function approveOrderQueueImpl(orderId: string): Promise<ActionResu
 
   const order = await prisma.order.findUnique({ where: { id: orderId } });
   if (!order) return { ok: false, error: "ไม่พบออเดอร์" };
+  const approveAccess = await assertOrderBranchAccess(user, order);
+  if (!approveAccess.ok) return approveAccess;
   if (order.status !== "PENDING_APPROVAL") {
     return { ok: false, error: "ออเดอร์นี้ยืนยันคิวไปแล้ว" };
   }
@@ -811,6 +840,8 @@ export async function rejectOrderQueueImpl(orderId: string, reason: string): Pro
 
   const order = await prisma.order.findUnique({ where: { id: orderId } });
   if (!order) return { ok: false, error: "ไม่พบออเดอร์" };
+  const rejectAccess = await assertOrderBranchAccess(user, order);
+  if (!rejectAccess.ok) return rejectAccess;
   if (order.status !== "PENDING_APPROVAL") {
     return { ok: false, error: "ออเดอร์นี้ไม่ได้อยู่ระหว่างรอเช็คคิว" };
   }
@@ -863,6 +894,8 @@ export async function updateOrderStatusImpl(orderId: string, status: string): Pr
     include: { payments: true, extraCharges: true, pet: { select: { name: true } } },
   });
   if (!order) return { ok: false, error: "ไม่พบออเดอร์" };
+  const statusAccess = await assertOrderBranchAccess(user, order);
+  if (!statusAccess.ok) return statusAccess;
 
   const orderKind = getOrderKind(order);
   const fullyPaid = isOrderFullyPaid(order);
@@ -907,7 +940,7 @@ export async function updateOrderStatusImpl(orderId: string, status: string): Pr
 
   let joinedOnly = false;
   if (target === "IN_PROGRESS" && orderKind === "BATH") {
-    const actor = user.role === "ADMIN" ? "ผู้จัดการ" : "ช่าง";
+    const actor = isAdminLikeRole(user.role) ? "ผู้จัดการ" : "ช่าง";
     await prisma.orderActivityLog.create({
       data: { orderId, action: `${actor} ${user.name} เริ่มดำเนินการ`, createdById: user.id },
     });
@@ -948,16 +981,18 @@ export async function updateOrderStatus(orderId: string, status: string): Promis
  */
 export async function markGroomerFinishedImpl(orderId: string): Promise<ActionResult> {
   const user = await requireUser();
-  if (user.role !== "GROOMER" && user.role !== "ADMIN") {
+  if (user.role !== "GROOMER" && !isAdminLikeRole(user.role)) {
     return { ok: false, error: "เฉพาะช่างอาบน้ำหรือผู้จัดการเท่านั้น" };
   }
   const order = await prisma.order.findUnique({ where: { id: orderId } });
   if (!order) return { ok: false, error: "ไม่พบออเดอร์" };
+  const groomerAccess = await assertOrderBranchAccess(user, order);
+  if (!groomerAccess.ok) return groomerAccess;
   if (getOrderKind(order) !== "BATH") return { ok: false, error: "ใช้ได้เฉพาะออเดอร์อาบน้ำ" };
   if (order.status !== "IN_PROGRESS") return { ok: false, error: "ออเดอร์นี้ยังไม่ได้เริ่มดำเนินการ" };
   if (isBeforeServiceDay(order)) return { ok: false, error: "ยังไม่ถึงวันใช้บริการ จึงยังดำเนินการไม่ได้" };
 
-  const actor = user.role === "ADMIN" ? "ผู้จัดการ" : "ช่าง";
+  const actor = isAdminLikeRole(user.role) ? "ผู้จัดการ" : "ช่าง";
   await prisma.orderActivityLog.create({
     data: { orderId, action: `${actor} ${user.name} ทำรายการเสร็จสิ้น`, createdById: user.id },
   });
@@ -997,7 +1032,7 @@ async function syncPendingBalancePayment(orderId: string) {
     return;
   }
 
-  const account = await defaultPromptPayAccount();
+  const account = await defaultPromptPayAccount(order.branchId);
   const qrPayload = account?.promptpayId ? buildPromptPayPayload(account.promptpayId, correctAmount) : null;
   await prisma.payment.update({
     where: { id: pending.id },
@@ -1045,6 +1080,9 @@ export async function addExtraChargeImpl(orderId: string, input: unknown): Promi
   const user = await requireUser();
   const parsed = extraChargeSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
+  const extraOrder = await prisma.order.findUnique({ where: { id: orderId }, select: { branchId: true } });
+  const extraAccess = await assertOrderBranchAccess(user, extraOrder);
+  if (!extraAccess.ok) return extraAccess;
   const notFullyPaid = await assertOrderNotFullyPaid(orderId);
   if (!notFullyPaid.ok) return notFullyPaid;
 
@@ -1075,8 +1113,13 @@ export async function updateExtraChargeImpl(id: string, input: unknown): Promise
   const parsed = extraChargeSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
 
-  const existing = await prisma.orderExtraCharge.findUnique({ where: { id } });
+  const existing = await prisma.orderExtraCharge.findUnique({
+    where: { id },
+    include: { order: { select: { branchId: true } } },
+  });
   if (!existing) return { ok: false, error: "ไม่พบรายการนี้" };
+  const updateChargeAccess = await assertOrderBranchAccess(user, existing.order);
+  if (!updateChargeAccess.ok) return updateChargeAccess;
   const notFullyPaid = await assertOrderNotFullyPaid(existing.orderId);
   if (!notFullyPaid.ok) return notFullyPaid;
 
@@ -1102,8 +1145,13 @@ export async function updateExtraCharge(id: string, input: unknown): Promise<Act
 
 export async function deleteExtraChargeImpl(id: string): Promise<ActionResult> {
   const user = await requireUser();
-  const existing = await prisma.orderExtraCharge.findUnique({ where: { id } });
+  const existing = await prisma.orderExtraCharge.findUnique({
+    where: { id },
+    include: { order: { select: { branchId: true } } },
+  });
   if (!existing) return { ok: false, error: "ไม่พบรายการนี้" };
+  const deleteChargeAccess = await assertOrderBranchAccess(user, existing.order);
+  if (!deleteChargeAccess.ok) return deleteChargeAccess;
   const notFullyPaid = await assertOrderNotFullyPaid(existing.orderId);
   if (!notFullyPaid.ok) return notFullyPaid;
 
@@ -1140,6 +1188,8 @@ export async function addOrderItemImpl(
   if (customerConfirmed !== true) return { ok: false, error: "กรุณายืนยันว่าลูกค้ารับทราบและยินยอมรายการนี้แล้ว" };
   const order = await prisma.order.findUnique({ where: { id: orderId } });
   if (!order) return { ok: false, error: "ไม่พบออเดอร์" };
+  const addItemAccess = await assertOrderBranchAccess(user, order);
+  if (!addItemAccess.ok) return addItemAccess;
   if (order.status === "CANCELLED") return { ok: false, error: "ออเดอร์นี้ถูกยกเลิกแล้ว" };
   const editable = assertOrderEditable(order, user);
   if (!editable.ok) return editable;
@@ -1190,6 +1240,8 @@ export async function removeOrderItemImpl(itemId: string): Promise<ActionResult>
   const user = await requireUser();
   const item = await prisma.orderItem.findUnique({ where: { id: itemId }, include: { order: true } });
   if (!item) return { ok: false, error: "ไม่พบรายการนี้" };
+  const removeAccess = await assertOrderBranchAccess(user, item.order);
+  if (!removeAccess.ok) return removeAccess;
   if (item.order.status === "CANCELLED") return { ok: false, error: "ออเดอร์นี้ถูกยกเลิกแล้ว" };
   const editable = assertOrderEditable(item.order, user);
   if (!editable.ok) return editable;

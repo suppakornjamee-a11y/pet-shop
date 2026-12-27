@@ -35,6 +35,7 @@ import { QUEUE_REJECT_LOG_PREFIX, SCHEDULE_CHANGED_LOG } from "@/lib/order-log";
 import { MAX_SLIPS, encodeSlipUrls, parseSlipUrls } from "@/lib/slip-urls";
 import { isPastSlot, isValidDateStr, isValidTimeStr, buildSlotDate, toThaiDateStr } from "@/lib/slots";
 import type { ActionResult } from "./customers";
+import { getDefaultBranch, resolvePublicBranchId } from "@/lib/branch";
 
 // ช่วงเวลาคิวจองเองผ่าน LINE — ทุก 30 นาที ตั้งแต่ 10:00 ถึง 20:00 (จองได้ล่าสุดคือช่วง 19:30-20:00)
 // แยกจาก TIME_SLOTS ที่พนักงานใช้ในปฏิทินหลังบ้านโดยตั้งใจ เพราะช่วงเวลาที่เปิดให้ลูกค้าจองเอง
@@ -304,9 +305,10 @@ export async function getBookableServices(kind: "BATH" | "OTHER" | "BOARDING") {
 }
 
 /** รายการห้องพักที่เปิดให้จองเอง — ไม่โชว์รุ่น/serial กล้องวงจรปิด (ข้อมูลภายใน) */
-export async function getBookableRooms() {
+export async function getBookableRooms(branchId?: string | null) {
+  const resolvedBranchId = await resolvePublicBranchId(branchId);
   return prisma.room.findMany({
-    where: { active: true, category: { active: true } },
+    where: { active: true, category: { active: true }, branchId: resolvedBranchId },
     select: {
       id: true,
       categoryId: true,
@@ -345,7 +347,8 @@ export async function checkRoomAvailability(
 }
 
 /** คิวที่ว่างของวันนั้น (อาบน้ำ/บริการอื่นๆ) — ใช้ตรรกะเดียวกับปฏิทินฝั่งพนักงาน กันไม่ให้ขัดกัน */
-export async function getOpenSlots(dateStr: string, queueType: "BATH" | "OTHER" = "BATH") {
+export async function getOpenSlots(dateStr: string, queueType: "BATH" | "OTHER" = "BATH", branchId?: string | null) {
+  const resolvedBranchId = await resolvePublicBranchId(branchId);
   if (!isValidDateStr(dateStr)) return [];
   // เก็บกวาดคำขอที่กันคิวเกิน 1 ชม. แล้วไม่มีใครอนุมัติ/ปฏิเสธก่อนเช็คคิวว่างทุกครั้ง — ลูกค้าคนอื่นที่มาดูช่วงเวลา
   // นี้จะได้เห็นคิวว่างจริงไว เร็วกว่ารอรอบ cron รายวันเยอะ (ดูรายละเอียดที่ expireStaleQueueHolds)
@@ -353,7 +356,7 @@ export async function getOpenSlots(dateStr: string, queueType: "BATH" | "OTHER" 
   return Promise.all(
     LIFF_TIME_SLOTS.map(async (time) => ({
       time,
-      available: !isPastSlot(dateStr, time) && (await isSlotAvailable(dateStr, time, undefined, queueType)),
+      available: !isPastSlot(dateStr, time) && (await isSlotAvailable(dateStr, time, undefined, queueType, resolvedBranchId)),
     }))
   );
 }
@@ -417,13 +420,20 @@ export async function liffCreateOrder(idToken: string, input: unknown): Promise<
     queueType: data.queueType,
   };
 
-  const plan = await buildOrderPlan(planInput);
+  const branch = await getDefaultBranch();
+  const plan = await buildOrderPlan(planInput, undefined, branch.id);
   if (!plan.ok) return plan;
 
   // ลูกค้าจองเองต้องให้พนักงานยืนยันคิวก่อนถึงจะจ่ายเงินได้ — คิวส่วนกลาง/ห้องพักมีเงื่อนไขหน้างาน
   // (ช่างว่างจริงไหม สัตว์เข้ากับตัวอื่นได้ไหม) ที่ระบบเช็คแทนไม่ได้ทั้งหมด — persistOrder ตั้งกำหนดกันคิว 1 ชม.
   // ให้เองตามสถานะนี้ (ดู QUEUE_HOLD_TTL_MS ใน src/lib/order-plan.ts)
-  const result = await persistOrder(plan, planInput, { createdById: null, createdVia: "LIFF", status: "PENDING_APPROVAL" });
+  const result = await persistOrder(plan, planInput, {
+    createdById: null,
+    createdVia: "LIFF",
+    status: "PENDING_APPROVAL",
+    branchId: branch.id,
+    branchCode: branch.code,
+  });
   if (!result.ok) return result;
 
   // สร้างรายการชำระเงินไว้เลย แต่ยังไม่ออก QR — ตอนอนุมัติค่อยปล่อยให้จ่าย
@@ -667,6 +677,7 @@ export async function liffCancelOrder(
       id: true,
       code: true,
       status: true,
+      branchId: true,
       customerId: true,
       customer: { select: { lineUserId: true } },
       payments: { select: { status: true, amount: true } },
@@ -725,7 +736,13 @@ export async function liffCancelOrder(
             data: { creditBalance: { increment: verifiedSum } },
           }),
           prisma.customerCredit.create({
-            data: { customerId: order.customerId, amount: verifiedSum, reason: creditReason, orderId },
+            data: {
+              customerId: order.customerId,
+              amount: verifiedSum,
+              reason: creditReason,
+              orderId,
+              branchId: order.branchId,
+            },
           }),
           prisma.orderActivityLog.create({
             data: { orderId, action: `${creditReason} (${formatBaht(verifiedSum)})` },
@@ -787,7 +804,8 @@ export async function liffSubmitBookingRequest(idToken: string, input: unknown) 
   const parsed = submitRequestSchema.safeParse(input);
   if (!parsed.success) return { ok: false as const, error: parsed.error.issues[0].message };
 
-  const result = await createBookingRequest(customer.id, parsed.data.items);
+  const branch = await getDefaultBranch();
+  const result = await createBookingRequest(customer.id, parsed.data.items, branch.id);
   if (!result.ok) return { ok: false as const, error: result.error, itemIndex: result.itemIndex };
 
   revalidatePath("/orders/bath");
@@ -942,7 +960,7 @@ export async function liffRescheduleBookingRequest(idToken: string, requestId: s
       appointmentTime: boarding ? undefined : c.appointmentTime,
       queueType: o.queueType === "OTHER" ? "OTHER" : "BATH",
     };
-    const plan = await buildOrderPlan(planInput, o.id);
+    const plan = await buildOrderPlan(planInput, o.id, req.branchId);
     if (!plan.ok) return { ok: false as const, error: plan.error, orderId: o.id };
     plans.push({ orderId: o.id, plan });
   }

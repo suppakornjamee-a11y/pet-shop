@@ -1,4 +1,6 @@
 import { requireAdmin } from "@/lib/auth-helpers";
+import { branchWhere, getBranchScope, requestedBranchParam } from "@/lib/branch";
+import { BranchPageFilter } from "@/components/branch-page-filter";
 import { prisma } from "@/lib/prisma";
 import { formatBaht, formatDate } from "@/lib/format";
 import { getOrderKind } from "@/lib/order-kind";
@@ -27,6 +29,7 @@ export default async function ReportsPage(props: PageProps<"/reports">) {
   const locale = await getLocale();
   const t = getDictionary(locale);
   const sp = await props.searchParams;
+  const scope = await getBranchScope(requestedBranchParam(sp));
 
   const rawFrom = typeof sp.from === "string" ? sp.from : undefined;
   const rawTo = typeof sp.to === "string" ? sp.to : undefined;
@@ -41,7 +44,7 @@ export default async function ReportsPage(props: PageProps<"/reports">) {
   // นับตามวันที่เปิดออเดอร์ — ตรงกับที่ร้านเข้าใจว่า "ขายได้เท่าไหร่ในช่วงนี้"
   // ออเดอร์ที่ยกเลิกไม่นับเป็นยอดขาย แต่ยังนับจำนวนไว้ให้เห็นแยกต่างหาก
   const orders = await prisma.order.findMany({
-    where: { createdAt: { gte: start, lt: end } },
+    where: { ...branchWhere(scope), createdAt: { gte: start, lt: end } },
     select: {
       id: true,
       status: true,
@@ -136,6 +139,7 @@ export default async function ReportsPage(props: PageProps<"/reports">) {
 
   return (
     <div className="space-y-6">
+      <BranchPageFilter scope={scope} />
       <PageHeader
         title={t.reports.title}
         description={t.reports.rangeLabel(

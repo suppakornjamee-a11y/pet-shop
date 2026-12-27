@@ -46,16 +46,23 @@ type User = {
   role: Role;
   active: boolean;
   groomerLevel: GroomerLevel | null;
+  branchId: string | null;
+  branchName: string | null;
+  branchNameEn: string | null;
 };
 
 export function UserManager({
   users,
   currentUserId,
+  isManager,
+  branches,
 }: {
   users: User[];
   currentUserId: string;
+  isManager: boolean;
+  branches: { id: string; code: string; name: string; nameEn: string }[];
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const confirm = useConfirm();
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -77,11 +84,21 @@ export function UserManager({
     role: "USER" as Role,
     active: true,
     groomerLevel: "JUNIOR" as GroomerLevel,
+    branchId: branches[0]?.id ?? "",
   });
 
   function openNew() {
     setEditing(null);
-    setForm({ username: "", name: "", email: "", password: "", role: "USER", active: true, groomerLevel: "JUNIOR" });
+    setForm({
+      username: "",
+      name: "",
+      email: "",
+      password: "",
+      role: "USER",
+      active: true,
+      groomerLevel: "JUNIOR",
+      branchId: branches[0]?.id ?? "",
+    });
     setOpen(true);
   }
   function openEdit(u: User) {
@@ -94,6 +111,7 @@ export function UserManager({
       role: u.role,
       active: u.active,
       groomerLevel: u.groomerLevel ?? "JUNIOR",
+      branchId: u.branchId ?? branches[0]?.id ?? "",
     });
     setOpen(true);
   }
@@ -109,6 +127,7 @@ export function UserManager({
             active: form.active,
             password: form.password || undefined,
             groomerLevel: form.role === "GROOMER" ? form.groomerLevel : undefined,
+            branchId: form.role === "MANAGER" ? null : form.branchId,
           })
         : await createUser({
             username: form.username,
@@ -117,6 +136,7 @@ export function UserManager({
             password: form.password,
             role: form.role,
             groomerLevel: form.role === "GROOMER" ? form.groomerLevel : undefined,
+            branchId: form.role === "MANAGER" ? null : form.branchId,
           });
       if (!res.ok) {
         toast.error(res.error);
@@ -166,6 +186,11 @@ export function UserManager({
                 <SortableHead sortKey="role" sort={sort}>
                   {t.settings.users.roleLabel}
                 </SortableHead>
+                {isManager && (
+                  <TableHead className="px-4 font-medium text-muted-foreground">
+                    {t.settings.users.branchLabel}
+                  </TableHead>
+                )}
                 <SortableHead sortKey="active" sort={sort}>
                   {t.settings.users.statusLabel}
                 </SortableHead>
@@ -180,7 +205,7 @@ export function UserManager({
                   <TableCell className="px-4 py-3">
                     <div className="flex items-center gap-3">
                       <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
-                        {u.role === "ADMIN" ? (
+                        {u.role === "ADMIN" || u.role === "MANAGER" ? (
                           <ShieldCheck className="h-4.5 w-4.5" />
                         ) : u.role === "GROOMER" ? (
                           <Scissors className="h-4.5 w-4.5" />
@@ -205,12 +230,23 @@ export function UserManager({
                     {u.email || "—"}
                   </TableCell>
                   <TableCell className="px-4 py-3">
-                    {u.role === "ADMIN"
-                      ? t.settings.users.roleAdmin
-                      : u.role === "GROOMER"
-                        ? t.settings.users.roleGroomer
-                        : t.settings.users.roleStaff}
+                    {u.role === "MANAGER"
+                      ? t.settings.users.roleManager
+                      : u.role === "ADMIN"
+                        ? t.settings.users.roleAdmin
+                        : u.role === "GROOMER"
+                          ? t.settings.users.roleGroomer
+                          : t.settings.users.roleStaff}
                   </TableCell>
+                  {isManager && (
+                    <TableCell className="px-4 py-3 text-muted-foreground">
+                      {u.role === "MANAGER"
+                        ? t.branch.allBranches
+                        : locale === "en"
+                          ? u.branchNameEn || "—"
+                          : u.branchName || "—"}
+                    </TableCell>
+                  )}
                   <TableCell className="px-4 py-3">
                     {u.active ? (
                       <Badge
@@ -290,6 +326,7 @@ export function UserManager({
                 value={form.role}
                 onValueChange={(v) => setForm({ ...form, role: v as Role })}
                 items={{
+                  ...(isManager ? { MANAGER: t.settings.users.roleManager } : {}),
                   ADMIN: t.settings.users.roleAdmin,
                   USER: t.settings.users.roleStaff,
                   GROOMER: t.settings.users.roleGroomer,
@@ -299,12 +336,36 @@ export function UserManager({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
+                  {isManager && <SelectItem value="MANAGER">{t.settings.users.roleManager}</SelectItem>}
                   <SelectItem value="ADMIN">{t.settings.users.roleAdmin}</SelectItem>
                   <SelectItem value="USER">{t.settings.users.roleStaff}</SelectItem>
                   <SelectItem value="GROOMER">{t.settings.users.roleGroomer}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
+            {isManager && form.role !== "MANAGER" && (
+              <div className="space-y-2">
+                <Label>{t.settings.users.branchLabel}</Label>
+                <Select
+                  value={form.branchId}
+                  onValueChange={(v) => setForm({ ...form, branchId: String(v ?? "") })}
+                  items={Object.fromEntries(
+                    branches.map((b) => [b.id, locale === "en" ? b.nameEn : b.name])
+                  )}
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {branches.map((b) => (
+                      <SelectItem key={b.id} value={b.id}>
+                        {locale === "en" ? b.nameEn : b.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
             {form.role === "GROOMER" && (
               <div className="space-y-2">
                 <Label>{t.settings.users.groomerLevelLabel}</Label>

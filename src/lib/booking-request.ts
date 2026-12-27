@@ -204,7 +204,8 @@ const dayLabel = (dateStr: string) => formatDateLong(thaiDayRange(dateStr).start
  */
 export async function createBookingRequest(
   customerId: string,
-  items: CartItem[]
+  items: CartItem[],
+  branchId: string
 ): Promise<{ ok: true; id: string; code: string } | { ok: false; error: string; itemIndex?: number }> {
   const pets = await prisma.pet.findMany({
     where: { id: { in: items.map((i) => i.petId) }, customerId },
@@ -270,8 +271,11 @@ export async function createBookingRequest(
     fleaPlans.set(i, { answer, declaration, result, dueDate: (post ?? pre).status.nextDueDate });
   }
 
+  const branch = await prisma.branch.findUnique({ where: { id: branchId }, select: { id: true, code: true } });
+  if (!branch) return { ok: false, error: "ไม่พบสาขา" };
+
   const request = await prisma.bookingRequest.create({
-    data: { code: await generateBookingRequestCode(), customerId },
+    data: { code: await generateBookingRequestCode(), customerId, branchId: branch.id },
   });
 
   const createdOrderIds: string[] = [];
@@ -283,7 +287,7 @@ export async function createBookingRequest(
   try {
     for (const [i, item] of items.entries()) {
       const planInput = cartItemToPlanInput(item, customerId, petMap.get(item.petId)?.vaccineComplete ?? false);
-      const plan = await buildOrderPlan(planInput);
+      const plan = await buildOrderPlan(planInput, undefined, branch.id);
       if (!plan.ok) {
         await rollback();
         return { ok: false, error: plan.error, itemIndex: i };
@@ -310,6 +314,8 @@ export async function createBookingRequest(
         status: "PENDING_APPROVAL",
         groomingStyleNote: item.kind === "BATH" ? item.groomingStyleNote : null,
         groomingStyleImages: item.kind === "BATH" ? item.groomingStyleImages : [],
+        branchId: branch.id,
+        branchCode: branch.code,
       });
       if (!result.ok) {
         await rollback();

@@ -2,6 +2,7 @@
 
 import { requireStaffUser } from "@/lib/auth-helpers";
 import { loadStaffAlerts, type StaffAlerts } from "@/lib/staff-alerts";
+import { getBranchScope } from "@/lib/branch";
 
 export type { StaffAlert, StaffAlertKind, StaffAlerts } from "@/lib/staff-alerts";
 
@@ -14,5 +15,6 @@ export type { StaffAlert, StaffAlertKind, StaffAlerts } from "@/lib/staff-alerts
  */
 export async function getStaffAlerts(): Promise<StaffAlerts> {
   const user = await requireStaffUser();
-  return loadStaffAlerts(user);
+  const scope = await getBranchScope();
+  return loadStaffAlerts(user, scope.filterBranchId);
 }

@@ -5,6 +5,7 @@ import { localizeActionResult } from "@/lib/server-messages";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireStaffUser } from "@/lib/auth-helpers";
+import { canMutateBranchRecord } from "@/lib/branch";
 import type { ActionResult } from "./customers";
 
 /**
@@ -31,6 +32,9 @@ export async function cancelBookingRequestImpl(requestId: string, reason: string
     include: { orders: { select: { id: true, payments: { select: { status: true } } } } },
   });
   if (!req) return { ok: false, error: "ไม่พบคำขอจอง" };
+  if (!canMutateBranchRecord(user, req.branchId)) {
+    return { ok: false, error: "ไม่มีสิทธิ์แก้ไขออเดอร์ของสาขาอื่น" };
+  }
   if (req.status === "CANCELLED") return { ok: false, error: "คำขอนี้ถูกยกเลิกไปแล้ว" };
   const orderIds = req.orders.map((o) => o.id);
 

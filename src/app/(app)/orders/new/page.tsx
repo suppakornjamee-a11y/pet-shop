@@ -7,10 +7,14 @@ import { OrderForm } from "@/components/order-form";
 import { getDictionary } from "@/i18n/get-dictionary";
 import { getLocale } from "@/i18n/get-locale";
 import { requireStaffUser } from "@/lib/auth-helpers";
+import { requireWriteBranch } from "@/lib/branch";
+import { getBranchStockMap } from "@/lib/branch-stock";
 
 export default async function NewOrderPage(props: PageProps<"/orders/new">) {
   await requireStaffUser();
   const searchParams = await props.searchParams;
+  const write = await requireWriteBranch();
+  if (!write.ok) redirect("/");
   const customerId =
     typeof searchParams.customerId === "string" ? searchParams.customerId : undefined;
   const date = typeof searchParams.date === "string" ? searchParams.date : "";
@@ -34,7 +38,7 @@ export default async function NewOrderPage(props: PageProps<"/orders/new">) {
     // จองย้อนหลังไม่ได้
     if (isPastSlot(date, time)) redirect(`${calendarPath}?date=${date}`);
     // ถ้าช่วงเวลาถูกจองไปแล้ว ให้กลับไปเลือกใหม่
-    if (!(await isSlotAvailable(date, time, undefined, queueType))) {
+    if (!(await isSlotAvailable(date, time, undefined, queueType, write.branchId))) {
       redirect(`${calendarPath}?date=${date}`);
     }
   }
@@ -53,13 +57,16 @@ export default async function NewOrderPage(props: PageProps<"/orders/new">) {
       orderBy: { category: "asc" },
     }),
     prisma.room.findMany({
-      where: { active: true, category: { active: true } },
+      where: { branchId: write.branchId, active: true, category: { active: true } },
       include: { category: true, units: { where: { active: true }, orderBy: { sortOrder: "asc" } } },
       orderBy: [{ category: { sortOrder: "asc" } }, { sortOrder: "asc" }],
     }),
     prisma.product.findMany({
       where: { active: true, target: "PET" },
       orderBy: { name: "asc" },
+    }).then(async (products) => {
+      const stockMap = await getBranchStockMap(write.branchId);
+      return products.map((p) => ({ ...p, stockQty: stockMap.get(p.id) ?? 0 }));
     }),
     customerId
       ? prisma.customer.findUnique({ where: { id: customerId }, include: { pets: true } })

@@ -108,7 +108,7 @@ export async function emailReceiptImpl(
   });
   if (!order) return { ok: false, error: "ไม่พบออเดอร์" };
 
-  const shop = await getShopInfo();
+  const shop = await getShopInfo(order.branchId);
   const extraChargesTotal = order.extraCharges.reduce((sum, c) => sum + c.amount, 0);
 
   const html = buildReceiptHtml({

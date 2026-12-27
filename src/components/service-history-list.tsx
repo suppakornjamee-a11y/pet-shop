@@ -2,6 +2,8 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { OrderStatus } from "@/generated/prisma/enums";
 import { requireUser } from "@/lib/auth-helpers";
+import { branchDisplayName, branchWhere, getBranchScope } from "@/lib/branch";
+import { BranchPageFilter } from "@/components/branch-page-filter";
 import { formatBaht, formatDateTime } from "@/lib/format";
 import { getStatusBadgeInfo, type StatusBadgeInfo } from "@/lib/order-kind";
 import { thaiDayRange, todayThaiStr, isValidDateStr } from "@/lib/slots";
@@ -57,6 +59,7 @@ export async function ServiceHistoryList({
   date?: string;
 }) {
   const user = await requireUser();
+  const scope = await getBranchScope();
   const validStatuses = new Set<string>(Object.values(OrderStatus));
   const activeStatus: OrderStatus | "all" = validStatuses.has(status) ? (status as OrderStatus) : "all";
   const locale = await getLocale();
@@ -79,6 +82,7 @@ export async function ServiceHistoryList({
 
   const orders = await prisma.order.findMany({
     where: {
+      ...branchWhere(scope),
       orderType: "SERVICE", // กันบิลร้านอาหารหลุดมาปนในลิสต์งานบริการ
       createdAt: { gte: start, lt: end },
       roomId: null,
@@ -91,6 +95,7 @@ export async function ServiceHistoryList({
     include: {
       customer: true,
       pet: true,
+      branch: { select: { name: true, nameEn: true, code: true } },
       items: { select: { name: true, itemType: true }, orderBy: { createdAt: "asc" } },
       payments: { select: { status: true, amount: true } },
       extraCharges: { select: { amount: true } },
@@ -123,6 +128,10 @@ export async function ServiceHistoryList({
     return {
       id: o.id,
       code: o.code,
+      branchLabel:
+        scope.isManager && !scope.filterBranchId
+          ? branchDisplayName(o.branch, locale)
+          : undefined,
       customerName: o.customer?.name ?? null,
       customerPhone: o.customer?.phone ?? null,
       petName: o.pet?.name ?? null,
@@ -147,6 +156,7 @@ export async function ServiceHistoryList({
       </div>
 
       {/* แท็บจอง/ประวัติการจอง + ตัวเลือกวันที่ (ปฏิทิน พ.ศ.) */}
+      <BranchPageFilter scope={scope} />
       <div className="relative mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <ServiceHistoryTabs kind={queueType} active="history" />
         <div className="flex shrink-0 flex-wrap items-center gap-2 [&_button.rounded-lg]:h-10 [&_button.rounded-lg]:rounded-full [&_button.rounded-lg]:border-pink-100 [&_button.rounded-lg]:bg-white dark:[&_button.rounded-lg]:border-border dark:[&_button.rounded-lg]:bg-card [&_button.rounded-lg]:min-w-[210px] [&_button.rounded-lg]:px-5 [&_button.rounded-lg]:shadow-[0_2px_10px_rgba(236,72,153,0.06)]">

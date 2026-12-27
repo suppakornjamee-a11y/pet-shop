@@ -18,6 +18,8 @@ import { buildLineLinkUrl } from "@/lib/line";
 import { getDictionary } from "@/i18n/get-dictionary";
 import { getLocale } from "@/i18n/get-locale";
 import { requireStaffUser } from "@/lib/auth-helpers";
+import { branchDisplayName } from "@/lib/branch";
+import { BranchBadge } from "@/components/branch-badge";
 
 export default async function CustomerDetailPage(props: PageProps<"/customers/[id]">) {
   const user = await requireStaffUser();
@@ -31,6 +33,7 @@ export default async function CustomerDetailPage(props: PageProps<"/customers/[i
         orderBy: { createdAt: "desc" },
         include: {
           pet: true,
+          branch: { select: { name: true, nameEn: true, code: true } },
           items: true,
           payments: { select: { status: true, amount: true } },
           extraCharges: { select: { amount: true } },
@@ -198,6 +201,7 @@ export default async function CustomerDetailPage(props: PageProps<"/customers/[i
                         <div className="min-w-0">
                           <div className="flex items-center gap-2">
                             <span className="font-medium">{o.code}</span>
+                            <BranchBadge label={branchDisplayName(o.branch, locale)} />
                             <OrderStatusBadges info={getStatusBadgeInfo(o, user)} t={t} size="xs" />
                           </div>
                           <div className="flex items-center gap-1 truncate text-xs text-muted-foreground">

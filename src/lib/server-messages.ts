@@ -8,6 +8,18 @@ import { getLocale } from "@/i18n/get-locale";
  */
 const EN: Record<string, string> = {
   "ออเดอร์นี้สร้างมาเกิน 2 วันแล้ว แก้ไขได้เฉพาะผู้จัดการเท่านั้น": "This order was created more than 2 days ago; only a manager can edit it",
+  "กรุณาเลือกสาขาก่อนบันทึกรายการ": "Please select a branch before saving",
+  "ไม่มีสิทธิ์แก้ไขออเดอร์ของสาขาอื่น": "You cannot edit another branch's order",
+  "ไม่พบสาขา": "Branch not found",
+  "บันทึกสาขาเรียบร้อย": "Branch saved",
+  "รหัสสาขานี้มีอยู่แล้ว": "This branch code already exists",
+  "รหัสสาขาอย่างน้อย 2 ตัวอักษร": "Branch code must be at least 2 characters",
+  "รหัสสาขายาวเกินไป": "Branch code is too long",
+  "รหัสสาขาใช้ได้เฉพาะตัวอักษรและตัวเลข": "Branch code may only contain letters and numbers",
+  "กรุณากรอกชื่อสาขา": "Please enter the branch name",
+  "กรุณากรอกชื่อสาขาภาษาอังกฤษ": "Please enter the English branch name",
+  "กรุณาเลือกสาขา": "Please select a branch",
+  "ไม่มีสิทธิ์จัดการผู้ใช้สาขาอื่น": "You cannot manage users from another branch",
   "สร้างออเดอร์เรียบร้อย": "Order created",
   "ไม่พบออเดอร์": "Order not found",
   "แก้ไขได้เฉพาะออเดอร์ที่ยังรอชำระเงินเท่านั้น": "Only orders awaiting payment can be edited",

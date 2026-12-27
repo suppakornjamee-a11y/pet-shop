@@ -13,27 +13,42 @@ async function main() {
   const adminHash = await bcrypt.hash("admin", 10);
   const userHash = await bcrypt.hash("user", 10);
 
+  await prisma.branch.upsert({
+    where: { code: "BKK" },
+    update: { name: "กรุงเทพ", nameEn: "Bangkok", isActive: true },
+    create: { id: "branch_bkk", code: "BKK", name: "กรุงเทพ", nameEn: "Bangkok" },
+  });
+  await prisma.branch.upsert({
+    where: { code: "CHO" },
+    update: { name: "ชลบุรี", nameEn: "Chonburi", isActive: true },
+    create: { id: "branch_cho", code: "CHO", name: "ชลบุรี", nameEn: "Chonburi" },
+  });
+  const bkk = await prisma.branch.findUniqueOrThrow({ where: { code: "BKK" } });
+  const cho = await prisma.branch.findUniqueOrThrow({ where: { code: "CHO" } });
+
   await prisma.user.upsert({
     where: { username: "admin" },
-    update: {},
+    update: { role: "MANAGER", branchId: null },
     create: {
       username: "admin",
       name: "ผู้ดูแลระบบ",
       email: "admin@petcare.local",
       passwordHash: adminHash,
-      role: "ADMIN",
+      role: "MANAGER",
+      branchId: null,
     },
   });
 
   await prisma.user.upsert({
     where: { username: "user" },
-    update: {},
+    update: { branchId: bkk.id },
     create: {
       username: "user",
       name: "พนักงานหน้าร้าน",
       email: "user@petcare.local",
       passwordHash: userHash,
       role: "USER",
+      branchId: bkk.id,
     },
   });
 
@@ -165,7 +180,11 @@ async function main() {
   ];
   const categoryByName: Record<string, { id: string }> = {};
   for (const c of categoryDefs) {
-    const cat = await prisma.roomCategory.upsert({ where: { name: c.name }, update: {}, create: c });
+    const cat = await prisma.roomCategory.upsert({
+      where: { branchId_name: { branchId: bkk.id, name: c.name } },
+      update: {},
+      create: { ...c, branchId: bkk.id },
+    });
     categoryByName[c.name] = cat;
   }
 
@@ -218,6 +237,7 @@ async function main() {
         update: {},
         create: {
           categoryId: category.id,
+          branchId: bkk.id,
           name: r.name,
           sortOrder: r.sortOrder,
           pricePerNight: 0,
@@ -254,9 +274,9 @@ async function main() {
   const groupByName: Record<string, { id: string }> = {};
   for (const g of groupDefs) {
     groupByName[g.name] = await prisma.roomCategory.upsert({
-      where: { name: g.name },
+      where: { branchId_name: { branchId: bkk.id, name: g.name } },
       update: { billingUnit: "PER_NIGHT", sortOrder: g.sortOrder, active: true },
-      create: { name: g.name, billingUnit: "PER_NIGHT", sortOrder: g.sortOrder, active: true },
+      create: { name: g.name, billingUnit: "PER_NIGHT", sortOrder: g.sortOrder, active: true, branchId: bkk.id },
     });
   }
   const BASE_LABEL = "ราคา Base ตามน้ำหนัก";
@@ -296,6 +316,7 @@ async function main() {
   for (const d of newRoomDefs) {
     const roomData = {
       categoryId: groupByName[d.group].id,
+      branchId: bkk.id,
       name: d.name,
       sortOrder: d.sortOrder,
       size: d.size,
@@ -335,7 +356,7 @@ async function main() {
       await prisma.roomUnit.upsert({
         where: { roomId_name: { roomId: room.id, name } },
         update: { sortOrder: i + 1, active: true },
-        create: { roomId: room.id, name, sortOrder: i + 1, active: true },
+        create: { roomId: room.id, branchId: bkk.id, name, sortOrder: i + 1, active: true },
       });
     }
     // ห้องย่อยที่ไม่อยู่ในรายการแล้ว → ปิดใช้งาน (ไม่ลบ เพื่อไม่ให้ order เดิมอ้างถึงหลุด)
@@ -355,11 +376,20 @@ async function main() {
   ];
   for (const p of products) {
     const exists = await prisma.product.findFirst({ where: { name: p.name } });
-    if (!exists) await prisma.product.create({ data: { ...p, target: "PET" } });
+    if (!exists) {
+      const created = await prisma.product.create({ data: { ...p, target: "PET" } });
+      await prisma.productBranchStock.createMany({
+        data: [
+          { productId: created.id, branchId: bkk.id, stockQty: p.stockQty },
+          { productId: created.id, branchId: cho.id, stockQty: 0 },
+        ],
+        skipDuplicates: true,
+      });
+    }
   }
 
   // ----- Bank accounts -----
-  const ppExists = await prisma.bankAccount.findFirst({ where: { type: "PROMPTPAY" } });
+  const ppExists = await prisma.bankAccount.findFirst({ where: { type: "PROMPTPAY", branchId: bkk.id } });
   if (!ppExists) {
     await prisma.bankAccount.create({
       data: {
@@ -369,10 +399,11 @@ async function main() {
         promptpayId: "0812345678",
         type: "PROMPTPAY",
         isDefault: true,
+        branchId: bkk.id,
       },
     });
   }
-  const bankExists = await prisma.bankAccount.findFirst({ where: { type: "BANK" } });
+  const bankExists = await prisma.bankAccount.findFirst({ where: { type: "BANK", branchId: bkk.id } });
   if (!bankExists) {
     await prisma.bankAccount.create({
       data: {
@@ -380,23 +411,24 @@ async function main() {
         accountName: "ร้าน PetCare",
         accountNumber: "123-4-56789-0",
         type: "BANK",
+        branchId: bkk.id,
       },
     });
   }
 
   // ----- Shop settings -----
-  await prisma.setting.upsert({
-    where: { key: "shop_name" },
-    update: {},
-    create: { key: "shop_name", value: "PetCare Grooming & Boarding" },
-  });
-  await prisma.setting.upsert({
-    where: { key: "shop_address" },
-    update: {},
-    create: { key: "shop_address", value: "123 ถ.สุขุมวิท กรุงเทพฯ 10110 โทร. 081-234-5678" },
-  });
+  const shopName = await prisma.setting.findFirst({ where: { key: "shop_name", branchId: null } });
+  if (!shopName) {
+    await prisma.setting.create({ data: { key: "shop_name", value: "PetCare Grooming & Boarding" } });
+  }
+  const shopAddress = await prisma.setting.findFirst({ where: { key: "shop_address", branchId: null } });
+  if (!shopAddress) {
+    await prisma.setting.create({
+      data: { key: "shop_address", value: "123 ถ.สุขุมวิท กรุงเทพฯ 10110 โทร. 081-234-5678" },
+    });
+  }
 
-  console.log("✅ Seed complete. Login: admin/admin (แอดมิน) หรือ user/user (พนักงาน)");
+  console.log("✅ Seed complete. Login: admin/admin (ผู้จัดการทุกสาขา) หรือ user/user (พนักงานกรุงเทพ)");
 }
 
 main()

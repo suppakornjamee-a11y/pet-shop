@@ -27,12 +27,14 @@ import {
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useTablePagination } from "@/components/ui/table-pagination";
 import type { StatusTone } from "@/components/boarding-status-table";
+import { BranchBadge } from "@/components/branch-badge";
 
 export type ServiceHistoryItem = { name: string; kind: "SERVICE" | "PRODUCT" };
 
 export type ServiceHistoryRow = {
   id: string;
   code: string;
+  branchLabel?: string;
   customerName: string | null;
   customerPhone: string | null;
   petName: string | null;
@@ -244,7 +246,10 @@ export function ServiceHistoryTable({
                   <TableRow key={r.id} className="border-pink-100/60 hover:bg-pink-50/30 dark:border-border dark:hover:bg-muted/30">
                     <TableCell className="px-4 py-2.5 font-medium tabular-nums">
                       <Link href={`/orders/${r.id}`} className="hover:text-primary">
-                        {r.code}
+                        <span className="inline-flex items-center gap-1.5">
+                          {r.code}
+                          {r.branchLabel ? <BranchBadge label={r.branchLabel} /> : null}
+                        </span>
                       </Link>
                     </TableCell>
                     <TableCell className="px-4 py-2.5">

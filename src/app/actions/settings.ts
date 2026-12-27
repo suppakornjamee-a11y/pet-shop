@@ -9,7 +9,10 @@ import sharp from "sharp";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireUser, requireAdmin } from "@/lib/auth-helpers";
-import { SHOP_INFO_KEYS } from "@/lib/settings";
+import { SHOP_INFO_KEYS, upsertSetting } from "@/lib/settings";
+import { canMutateBranchRecord, getBranchScope, requireWriteBranch } from "@/lib/branch";
+import { applyBranchStockChange, ensureProductBranchStocks, getProductStockQty } from "@/lib/branch-stock";
+import { isManagerRole } from "@/lib/roles";
 import type { ActionResult } from "./customers";
 
 /* ---------------- Products / Stock ---------------- */
@@ -34,11 +37,31 @@ export async function upsertProductImpl(input: unknown): Promise<ActionResult> {
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
   const { id, ...data } = parsed.data;
 
+  const write = await requireWriteBranch();
+  if (!write.ok) return write;
+  const { stockQty, ...catalog } = data;
+
   if (id) {
-    await prisma.product.update({ where: { id }, data: { ...data, updatedById: user.id } });
+    await prisma.product.update({ where: { id }, data: { ...catalog, updatedById: user.id } });
+    await prisma.$transaction(async (tx) => {
+      const current = await getProductStockQty(id, write.branchId);
+      if (current !== stockQty) {
+        await applyBranchStockChange(tx, {
+          productId: id,
+          branchId: write.branchId,
+          type: "ADJUST",
+          quantity: stockQty,
+          reason: "แก้ไขจำนวนคงเหลือจากหน้าสินค้า",
+          createdById: user.id,
+        });
+      }
+    });
   } else {
-    await prisma.product.create({
-      data: { ...data, createdById: user.id, updatedById: user.id },
+    const created = await prisma.product.create({
+      data: { ...catalog, stockQty: 0, createdById: user.id, updatedById: user.id },
+    });
+    await prisma.$transaction(async (tx) => {
+      await ensureProductBranchStocks(tx, created.id, { branchId: write.branchId, stockQty });
     });
   }
   revalidatePath("/settings/stock");
@@ -248,14 +271,36 @@ export async function importProductsImpl(formData: FormData): Promise<ActionResu
     }
 
     const existingId = existingByName.get(parsed.data.name);
+    const { stockQty, ...catalog } = parsed.data;
     if (existingId) {
       await prisma.product.update({
         where: { id: existingId },
-        data: { ...parsed.data, ...(imageUrl ? { imageUrl } : {}), updatedById: user.id },
+        data: { ...catalog, ...(imageUrl ? { imageUrl } : {}), updatedById: user.id },
       });
+      const write = await requireWriteBranch();
+      if (write.ok) {
+        await prisma.$transaction(async (tx) => {
+          await applyBranchStockChange(tx, {
+            productId: existingId,
+            branchId: write.branchId,
+            type: "ADJUST",
+            quantity: stockQty,
+            reason: "นำเข้าสินค้า",
+            createdById: user.id,
+          });
+        });
+      }
     } else {
-      await prisma.product.create({
-        data: { ...parsed.data, imageUrl, createdById: user.id, updatedById: user.id },
+      const created = await prisma.product.create({
+        data: { ...catalog, stockQty: 0, imageUrl, createdById: user.id, updatedById: user.id },
+      });
+      const write = await requireWriteBranch();
+      await prisma.$transaction(async (tx) => {
+        await ensureProductBranchStocks(
+          tx,
+          created.id,
+          write.ok ? { branchId: write.branchId, stockQty } : undefined
+        );
       });
     }
     imported++;
@@ -283,17 +328,19 @@ export async function adjustStockImpl(input: {
   const { productId, type, quantity, reason } = input;
   if (!quantity || quantity <= 0) return { ok: false, error: "จำนวนต้องมากกว่า 0" };
 
+  const write = await requireWriteBranch();
+  if (!write.ok) return write;
+
   await prisma.$transaction(async (tx) => {
     const product = await tx.product.findUnique({ where: { id: productId } });
     if (!product) throw new Error("ไม่พบสินค้า");
-    let newQty = product.stockQty;
-    if (type === "IN") newQty += quantity;
-    else if (type === "OUT") newQty = Math.max(0, newQty - quantity);
-    else newQty = quantity; // ADJUST = ตั้งค่าเป็นจำนวนนี้
-
-    await tx.product.update({ where: { id: productId }, data: { stockQty: newQty } });
-    await tx.stockMovement.create({
-      data: { productId, type, quantity, reason: reason || null, createdById: user.id },
+    await applyBranchStockChange(tx, {
+      productId,
+      branchId: write.branchId,
+      type,
+      quantity,
+      reason: reason || null,
+      createdById: user.id,
     });
   });
 
@@ -337,15 +384,23 @@ export async function upsertRoomCategoryImpl(input: unknown): Promise<ActionResu
   const parsed = roomCategorySchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
   const { id, ...data } = parsed.data;
+  const write = await requireWriteBranch();
+  if (!write.ok) return write;
 
   try {
     if (id) {
+      const existing = await prisma.roomCategory.findUnique({ where: { id } });
+      if (!existing) return { ok: false, error: "ไม่พบหมวดหมู่" };
+      const user = await requireUser();
+      if (!canMutateBranchRecord(user, existing.branchId)) {
+        return { ok: false, error: "ไม่มีสิทธิ์แก้ไขออเดอร์ของสาขาอื่น" };
+      }
       // ไม่แตะ active ตอนแก้ไข — หมวดเดิมที่ปิดใช้งานไว้ต้องไม่ถูกเปิดกลับเองจากการกดบันทึก
       const { active, ...updateData } = data;
       void active;
       await prisma.roomCategory.update({ where: { id }, data: updateData });
     } else {
-      await prisma.roomCategory.create({ data });
+      await prisma.roomCategory.create({ data: { ...data, branchId: write.branchId } });
     }
   } catch {
     return { ok: false, error: "ชื่อหมวดหมู่นี้มีอยู่แล้ว" };
@@ -359,7 +414,12 @@ export async function upsertRoomCategory(input: unknown): Promise<ActionResult> 
 }
 
 export async function deleteRoomCategoryImpl(id: string): Promise<ActionResult> {
-  await requireUser();
+  const user = await requireUser();
+  const existing = await prisma.roomCategory.findUnique({ where: { id } });
+  if (!existing) return { ok: false, error: "ไม่พบหมวดหมู่" };
+  if (!canMutateBranchRecord(user, existing.branchId)) {
+    return { ok: false, error: "ไม่มีสิทธิ์แก้ไขออเดอร์ของสาขาอื่น" };
+  }
   const roomCount = await prisma.room.count({ where: { categoryId: id } });
   if (roomCount > 0) {
     return { ok: false, error: "ลบไม่ได้ ยังมีห้อง/พื้นที่ในหมวดนี้อยู่ กรุณาย้ายหรือลบห้องก่อน" };
@@ -393,7 +453,7 @@ const roomSchema = z.object({
 });
 
 export async function upsertRoomImpl(input: unknown): Promise<ActionResult> {
-  await requireUser();
+  const user = await requireUser();
   const parsed = roomSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
   const { id, ...rest } = parsed.data;
@@ -402,15 +462,22 @@ export async function upsertRoomImpl(input: unknown): Promise<ActionResult> {
     cctvModel: rest.hasCctv ? (rest.cctvModel ?? null) : null,
     cctvSerial: rest.hasCctv ? (rest.cctvSerial ?? null) : null,
   };
+  const write = await requireWriteBranch();
+  if (!write.ok) return write;
 
   try {
     if (id) {
+      const existing = await prisma.room.findUnique({ where: { id } });
+      if (!existing) return { ok: false, error: "ไม่พบห้องพัก" };
+      if (!canMutateBranchRecord(user, existing.branchId)) {
+        return { ok: false, error: "ไม่มีสิทธิ์แก้ไขออเดอร์ของสาขาอื่น" };
+      }
       // ไม่แตะ active ตอนแก้ไข — ห้องเดิมที่ปิดใช้งานไว้ต้องไม่ถูกเปิดกลับเองจากการกดบันทึก
       const { active, ...updateData } = data;
       void active;
       await prisma.room.update({ where: { id }, data: updateData });
     } else {
-      await prisma.room.create({ data });
+      await prisma.room.create({ data: { ...data, branchId: write.branchId } });
     }
   } catch {
     return { ok: false, error: "ชื่อ/เลขยูนิตนี้มีอยู่แล้วในหมวดนี้" };
@@ -424,7 +491,12 @@ export async function upsertRoom(input: unknown): Promise<ActionResult> {
 }
 
 export async function deleteRoomImpl(id: string): Promise<ActionResult> {
-  await requireUser();
+  const user = await requireUser();
+  const existing = await prisma.room.findUnique({ where: { id } });
+  if (!existing) return { ok: false, error: "ไม่พบห้องพัก" };
+  if (!canMutateBranchRecord(user, existing.branchId)) {
+    return { ok: false, error: "ไม่มีสิทธิ์แก้ไขออเดอร์ของสาขาอื่น" };
+  }
   await prisma.room.delete({ where: { id } });
   revalidatePath("/settings/rooms");
   return { ok: true, message: "ลบห้องพักเรียบร้อย" };
@@ -526,23 +598,29 @@ const bankSchema = z
   });
 
 export async function upsertBankAccountImpl(input: unknown): Promise<ActionResult> {
-  await requireAdmin();
+  const user = await requireAdmin();
   const parsed = bankSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
   const { id, ...data } = parsed.data;
+  const writeBank = await requireWriteBranch();
+  if (!writeBank.ok) return writeBank;
 
   await prisma.$transaction(async (tx) => {
-    // ให้มี default ได้เพียงหนึ่งเดียวต่อ PromptPay
+    // ให้มี default ได้เพียงหนึ่งเดียวต่อ PromptPay ในสาขานั้น
     if (data.isDefault && data.type === "PROMPTPAY") {
       await tx.bankAccount.updateMany({
-        where: { type: "PROMPTPAY", isDefault: true },
+        where: { type: "PROMPTPAY", isDefault: true, branchId: writeBank.branchId },
         data: { isDefault: false },
       });
     }
     if (id) {
+      const existing = await tx.bankAccount.findUnique({ where: { id } });
+      if (!existing || !canMutateBranchRecord(user, existing.branchId)) {
+        throw new Error("ไม่มีสิทธิ์แก้ไขออเดอร์ของสาขาอื่น");
+      }
       await tx.bankAccount.update({ where: { id }, data });
     } else {
-      await tx.bankAccount.create({ data });
+      await tx.bankAccount.create({ data: { ...data, branchId: writeBank.branchId } });
     }
   });
 
@@ -555,7 +633,12 @@ export async function upsertBankAccount(input: unknown): Promise<ActionResult> {
 }
 
 export async function deleteBankAccountImpl(id: string): Promise<ActionResult> {
-  await requireAdmin();
+  const user = await requireAdmin();
+  const existing = await prisma.bankAccount.findUnique({ where: { id } });
+  if (!existing) return { ok: false, error: "ไม่พบบัญชี" };
+  if (!canMutateBranchRecord(user, existing.branchId)) {
+    return { ok: false, error: "ไม่มีสิทธิ์แก้ไขออเดอร์ของสาขาอื่น" };
+  }
   await prisma.bankAccount.delete({ where: { id } });
   revalidatePath("/settings/bank-accounts");
   return { ok: true, message: "ลบบัญชีเรียบร้อย" };
@@ -572,17 +655,32 @@ const userCreateSchema = z.object({
   name: z.string().min(1, "กรุณากรอกชื่อ"),
   email: z.string().optional(),
   password: z.string().min(4, "รหัสผ่านอย่างน้อย 4 ตัวอักษร"),
-  role: z.enum(["ADMIN", "USER", "GROOMER"]).default("USER"),
+  role: z.enum(["MANAGER", "ADMIN", "USER", "GROOMER"]).default("USER"),
   groomerLevel: z.enum(["JUNIOR", "SENIOR"]).optional(),
+  branchId: z.string().optional().nullable(),
 });
 
 export async function createUserImpl(input: unknown): Promise<ActionResult> {
-  await requireAdmin();
+  const me = await requireAdmin();
   const parsed = userCreateSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
-  const { password, groomerLevel, role, ...rest } = parsed.data;
+  const { password, groomerLevel, role, branchId, ...rest } = parsed.data;
   if (role === "GROOMER" && !groomerLevel) {
     return { ok: false, error: "กรุณาเลือกระดับช่างอาบน้ำ (Junior/Senior)" };
+  }
+  if (role === "MANAGER" && !isManagerRole(me.role)) {
+    return { ok: false, error: "ไม่มีสิทธิ์จัดการผู้ใช้สาขาอื่น" };
+  }
+
+  let assignedBranchId: string | null = null;
+  if (role !== "MANAGER") {
+    if (isManagerRole(me.role)) {
+      assignedBranchId = branchId || null;
+      if (!assignedBranchId) return { ok: false, error: "กรุณาเลือกสาขา" };
+    } else {
+      assignedBranchId = me.branchId;
+      if (!assignedBranchId) return { ok: false, error: "กรุณาเลือกสาขา" };
+    }
   }
 
   try {
@@ -590,6 +688,7 @@ export async function createUserImpl(input: unknown): Promise<ActionResult> {
       data: {
         ...rest,
         role,
+        branchId: assignedBranchId,
         groomerLevel: role === "GROOMER" ? groomerLevel : null,
         email: rest.email || null,
         passwordHash: await bcrypt.hash(password, 10),
@@ -610,19 +709,37 @@ const userUpdateSchema = z.object({
   id: z.string(),
   name: z.string().min(1),
   email: z.string().optional(),
-  role: z.enum(["ADMIN", "USER", "GROOMER"]),
+  role: z.enum(["MANAGER", "ADMIN", "USER", "GROOMER"]),
   active: z.coerce.boolean(),
   password: z.string().optional(),
   groomerLevel: z.enum(["JUNIOR", "SENIOR"]).optional(),
+  branchId: z.string().optional().nullable(),
 });
 
 export async function updateUserImpl(input: unknown): Promise<ActionResult> {
-  await requireAdmin();
+  const me = await requireAdmin();
   const parsed = userUpdateSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
-  const { id, password, groomerLevel, role, ...rest } = parsed.data;
+  const { id, password, groomerLevel, role, branchId, ...rest } = parsed.data;
   if (role === "GROOMER" && !groomerLevel) {
     return { ok: false, error: "กรุณาเลือกระดับช่างอาบน้ำ (Junior/Senior)" };
+  }
+  const target = await prisma.user.findUnique({ where: { id } });
+  if (!target) return { ok: false, error: "ไม่พบผู้ใช้งาน" };
+  if (!isManagerRole(me.role) && target.branchId !== me.branchId) {
+    return { ok: false, error: "ไม่มีสิทธิ์จัดการผู้ใช้สาขาอื่น" };
+  }
+  if ((role === "MANAGER" || target.role === "MANAGER") && !isManagerRole(me.role)) {
+    return { ok: false, error: "ไม่มีสิทธิ์จัดการผู้ใช้สาขาอื่น" };
+  }
+
+  let assignedBranchId: string | null = target.branchId;
+  if (role === "MANAGER") assignedBranchId = null;
+  else if (isManagerRole(me.role)) {
+    assignedBranchId = branchId || target.branchId;
+    if (!assignedBranchId) return { ok: false, error: "กรุณาเลือกสาขา" };
+  } else {
+    assignedBranchId = me.branchId;
   }
 
   await prisma.user.update({
@@ -630,6 +747,7 @@ export async function updateUserImpl(input: unknown): Promise<ActionResult> {
     data: {
       ...rest,
       role,
+      branchId: assignedBranchId,
       groomerLevel: role === "GROOMER" ? groomerLevel : null,
       email: rest.email || null,
       ...(password ? { passwordHash: await bcrypt.hash(password, 10) } : {}),
@@ -646,6 +764,11 @@ export async function updateUser(input: unknown): Promise<ActionResult> {
 export async function deleteUserImpl(id: string): Promise<ActionResult> {
   const me = await requireAdmin();
   if (me.id === id) return { ok: false, error: "ไม่สามารถลบบัญชีตัวเองได้" };
+  const target = await prisma.user.findUnique({ where: { id } });
+  if (!target) return { ok: false, error: "ไม่พบผู้ใช้งาน" };
+  if (!isManagerRole(me.role) && (target.role === "MANAGER" || target.branchId !== me.branchId)) {
+    return { ok: false, error: "ไม่มีสิทธิ์จัดการผู้ใช้สาขาอื่น" };
+  }
   await prisma.user.delete({ where: { id } });
   revalidatePath("/settings/users");
   return { ok: true, message: "ลบผู้ใช้งานเรียบร้อย" };
@@ -666,19 +789,26 @@ const holidaySchema = z.object({
 });
 
 export async function upsertHolidayImpl(input: unknown): Promise<ActionResult> {
-  await requireAdmin();
+  const user = await requireAdmin();
   const parsed = holidaySchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
   const { id, date, ...fields } = parsed.data;
   // วันหยุดปกติไม่มีค่าธรรมเนียม
   const rest = { ...fields, extraCharge: fields.kind === "NORMAL" ? 0 : fields.extraCharge };
   const dateValue = new Date(`${date}T00:00:00+07:00`);
+  const write = await requireWriteBranch();
+  if (!write.ok) return write;
 
   try {
     if (id) {
+      const existing = await prisma.holiday.findUnique({ where: { id } });
+      if (!existing) return { ok: false, error: "ไม่พบวันหยุด" };
+      if (!canMutateBranchRecord(user, existing.branchId)) {
+        return { ok: false, error: "ไม่มีสิทธิ์แก้ไขออเดอร์ของสาขาอื่น" };
+      }
       await prisma.holiday.update({ where: { id }, data: { ...rest, date: dateValue } });
     } else {
-      await prisma.holiday.create({ data: { ...rest, date: dateValue } });
+      await prisma.holiday.create({ data: { ...rest, date: dateValue, branchId: write.branchId } });
     }
   } catch (e) {
     // P2002 = ชนคีย์ไม่ซ้ำ (วันที่ซ้ำ) — error อื่นต้องไม่ถูกแปะป้ายว่า "ซ้ำ" ไม่งั้นหาสาเหตุจริงไม่เจอ
@@ -697,7 +827,12 @@ export async function upsertHoliday(input: unknown): Promise<ActionResult> {
 }
 
 export async function deleteHolidayImpl(id: string): Promise<ActionResult> {
-  await requireAdmin();
+  const user = await requireAdmin();
+  const existing = await prisma.holiday.findUnique({ where: { id } });
+  if (!existing) return { ok: false, error: "ไม่พบวันหยุด" };
+  if (!canMutateBranchRecord(user, existing.branchId)) {
+    return { ok: false, error: "ไม่มีสิทธิ์แก้ไขออเดอร์ของสาขาอื่น" };
+  }
   await prisma.holiday.delete({ where: { id } });
   revalidatePath("/settings/holidays");
   return { ok: true, message: "ลบวันหยุดเรียบร้อย" };
@@ -719,24 +854,33 @@ const shopInfoSchema = z.object({
 });
 
 export async function upsertShopInfoImpl(input: unknown): Promise<ActionResult> {
-  await requireAdmin();
+  const user = await requireAdmin();
   const parsed = shopInfoSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
   const { name, address, taxId, lineId, phone, hours } = parsed.data;
+  const scope = await getBranchScope();
 
-  const values: Record<string, string> = {
-    [SHOP_INFO_KEYS.name]: name,
-    [SHOP_INFO_KEYS.address]: address ?? "",
-    [SHOP_INFO_KEYS.taxId]: taxId ?? "",
-    [SHOP_INFO_KEYS.lineId]: lineId ?? "",
-    [SHOP_INFO_KEYS.phone]: phone ?? "",
-    [SHOP_INFO_KEYS.hours]: hours ?? "",
-  };
-  await prisma.$transaction(
-    Object.entries(values).map(([key, value]) =>
-      prisma.setting.upsert({ where: { key }, create: { key, value }, update: { value } })
-    )
-  );
+  // ชื่อร้าน / เลขผู้เสียภาษี / LINE / เวลาทำการ เป็นค่าร่วมทั้งระบบ
+  await upsertSetting(SHOP_INFO_KEYS.name, name, null);
+  await upsertSetting(SHOP_INFO_KEYS.taxId, taxId ?? "", null);
+  await upsertSetting(SHOP_INFO_KEYS.lineId, lineId ?? "", null);
+  await upsertSetting(SHOP_INFO_KEYS.hours, hours ?? "", null);
+
+  // ที่อยู่และเบอร์โทรเป็นของสาขา — ผู้จัดการที่ดูทุกสาขาบันทึกเป็นค่าตั้งต้นทั้งระบบ
+  const branchId = scope.writeBranchId;
+  await upsertSetting(SHOP_INFO_KEYS.address, address ?? "", branchId);
+  await upsertSetting(SHOP_INFO_KEYS.phone, phone ?? "", branchId);
+  if (branchId) {
+    await prisma.branch.update({
+      where: { id: branchId },
+      data: { address: address ?? null, phone: phone ?? null },
+    });
+  } else if (!isManagerRole(user.role) && user.branchId) {
+    await prisma.branch.update({
+      where: { id: user.branchId },
+      data: { address: address ?? null, phone: phone ?? null },
+    });
+  }
 
   revalidatePath("/settings/shop-info");
   return { ok: true, message: "บันทึกข้อมูลร้านเรียบร้อย" };

@@ -1,6 +1,8 @@
 import { prisma } from "@/lib/prisma";
 import { toThaiDateStr, toThaiTimeStr, todayThaiStr, isValidDateStr, addDaysThai } from "@/lib/slots";
 import { requireUser } from "@/lib/auth-helpers";
+import { branchWhere, getBranchScope, requestedBranchParam } from "@/lib/branch";
+import { BranchPageFilter } from "@/components/branch-page-filter";
 import {
   PetTaxiBoard,
   type PetTaxiCustomerOption,
@@ -15,6 +17,7 @@ import {
 export default async function CalendarPetTaxiPage(props: PageProps<"/calendar-pet-taxi">) {
   await requireUser();
   const sp = await props.searchParams;
+  const scope = await getBranchScope(requestedBranchParam(sp));
   const today = todayThaiStr();
   const selectedDate = typeof sp.date === "string" && isValidDateStr(sp.date) ? sp.date : today;
   const monthStr =
@@ -38,7 +41,7 @@ export default async function CalendarPetTaxiPage(props: PageProps<"/calendar-pe
 
   const [rows, customerRows, holidayRows] = await Promise.all([
     prisma.petTaxiReminder.findMany({
-      where: { scheduledAt: { gte: rangeStart, lt: rangeEnd } },
+      where: { ...branchWhere(scope), scheduledAt: { gte: rangeStart, lt: rangeEnd } },
       orderBy: [{ scheduledAt: "asc" }, { createdAt: "asc" }],
       include: {
         pet: {
@@ -81,7 +84,7 @@ export default async function CalendarPetTaxiPage(props: PageProps<"/calendar-pe
       },
     }),
     prisma.holiday.findMany({
-      where: { date: { gte: rangeStart, lt: rangeEnd } },
+      where: { ...branchWhere(scope), date: { gte: rangeStart, lt: rangeEnd } },
       select: { date: true, title: true },
     }),
   ]);
@@ -125,6 +128,8 @@ export default async function CalendarPetTaxiPage(props: PageProps<"/calendar-pe
   const holidays: PetTaxiHoliday[] = holidayRows.map((h) => ({ date: toThaiDateStr(h.date), title: h.title }));
 
   return (
+    <>
+    <BranchPageFilter scope={scope} />
     <PetTaxiBoard
       monthStr={monthStr}
       selectedDate={selectedDate}
@@ -134,5 +139,6 @@ export default async function CalendarPetTaxiPage(props: PageProps<"/calendar-pe
       customers={customers}
       holidays={holidays}
     />
+    </>
   );
 }
