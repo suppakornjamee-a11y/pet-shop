@@ -1,56 +1,86 @@
 import { redirect } from "next/navigation";
+import Image from "next/image";
 import { getSessionUser } from "@/lib/auth-helpers";
 import { LoginForm } from "@/components/login-form";
 import { LanguageToggle } from "@/components/language-toggle";
 
-// หน้านี้ตั้งใจตรึงเป็นโทนสว่างโทนเดียว (ครีมอุ่นให้เข้ากับสีไม้ในรูปล็อบบี้) ไม่ตามธีมมืดของแอป
-// จึงระบุสีตรงๆ ทุกจุด เพื่อกันไม่ให้ token ของธีมมืดเล็ดลอดเข้ามาทำสีเพี้ยน
-const CREAM = "#f7f1e8"; // พื้นหลังสำรองระหว่างรอรูปโหลด
-const INK = "#2f2a24"; // ตัวอักษรหลัก
-const TAUPE = "#8c8177"; // ตัวอักษรรอง
-const LINE = "#e4d9c9"; // เส้นคั่น
+function PawPrint({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 64 64"
+      aria-hidden
+      className={className}
+      fill="currentColor"
+    >
+      <ellipse cx="32" cy="40" rx="13" ry="11" />
+      <ellipse cx="16" cy="28" rx="6.2" ry="8" transform="rotate(-18 16 28)" />
+      <ellipse cx="26" cy="18" rx="6" ry="8.2" />
+      <ellipse cx="38" cy="18" rx="6" ry="8.2" />
+      <ellipse cx="48" cy="28" rx="6.2" ry="8" transform="rotate(18 48 28)" />
+    </svg>
+  );
+}
 
 export default async function LoginPage() {
   const user = await getSessionUser();
   if (user) redirect("/");
 
   return (
-    <main
-      className="relative flex min-h-dvh w-full items-center justify-center overflow-hidden px-3 py-10 lg:justify-end lg:px-0 lg:pr-14 xl:pr-20"
-      style={{ background: CREAM, color: INK }}
-    >
-      {/* รูปล็อบบี้เต็มจอเป็นพื้นหลัง — ไม่วางเลเยอร์ทับ เพื่อให้รูปสว่างและคมเหมือนต้นฉบับ */}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src="/images/login-lobby.png"
+    <main className="relative flex min-h-dvh w-full items-center justify-center overflow-hidden px-4 py-10 lg:items-start lg:justify-end lg:px-10 lg:pt-[198px] xl:px-14 xl:pt-[214px]">
+      {/* มือถือ/แท็บเล็ต: ครอปฉากแผนกต้อนรับด้านซ้าย ไม่ให้การ์ดตัวอย่างในมอคอัพโผล่ */}
+      <Image
+        src="/images/login-scene-left.webp"
         alt=""
-        aria-hidden
-        className="absolute inset-0 h-full w-full object-cover object-center"
+        fill
+        sizes="100vw"
+        fetchPriority="high"
+        className="object-cover object-[center_32%] lg:hidden"
+      />
+      {/* เดสก์ท็อป: ฉากเต็มจากมอคอัพ แล้ววางการ์ดจริงทับการ์ดตัวอย่างให้มิด */}
+      <Image
+        src="/images/login-scene-desktop.webp"
+        alt=""
+        fill
+        sizes="100vw"
+        fetchPriority="high"
+        className="hidden object-cover object-right lg:block"
       />
 
-      <div className="absolute top-5 right-5 z-20 rounded-full bg-white/80 shadow-sm backdrop-blur-sm">
+      <div
+        aria-hidden
+        className="absolute inset-0 bg-[linear-gradient(180deg,rgba(255,241,246,0.16)_0%,rgba(255,214,226,0.34)_100%)] lg:hidden"
+      />
+
+      <div className="absolute top-4 right-4 z-20 rounded-full border border-white/70 bg-white/75 shadow-sm backdrop-blur-md">
         <LanguageToggle />
       </div>
 
-      {/* การ์ด Login ลอยด้านหน้า — จอใหญ่อยู่ชิดขวา มือถืออยู่กึ่งกลาง */}
-      <div className="relative z-10 w-full max-w-[440px] rounded-3xl border border-white/80 bg-white/85 px-4 py-9 text-center shadow-[0_20px_60px_rgba(180,83,122,0.18)] backdrop-blur-md sm:px-9 sm:py-10">
-        <h1
-          className="text-[2.35rem] leading-[1.08] font-semibold tracking-tight"
-          style={{ color: INK }}
-        >
-          Pawsome Space
-        </h1>
-        <p
-          className="mt-2.5 text-[11px] font-medium tracking-[0.24em] uppercase"
-          style={{ color: TAUPE }}
-        >
-          Hotel &amp; Care
-        </p>
+      <section className="relative z-10 w-full max-w-[400px] lg:w-[572px] lg:max-w-[572px] xl:w-[592px] xl:max-w-[592px]">
+        <div className="relative overflow-hidden rounded-[32px] border border-white/85 bg-[rgba(255,249,251,0.97)] px-6 py-8 text-center shadow-[0_24px_70px_rgba(186,92,128,0.22)] backdrop-blur-2xl sm:px-9 sm:py-10 lg:flex lg:min-h-[628px] lg:flex-col lg:justify-center lg:px-10 lg:py-11">
+          <PawPrint className="pointer-events-none absolute -top-1 -left-1 h-16 w-16 text-[#f4b6c8]/35" />
+          <PawPrint className="pointer-events-none absolute top-8 -right-2 h-12 w-12 rotate-12 text-[#f4b6c8]/30" />
+          <PawPrint className="pointer-events-none absolute -bottom-2 -left-1 h-20 w-20 -rotate-12 text-[#f4b6c8]/40" />
+          <PawPrint className="pointer-events-none absolute right-6 bottom-5 h-10 w-10 rotate-6 text-[#f4b6c8]/25" />
 
-        <div aria-hidden className="my-8 h-px" style={{ background: LINE }} />
+          <div className="relative">
+            <PawPrint className="mx-auto h-11 w-11 text-[#f08aaa]" />
+            <h1 className="mt-3 font-brand text-[2rem] leading-none font-semibold tracking-tight text-[#3a2c32] sm:text-[2.15rem]">
+              Pawsome Space
+            </h1>
+            <div className="mt-3 flex items-center justify-center gap-3">
+              <span aria-hidden className="h-px w-10 bg-[#e7c3cf] sm:w-14" />
+              <p className="text-[13px] font-medium tracking-[0.04em] text-[#8d7380]">
+                Hotel &amp; Grooming
+              </p>
+              <span aria-hidden className="h-px w-10 bg-[#e7c3cf] sm:w-14" />
+            </div>
 
-        <LoginForm />
-      </div>
+            <div className="mt-8">
+              <LoginForm />
+            </div>
+          </div>
+        </div>
+      </section>
     </main>
   );
 }

@@ -157,6 +157,8 @@ const th = {
     subtitle: "เข้าสู่ระบบเพื่อจัดการร้านของคุณ",
     username: "ชื่อผู้ใช้",
     password: "รหัสผ่าน",
+    usernamePlaceholder: "กรอกชื่อผู้ใช้",
+    passwordPlaceholder: "รหัสผ่าน",
     showPassword: "แสดงรหัสผ่าน",
     hidePassword: "ซ่อนรหัสผ่าน",
     submit: "เข้าสู่ระบบ",
