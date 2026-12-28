@@ -393,7 +393,7 @@ export function PetFields({
               type="number"
               inputMode="decimal"
               min={0}
-              step="0.1"
+              step="0.01"
               className={cn(FIELD, bad("weight") && INVALID)}
               value={pet.weightKg}
               onChange={(e) => set({ weightKg: e.target.value })}

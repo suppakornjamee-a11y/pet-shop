@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Loader2, Plus, Trash2, Save, ImagePlus, X, Syringe, Bug } from "lucide-react";
+import { Loader2, Plus, Trash2, Save, ImagePlus, X, Syringe, Bug, ArrowLeft, ArrowRight } from "lucide-react";
 import { createCustomerWithPets, updateCustomerWithPets, type ActionResult } from "@/app/actions/customers";
 import { getFleaTickCatalog } from "@/app/actions/liff";
 import { compressImageToDataUrl } from "@/lib/file";
@@ -132,9 +132,14 @@ function RemovePhotoButton({ onClick }: { onClick: () => void }) {
   );
 }
 
+// มุมเอียงประจำแต่ละรูปในกอง (องศา) — รูปเดิมเอียงมุมเดิมเสมอไม่ว่าจะอยู่บนสุดหรือหลังกอง
+const PHOTO_STACK_TILTS = [-3, 4, -6, 7];
+
 /**
- * รูปสัตว์เลี้ยง — กรอบใหญ่คอลัมน์ขวาของการ์ด: รูปแรกเป็นรูปหลัก (กรอบใหญ่)
- * รูปที่เหลือ/ปุ่มเพิ่มรูปเป็นกรอบเล็กด้านล่าง (แนบได้สูงสุด MAX_PHOTOS)
+ * รูปสัตว์เลี้ยง — คอลัมน์ขวาของการ์ด (แนบได้สูงสุด MAX_PHOTOS)
+ * มีรูปเดียว = กรอบใหญ่ + ปุ่มเพิ่มรูปกรอบเล็กด้านล่าง
+ * มีหลายรูป = ซ้อนเป็นกองรูปถ่ายเอียง ๆ กดลูกศรใต้รูปเพื่อสลับ: ถัดไป = รูปบนสุดเลื่อนออกขวาแล้วมุดไปหลังกอง,
+ * ก่อนหน้า = รูปหลังสุดเลื่อนออกซ้ายแล้วขึ้นมาบนสุด (keyframes .photo-stack-* ใน globals.css)
  */
 function PetPhotoUpload({
   label,
@@ -151,7 +156,35 @@ function PetPhotoUpload({
 }) {
   const { t } = useI18n();
   const { loading, remaining, handleFiles, removeAt } = usePhotoUploader(values, onChange, max);
-  const [main, ...rest] = values;
+  const count = values.length;
+  const [activeIdx, setActiveIdx] = useState(0);
+  // รูปที่กำลังเล่นแอนิเมชันสลับ — ระหว่างนี้กดลูกศรซ้ำไม่ได้ จนกว่าแอนิเมชันจบ
+  const [shuffling, setShuffling] = useState<{ idx: number; dir: "next" | "prev" } | null>(null);
+  const current = count ? Math.min(activeIdx, count - 1) : 0;
+
+  // กันลูกศรค้าง: ถ้าแอนิเมชันถูกยกเลิกกลางทาง (เช่น สลับไปแท็บสัตว์ตัวอื่นแล้วการ์ดถูกซ่อน) animationend จะไม่มา
+  useEffect(() => {
+    if (!shuffling) return;
+    const id = setTimeout(() => setShuffling(null), 800);
+    return () => clearTimeout(id);
+  }, [shuffling]);
+
+  function go(dir: "next" | "prev") {
+    if (count < 2 || shuffling) return;
+    if (dir === "next") {
+      setShuffling({ idx: current, dir });
+      setActiveIdx((current + 1) % count);
+    } else {
+      const to = (current - 1 + count) % count;
+      setShuffling({ idx: to, dir });
+      setActiveIdx(to);
+    }
+  }
+
+  function removeCurrent() {
+    setShuffling(null);
+    removeAt(current);
+  }
 
   const fileInput = (
     <input
@@ -167,12 +200,33 @@ function PetPhotoUpload({
   return (
     <div className="space-y-2">
       <Label>{label}</Label>
-      <div className="w-44 space-y-3 md:mx-auto">
-        {main ? (
-          <div className="relative">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={main} alt={`${label} 1`} className="h-44 w-44 rounded-xl border object-cover" />
-            {!readOnly && <RemovePhotoButton onClick={() => removeAt(0)} />}
+      <div className="mx-auto w-44 space-y-3">
+        {count > 0 ? (
+          <div className="relative h-44 w-44">
+            {values.map((v, i) => {
+              const depth = (i - current + count) % count;
+              const anim = shuffling?.idx === i ? `photo-stack-${shuffling.dir}` : undefined;
+              return (
+                <div
+                  key={i}
+                  className={`absolute inset-0 ${anim ?? ""}`}
+                  style={{
+                    zIndex: count - depth,
+                    rotate: count > 1 ? `${PHOTO_STACK_TILTS[i % PHOTO_STACK_TILTS.length]}deg` : undefined,
+                  }}
+                  onAnimationEnd={() => setShuffling(null)}
+                  aria-hidden={depth !== 0 || undefined}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={v}
+                    alt={`${label} ${i + 1}`}
+                    className="h-full w-full rounded-xl border-4 border-white object-cover shadow-[0_4px_14px_rgba(0,0,0,0.18)] ring-1 ring-black/5"
+                  />
+                  {!readOnly && depth === 0 && <RemovePhotoButton onClick={removeCurrent} />}
+                </div>
+              );
+            })}
           </div>
         ) : readOnly ? (
           <div className="flex h-44 w-44 items-center justify-center rounded-xl border border-dashed text-xs text-muted-foreground">
@@ -191,29 +245,29 @@ function PetPhotoUpload({
             {fileInput}
           </label>
         )}
-        {main && (rest.length > 0 || (!readOnly && remaining > 0)) && (
-          <div className="flex flex-wrap gap-3">
-            {rest.map((v, idx) => (
-              <div key={idx} className="relative">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={v}
-                  alt={`${label} ${idx + 2}`}
-                  className="h-16 w-16 rounded-lg border object-cover"
-                />
-                {!readOnly && <RemovePhotoButton onClick={() => removeAt(idx + 1)} />}
-              </div>
-            ))}
-            {!readOnly && remaining > 0 && (
-              <label
-                title={t.register.uploadPhoto}
-                className="flex h-16 w-16 cursor-pointer items-center justify-center rounded-lg border border-dashed text-muted-foreground transition-colors hover:bg-accent/50"
+        {count > 1 && (
+          <div className="flex justify-center gap-2 pt-1">
+            {(["prev", "next"] as const).map((dir) => (
+              <button
+                key={dir}
+                type="button"
+                onClick={() => go(dir)}
+                aria-label={dir === "prev" ? t.register.prevPhoto : t.register.nextPhoto}
+                className="flex h-8 w-8 items-center justify-center rounded-full border border-foreground/60 text-foreground/80 transition-colors hover:bg-accent hover:text-foreground"
               >
-                {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <ImagePlus className="h-5 w-5" />}
-                {fileInput}
-              </label>
-            )}
+                {dir === "prev" ? <ArrowLeft className="h-4 w-4" /> : <ArrowRight className="h-4 w-4" />}
+              </button>
+            ))}
           </div>
+        )}
+        {count > 0 && !readOnly && remaining > 0 && (
+          <label
+            title={t.register.uploadPhoto}
+            className="flex h-16 w-16 cursor-pointer items-center justify-center rounded-lg border border-dashed text-muted-foreground transition-colors hover:bg-accent/50"
+          >
+            {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <ImagePlus className="h-5 w-5" />}
+            {fileInput}
+          </label>
         )}
       </div>
     </div>
@@ -490,14 +544,14 @@ export function RegisterForm({
     if (missingPhotoIdx !== -1) {
       if (tabbed) setActiveTab(missingPhotoIdx + 1);
       else setActivePet(missingPhotoIdx);
-      toast.error(t.register.petPhotoRequired);
+      toast.error(t.register.saveErrorTitle, { description: t.register.petPhotoRequired });
       return;
     }
     const missingVaccineIdx = pets.findIndex((p) => p.vaccinePhotoUrls.length < MIN_VACCINE_PHOTOS);
     if (missingVaccineIdx !== -1) {
       if (tabbed) setActiveTab(missingVaccineIdx + 1);
       else setActivePet(missingVaccineIdx);
-      toast.error(t.register.vaccinePhotoRequired);
+      toast.error(t.register.saveErrorTitle, { description: t.register.vaccinePhotoRequired });
       return;
     }
     startTransition(async () => {
@@ -511,10 +565,10 @@ export function RegisterForm({
           ? await updateCustomerWithPets({ customerId, customer, pets: petsPayload })
           : await createCustomerWithPets({ customer, pets: petsPayload });
       if (!res.ok) {
-        toast.error(res.error);
+        toast.error(t.register.saveErrorTitle, { description: res.error });
         return;
       }
-      toast.success(res.message ?? t.register.saveSuccess);
+      toast.success(t.register.saveSuccessTitle, { description: res.message ?? t.register.saveSuccess });
       if (onSuccess) onSuccess(res.id ?? customerId, res.message);
       else router.push(`/customers/${res.id ?? customerId}`);
     });
@@ -766,7 +820,7 @@ export function RegisterForm({
               <Label>{t.register.weightLabel}</Label>
               <Input
                 type="number"
-                step="0.1"
+                step="0.01"
                 min={0}
                 value={pet.weightKg}
                 onChange={(e) => updatePet(i, { weightKg: e.target.value })}

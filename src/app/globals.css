@@ -200,3 +200,126 @@
     }
   }
 }
+/* กองรูปสัตว์เลี้ยงในฟอร์มลงทะเบียน (PetPhotoUpload ใน register-form.tsx)
+   ถัดไป = รูปบนสุดเลื่อนออกขวาแล้วมุดไปหลังกอง / ก่อนหน้า = รูปหลังสุดเลื่อนออกซ้ายแล้วขึ้นมาบนสุด
+   ใช้ transform (ไม่ใช่ rotate/translate) เพื่อไม่ทับมุมเอียงประจำรูปที่ตั้งไว้ด้วย property rotate
+   z-index สลับตรงกลางแอนิเมชันตอนรูปพ้นกองออกไปแล้ว พอจบแอนิเมชันคลาสถูกถอด z-index กลับไปตามที่ตั้งไว้ inline */
+.photo-stack-next {
+  animation: photo-stack-next 0.6s;
+}
+.photo-stack-prev {
+  animation: photo-stack-prev 0.6s;
+}
+@keyframes photo-stack-next {
+  0% {
+    transform: none;
+    z-index: 40;
+    animation-timing-function: cubic-bezier(0.3, 0.7, 0.4, 1);
+  }
+  50% {
+    transform: translate(42%, -6%) rotate(8deg);
+    z-index: 40;
+    animation-timing-function: cubic-bezier(0.5, 0, 0.3, 1);
+  }
+  50.01% {
+    z-index: 0;
+  }
+  100% {
+    transform: none;
+    z-index: 0;
+  }
+}
+@keyframes photo-stack-prev {
+  0% {
+    transform: none;
+    z-index: 0;
+    animation-timing-function: cubic-bezier(0.3, 0.7, 0.4, 1);
+  }
+  50% {
+    transform: translate(-42%, -6%) rotate(-8deg);
+    z-index: 0;
+    animation-timing-function: cubic-bezier(0.5, 0, 0.3, 1);
+  }
+  50.01% {
+    z-index: 40;
+  }
+  100% {
+    transform: none;
+    z-index: 40;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .photo-stack-next,
+  .photo-stack-prev {
+    animation-duration: 1ms;
+  }
+}
+
+/* toast สำเร็จ/ผิดพลาด (sonner, ตั้งที่ components/ui/sonner.tsx) — แคปซูลพื้นอ่อน ขอบสีเดียวกันแต่เข้มกว่า
+   ไอคอนวงกลมทึบทางซ้าย หัวข้อตัวหนา + คำอธิบาย ปุ่มปิดทางขวา
+   ใส่ [data-sonner-toaster] นำหน้าให้ชนะ selector ของ sonner เอง (รวม richColors) ที่ฉีด CSS ทีหลัง globals.css */
+[data-sonner-toaster] [data-sonner-toast][data-styled="true"]:is([data-type="success"], [data-type="error"]) {
+  --toast-accent: #4cd263;
+  border-radius: 9999px;
+  border: 2px solid #b5e9c1;
+  background: #edfbf0;
+  color: #161616;
+  padding: 10px 10px 10px 10px;
+  gap: 14px;
+  box-shadow: 0 8px 20px -10px rgba(0, 0, 0, 0.2);
+}
+[data-sonner-toaster] [data-sonner-toast][data-styled="true"][data-type="error"] {
+  --toast-accent: #e63b40;
+  border-color: #f3b9bc;
+  background: #fdecec;
+}
+[data-sonner-toaster] [data-sonner-toast][data-styled="true"]:is([data-type="success"], [data-type="error"]) [data-icon] {
+  width: 42px;
+  height: 42px;
+  margin: 0;
+  justify-content: center;
+  border-radius: 9999px;
+  background: var(--toast-accent);
+  color: #fff;
+}
+[data-sonner-toaster] [data-sonner-toast][data-styled="true"]:is([data-type="success"], [data-type="error"]) [data-icon] svg {
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  stroke-width: 3;
+}
+[data-sonner-toaster] [data-sonner-toast][data-styled="true"]:is([data-type="success"], [data-type="error"]) [data-title] {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+[data-sonner-toaster] [data-sonner-toast][data-styled="true"]:is([data-type="success"], [data-type="error"]) [data-description] {
+  font-size: 13px;
+  line-height: 1.4;
+  color: #3a3a3a;
+}
+[data-sonner-toaster] [data-sonner-toast][data-styled="true"]:is([data-type="success"], [data-type="error"]) [data-close-button] {
+  position: static;
+  order: 1;
+  transform: none;
+  flex-shrink: 0;
+  margin-left: auto;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  background: transparent;
+  color: #6b6b6b;
+}
+[data-sonner-toaster] [data-sonner-toast][data-styled="true"]:is([data-type="success"], [data-type="error"]) [data-close-button]:hover {
+  background: #fff;
+  color: #333;
+}
+[data-sonner-toaster] [data-sonner-toast][data-styled="true"]:is([data-type="success"], [data-type="error"]) [data-close-button] svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2.5;
+}
+/* ปุ่มปิดเปิดไว้ทุก toast (sonner เลือกตามชนิดไม่ได้) — ชนิดอื่นซ่อนไว้ให้เหมือนเดิม */
+[data-sonner-toaster] [data-sonner-toast]:not([data-type="success"], [data-type="error"]) [data-close-button] {
+  display: none;
+}

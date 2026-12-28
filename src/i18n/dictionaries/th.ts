@@ -829,6 +829,8 @@ const th = {
     pageTitle: "ลงทะเบียนสัตว์เลี้ยง",
     uploadFailed: "อัปโหลดรูปไม่สำเร็จ",
     uploadPhoto: "อัปโหลดรูป",
+    prevPhoto: "รูปก่อนหน้า",
+    nextPhoto: "รูปถัดไป",
     ownerInfoTitle: "ข้อมูลเจ้าของ",
     ownerNameLabel: "ชื่อ-นามสกุลเจ้าของ *",
     ownerNamePlaceholder: "เช่น สมชาย ใจดี",
@@ -889,6 +891,8 @@ const th = {
     preferredLanguageLabel: "ภาษาที่ลูกค้าสื่อสารด้วย",
     saveData: "บันทึกข้อมูล",
     saveSuccess: "บันทึกเรียบร้อย",
+    saveSuccessTitle: "สำเร็จ!",
+    saveErrorTitle: "บันทึกไม่สำเร็จ!",
   },
   calendar: {
     title: "ปฏิทินคิว",

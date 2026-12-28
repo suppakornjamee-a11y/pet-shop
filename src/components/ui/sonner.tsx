@@ -2,8 +2,10 @@
 
 import { useTheme } from "next-themes"
 import { Toaster as Sonner, type ToasterProps } from "sonner"
-import { CircleCheckIcon, InfoIcon, TriangleAlertIcon, OctagonXIcon, Loader2Icon } from "lucide-react"
+import { CheckIcon, InfoIcon, TriangleAlertIcon, XIcon, Loader2Icon } from "lucide-react"
 
+// toast สำเร็จ/ผิดพลาดหน้าตาเป็นแคปซูลสีเขียว/แดง + ไอคอนวงกลมทึบ + ปุ่มปิดด้านขวา — สไตล์อยู่ใน globals.css
+// (ปุ่มปิดเปิดให้ทุก toast แต่ CSS ซ่อนไว้ในชนิดอื่น เพราะ sonner เปิดปุ่มปิดแยกตามชนิดไม่ได้)
 const Toaster = ({ ...props }: ToasterProps) => {
   const { theme = "system" } = useTheme()
 
@@ -11,9 +13,10 @@ const Toaster = ({ ...props }: ToasterProps) => {
     <Sonner
       theme={theme as ToasterProps["theme"]}
       className="toaster group"
+      closeButton
       icons={{
         success: (
-          <CircleCheckIcon className="size-4" />
+          <CheckIcon />
         ),
         info: (
           <InfoIcon className="size-4" />
@@ -22,7 +25,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
           <TriangleAlertIcon className="size-4" />
         ),
         error: (
-          <OctagonXIcon className="size-4" />
+          <XIcon />
         ),
         loading: (
           <Loader2Icon className="size-4 animate-spin" />
@@ -34,6 +37,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
           "--normal-text": "var(--popover-foreground)",
           "--normal-border": "var(--border)",
           "--border-radius": "var(--radius)",
+          "--width": "400px",
         } as React.CSSProperties
       }
       toastOptions={{

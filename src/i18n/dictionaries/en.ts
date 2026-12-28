@@ -814,6 +814,8 @@ const en: Dictionary = {
     pageTitle: "Register Pet",
     uploadFailed: "Photo upload failed",
     uploadPhoto: "Upload Photo",
+    prevPhoto: "Previous photo",
+    nextPhoto: "Next photo",
     ownerInfoTitle: "Owner Information",
     ownerNameLabel: "Owner's Full Legal Name *",
     ownerNamePlaceholder: "e.g. Somchai Jaidee",
@@ -874,6 +876,8 @@ const en: Dictionary = {
     preferredLanguageLabel: "Language the customer communicates in",
     saveData: "Save",
     saveSuccess: "Saved successfully",
+    saveSuccessTitle: "Success!",
+    saveErrorTitle: "Couldn't save!",
   },
   calendar: {
     title: "Queue Calendar",

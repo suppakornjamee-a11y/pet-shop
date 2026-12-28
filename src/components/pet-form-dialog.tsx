@@ -136,7 +136,7 @@ export function PetFormDialog({
             <Label>{t.customers.petDialog.weightLabel}</Label>
             <Input
               type="number"
-              step="0.1"
+              step="0.01"
               value={form.weightKg}
               onChange={(e) => setForm({ ...form, weightKg: e.target.value })}
             />
