@@ -65,6 +65,8 @@ export type PetTaxiReminderItem = {
   time: string; // HH:mm (เวลาไทย)
   customerId: string | null;
   petId: string | null;
+  /** สัตว์เลี้ยงทั้งหมดของนัดนี้ (แถวเก่า = [petId]) */
+  petIds?: string[];
   customerName: string;
   /** นามสกุลลูกค้า (Customer.nickname) */
   customerNickname?: string | null;
@@ -74,7 +76,9 @@ export type PetTaxiReminderItem = {
   note: string | null;
   done: boolean;
   createdByName: string | null;
-  pet: PetTaxiPetInfo | null;};
+  pet: PetTaxiPetInfo | null;
+  /** ข้อมูลสัตว์เลี้ยงทั้งหมดของนัดนี้ */
+  pets?: PetTaxiPetInfo[];};
 
 export type PetTaxiHoliday = { date: string; title: string };
 
@@ -121,6 +125,26 @@ function petDisplayName(name: string | null | undefined, th: boolean) {
   if (!th) return name;
   return name.startsWith("น้อง") ? name : `น้อง${name}`;}
 
+/** สัตว์เลี้ยงทั้งหมดของนัด (รองรับข้อมูลเก่าที่มีแค่ pet ตัวเดียว) */
+function reminderPets(r: PetTaxiReminderItem): PetTaxiPetInfo[] {
+  if (r.pets && r.pets.length > 0) return r.pets;
+  return r.pet ? [r.pet] : [];
+}
+
+/** ชื่อสัตว์เลี้ยงทั้งหมดคั่นด้วย ", " เช่น "น้องมะลิ, น้องถุงเงิน" (fallback เป็นชื่อ snapshot / ชื่อลูกค้า) */
+function reminderPetLabel(r: PetTaxiReminderItem, th: boolean) {
+  const pets = reminderPets(r);
+  if (pets.length > 0) return pets.map((x) => petDisplayName(x.name, th)).join(", ");
+  if (r.petName) {
+    return r.petName
+      .split(",")
+      .map((n) => petDisplayName(n.trim(), th))
+      .filter(Boolean)
+      .join(", ");
+  }
+  return r.customerName;
+}
+
 type Dict = ReturnType<typeof useI18n>["t"]["petTaxi"];
 
 function ageText(birthDate: string | null, today: string, p: Dict) {
@@ -158,7 +182,7 @@ type BookingState = {
   date: string;
   time: string;
   customerId: string | null;
-  petId: string | null;
+  petIds: string[];
   legacyName: string | null;
   pickupLocation: string;
   note: string;};
@@ -233,7 +257,7 @@ export function PetTaxiBoard({
       date,
       time: s,
       customerId: null,
-      petId: null,
+      petIds: [],
       legacyName: null,
       pickupLocation: "",
       note: "",
@@ -247,7 +271,7 @@ export function PetTaxiBoard({
       date: r.date,
       time: slotOf(r.time) ?? r.time,
       customerId: r.customerId,
-      petId: r.petId,
+      petIds: r.petIds && r.petIds.length > 0 ? r.petIds : r.petId ? [r.petId] : [],
       legacyName: r.customerId ? null : `${r.customerName}${r.petName ? ` · ${r.petName}` : ""}`,
       pickupLocation: r.pickupLocation ?? "",
       note: r.note ?? "",
@@ -274,7 +298,7 @@ export function PetTaxiBoard({
   async function remove(r: PetTaxiReminderItem) {
     const ok = await confirm({
       title: p.cancelBookingTitle,
-      description: p.cancelBookingDesc(slotOf(r.time) ? slotLabel(slotOf(r.time)!) : r.time, r.petName ?? r.customerName),
+      description: p.cancelBookingDesc(slotOf(r.time) ? slotLabel(slotOf(r.time)!) : r.time, reminderPetLabel(r, th)),
       confirmLabel: p.cancelBooking,
       tone: "danger",
     });
@@ -483,7 +507,7 @@ export function PetTaxiBoard({
                                 onClick={() => setDetailId(r.id)}
                                 className="mt-0.5 flex w-full items-center gap-1 rounded-md bg-white/70 px-1 py-0.5 text-left transition-colors hover:bg-white dark:bg-card/60 dark:hover:bg-card"
                               >
-                                <span className="block truncate">{petDisplayName(r.pet?.name ?? r.petName, th) || r.customerName}</span>
+                                <span className="block truncate">{reminderPetLabel(r, th)}</span>
                                 {(doneOverride[r.id] ?? r.done) && <Check className="h-3 w-3 shrink-0 text-emerald-500" />}
                               </button>
                             ))}
@@ -500,7 +524,7 @@ export function PetTaxiBoard({
                             className="rounded-lg bg-muted px-1.5 py-1 text-left text-[11px] leading-tight"
                           >
                             <span className="block font-semibold tabular-nums">{r.time}</span>
-                            <span className="block truncate">{petDisplayName(r.pet?.name ?? r.petName, th) || r.customerName}</span>
+                            <span className="block truncate">{reminderPetLabel(r, th)}</span>
                           </button>
                         ))}
                     </div>
@@ -578,7 +602,7 @@ export function PetTaxiBoard({
                             onClick={() => setDetailId(r.id)}
                             className="inline-flex max-w-full cursor-pointer items-center gap-1 rounded-full bg-[#FDE7EF] px-2.5 py-1 text-xs font-medium text-[#C2346A] transition-colors hover:bg-[#F9D3E1] dark:bg-primary/15 dark:text-primary dark:hover:bg-primary/25"
                           >
-                            <span className="truncate">{petDisplayName(r.pet?.name ?? r.petName, th) || r.customerName}</span>
+                            <span className="truncate">{reminderPetLabel(r, th)}</span>
                             {(doneOverride[r.id] ?? r.done) && <Check className="h-3.5 w-3.5 shrink-0 text-emerald-500" />}
                           </button>
                         ))}
@@ -599,7 +623,7 @@ export function PetTaxiBoard({
                     <span className="flex min-w-0 items-center gap-2">
                       <span className="text-sm tabular-nums text-muted-foreground">{r.time}</span>
                       <span className="truncate rounded-full bg-[#FDE7EF] px-2 py-0.5 text-xs font-medium text-[#C2346A] dark:bg-primary/15 dark:text-primary">
-                        {petDisplayName(r.pet?.name ?? r.petName, th) || r.customerName}
+                        {reminderPetLabel(r, th)}
                       </span>
                     </span>
                   </button>
@@ -662,7 +686,13 @@ function BookingDialog({
   const [date, setDate] = React.useState(state.date);
   const [time, setTime] = React.useState(state.time);
   const [customerId, setCustomerId] = React.useState<string | null>(state.customerId);
-  const [petId, setPetId] = React.useState<string | null>(state.petId);
+  const [petIds, setPetIds] = React.useState<string[]>(() => {
+    const c = customers.find((x) => x.id === state.customerId);
+    if (!c) return [];
+    // เก็บเฉพาะสัตว์เลี้ยงที่ยังเป็นของลูกค้ารายนี้
+    const kept = state.petIds.filter((id) => c.pets.some((x) => x.id === id));
+    return kept.length > 0 ? kept : c.pets.length === 1 ? [c.pets[0].id] : [];
+  });
   const [pickup, setPickup] = React.useState(state.pickupLocation);
   const [note, setNote] = React.useState(state.note);
   const [query, setQuery] = React.useState("");
@@ -670,7 +700,11 @@ function BookingDialog({
   const [error, setError] = React.useState<string | null>(null);
   const [saving, setSaving] = React.useState(false);
   const customer = customers.find((c) => c.id === customerId) ?? null;
-  const pet = customer?.pets.find((x) => x.id === petId) ?? null;
+  const selectedPets = customer ? petIds.map((id) => customer.pets.find((x) => x.id === id)).filter((x): x is PetTaxiPetInfo => Boolean(x)) : [];
+  function togglePet(id: string) {
+    setPetIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+    setError(null);
+  }
   const filtered = React.useMemo(() => {
     const q = query.trim().toLowerCase();
     const list = q
@@ -686,7 +720,7 @@ function BookingDialog({
   }, [customers, query]);
   function chooseCustomer(c: PetTaxiCustomerOption) {
     setCustomerId(c.id);
-    setPetId(c.pets.length === 1 ? c.pets[0].id : null);
+    setPetIds(c.pets.length === 1 ? [c.pets[0].id] : []);
     setPicking(false);
     setQuery("");
     setError(null);
@@ -703,7 +737,7 @@ function BookingDialog({
       setError(p.customerRequiredNew);
       return;
     }
-    if (customerId && !petId) {
+    if (customerId && selectedPets.length === 0) {
       setError(p.petRequired);
       return;
     }
@@ -722,7 +756,8 @@ function BookingDialog({
       date,
       time,
       customerId,
-      petId,
+      petId: selectedPets[0]?.id ?? null,
+      petIds: selectedPets.map((x) => x.id),
       pickupLocation: pickup,
       note,
     };
@@ -744,7 +779,7 @@ function BookingDialog({
     if (!mm) return "";
     return `${mm[3]}/${mm[2]}/${locale === "th" ? Number(mm[1]) + 543 : mm[1]}`;
   })();
-  const petAge = pet ? ageText(pet.birthDate, today, p) : null;
+  const petAgeOf = (x: PetTaxiPetInfo) => ageText(x.birthDate, today, p);
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent
@@ -831,7 +866,7 @@ function BookingDialog({
                   onClick={() => {
                     // ล้างลูกค้าที่เลือก แล้วกลับไปเป็นหน้าค้นหาอย่างเดียว
                     setCustomerId(null);
-                    setPetId(null);
+                    setPetIds([]);
                     setQuery("");
                     setError(null);
                     setPicking(true);
@@ -908,15 +943,13 @@ function BookingDialog({
                 ) : (
                   <div className="flex flex-wrap gap-2.5">
                     {customer.pets.map((x) => {
-                      const active = x.id === petId;
+                      const active = petIds.includes(x.id);
                       return (
                         <button
                           key={x.id}
                           type="button"
-                          onClick={() => {
-                            setPetId(x.id);
-                            setError(null);
-                          }}
+                          aria-pressed={active}
+                          onClick={() => togglePet(x.id)}
                           className={cn(
                             "inline-flex h-11 items-center gap-2.5 rounded-full border py-1 pl-1.5 pr-4 text-[15px] font-medium transition-colors",
                             active
@@ -940,9 +973,11 @@ function BookingDialog({
                   </div>
                 )}
               </div>
-              {/* ---------- รายการจองน้อง ---------- */}
-              {pet && (
-                <div className="relative flex items-center gap-4 overflow-hidden rounded-2xl border border-[#F6DCE7] bg-white p-3.5 shadow-[0_4px_20px_rgba(240,120,170,0.08)] dark:border-border dark:bg-card">
+              {/* ---------- รายการจองน้อง (แสดงทุกตัวที่เลือก) ---------- */}
+              {selectedPets.map((pet) => {
+                const petAge = petAgeOf(pet);
+                return (
+                <div key={pet.id} className="relative flex items-center gap-4 overflow-hidden rounded-2xl border border-[#F6DCE7] bg-white p-3.5 shadow-[0_4px_20px_rgba(240,120,170,0.08)] dark:border-border dark:bg-card">
                   <PawDecor className="pointer-events-none absolute right-4 top-4 h-12 w-12 rotate-12 text-[#FFD6E6]/80 dark:text-primary/10" />
                   <div className="relative shrink-0">
                     <svg viewBox="0 0 24 24" aria-hidden className="absolute -left-2.5 -top-2.5 z-10 h-6 w-6 text-[#FF5C9E]">
@@ -985,7 +1020,8 @@ function BookingDialog({
                     </div>
                   </div>
                 </div>
-              )}
+                );
+              })}
               {/* ---------- ข้อมูลการจอง ---------- */}
               <div className="relative space-y-2.5">
                 <div className="flex items-center gap-2">
@@ -1126,7 +1162,8 @@ function DetailDialog({
   const isDone = done;
   const slot = slotOf(item.time);
   const timeText = slot ? slotLabel(slot) : item.time;
-  const pet = item.pet;
+  const pets = reminderPets(item);
+  const pet = pets[0] ?? item.pet;
   const name = pet?.name ?? item.petName ?? item.customerName;
   const age = pet ? ageText(pet.birthDate, today, p) : null;
   const pill =
@@ -1228,6 +1265,39 @@ function DetailDialog({
               )}
             </div>
           </div>
+
+          {/* ---------- สัตว์เลี้ยงตัวที่ 2 ขึ้นไป ---------- */}
+          {pets.slice(1).map((extraPet) => {
+            const extraAge = ageText(extraPet.birthDate, today, p);
+            return (
+              <div
+                key={extraPet.id}
+                className="relative flex items-center gap-4 overflow-hidden rounded-2xl border border-[#F8DCE8] bg-white p-3.5 shadow-[0_4px_20px_rgba(240,120,170,0.08)] dark:border-border dark:bg-card"
+              >
+                <PawDecor className="pointer-events-none absolute right-5 top-3 h-12 w-12 rotate-12 text-[#FFD6E6]/70 dark:text-primary/10" />
+                <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-[#FFF0F5] sm:h-[108px] sm:w-[108px] dark:bg-muted">
+                  {extraPet.photoUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={extraPet.photoUrl} alt={extraPet.name} className="h-full w-full object-cover" />
+                  ) : (
+                    <SpeciesIcon species={extraPet.species} className="h-12 w-12 text-[#E0457B]/60" />
+                  )}
+                </div>
+                <div className="relative min-w-0 flex-1 space-y-2.5">
+                  <p className="flex items-center gap-2 text-[22px] font-bold text-[#2B2230] sm:text-2xl dark:text-foreground">
+                    <span className="truncate">{petDisplayName(extraPet.name, th)}</span>
+                    {extraPet.gender === "FEMALE" && <span className="text-2xl font-semibold text-[#F0357F]">♀</span>}
+                    {extraPet.gender === "MALE" && <span className="text-2xl font-semibold text-[#F0357F]">♂</span>}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                    <span className={pill}>{t.labels.species[extraPet.species]}</span>
+                    {extraPet.breed && <span className={pill}>{p.breedLabel(extraPet.breed)}</span>}
+                    {extraAge && <span className={pill}>{extraAge}</span>}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
 
           {/* ---------- ข้อมูลการจอง (ไม่มีไอคอนปฏิทินใหญ่ด้านซ้าย) ---------- */}
           <div className="rounded-2xl border border-[#F8DCE8] bg-white p-4 shadow-sm dark:border-border dark:bg-card">

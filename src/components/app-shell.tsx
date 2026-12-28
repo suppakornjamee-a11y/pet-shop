@@ -12,30 +12,31 @@ import { useTheme } from "next-themes";
 import {
   BedDouble,
   Bug,
-  CalendarDays,
-  CarTaxiFront,
   CalendarOff,
   ChartColumn,
   ChevronDown,
-  Coffee,
+  Box,
+  Brush,
+  CarFront,
   Hotel,
   House,
   Landmark,
+  MapPin,
   LogOut,
   Menu,
   Package,
+  PawPrint,
   Scissors,
   Settings,
+  Star,
   Store,
+  Utensils,
   UserCog,
   UserPen,
   Users,
   type LucideIcon,
-  Bath,
-  CalendarCheck,
-  IdCard,
-  BookUser,
   Building2,
+  ContactRound,
 } from "lucide-react";
 import type { Role } from "@/generated/prisma/enums";
 import type { Dictionary } from "@/i18n/dictionaries/th";
@@ -90,15 +91,15 @@ function getNavEntries(t: Dictionary): NavEntry[][] {
         label: t.nav.groupCustomers,
         icon: Users,
         items: [
-          { href: "/register", label: t.nav.register, icon: IdCard, hiddenForGroomer: true },
-          { href: "/customers", label: t.nav.customers, icon: BookUser, hiddenForGroomer: true },
+          { href: "/register", label: t.nav.register, icon: PawPrint, hiddenForGroomer: true },
+          { href: "/customers", label: t.nav.customers, icon: ContactRound, hiddenForGroomer: true },
         ],
       },
       {
         type: "group",
         id: "hotel",
         label: t.nav.groupHotel,
-        icon: Hotel,
+        icon: BedDouble,
         items: [
           {
             href: "/boarding",
@@ -119,7 +120,7 @@ function getNavEntries(t: Dictionary): NavEntry[][] {
           {
             href: "/calendar",
             label: t.nav.queueCalendar,
-            icon: Bath,
+            icon: Brush,
             match: ["/orders/bath"],
           },
         ],
@@ -128,12 +129,12 @@ function getNavEntries(t: Dictionary): NavEntry[][] {
         type: "group",
         id: "other",
         label: t.nav.groupOther,
-        icon: CalendarDays,
+        icon: Star,
         items: [
           {
             href: "/calendar-other",
             label: t.nav.otherServiceCalendar,
-            icon: CalendarCheck,
+            icon: Box,
             match: ["/orders/other"],
           },
         ],
@@ -142,18 +143,18 @@ function getNavEntries(t: Dictionary): NavEntry[][] {
         type: "group",
         id: "pet-taxi",
         label: t.nav.groupPetTaxi,
-        icon: CarTaxiFront,
+        icon: CarFront,
         items: [
           {
             href: "/calendar-pet-taxi",
             label: t.nav.petTaxiCalendar,
-            icon: CalendarCheck,
+            icon: MapPin,
           },
         ],
       },
       {
         type: "link",
-        item: { href: "/shop", label: t.nav.shopCafe, icon: Coffee, hiddenForGroomer: true },
+        item: { href: "/shop", label: t.nav.shopCafe, icon: Utensils, hiddenForGroomer: true },
       },
       {
         type: "link",
@@ -330,9 +331,25 @@ function ShopPill({ name, canEdit }: { name: string; canEdit: boolean }) {
 }
 
 const NAV_LINK_BASE =
-  "flex items-center gap-3.5 rounded-xl px-4 py-2.5 text-[15px] transition-colors";
+  "flex items-center gap-3 rounded-xl px-3 py-1.5 text-[15px] transition-colors";
 const NAV_LINK_ACTIVE =
-  "bg-sidebar-primary font-semibold text-sidebar-primary-foreground shadow-[0_8px_18px_-8px] shadow-sidebar-primary";
+  "bg-gradient-to-r from-[#F06292] to-[#E84D91] font-semibold text-white shadow-[0_8px_18px_-8px] shadow-[#E84D91]";
+
+/** ไอคอนเมนูชุดเส้นมน (lucide) ขนาด 20px เท่ากันทุกเมนู อยู่ในวงกลมพื้นชมพูอ่อน — เมนู Active วงกลมขาวโปร่ง + ไอคอนขาว */
+function NavIcon({ icon: Icon, active }: { icon: LucideIcon; active: boolean }) {
+  return (
+    <span
+      className={cn(
+        "flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-colors",
+        active
+          ? "bg-white/25 text-white"
+          : "bg-[#FCE4EF] text-[#E84D91] dark:bg-pink-500/15 dark:text-[#F472B6]"
+      )}
+    >
+      <Icon className="h-5 w-5" strokeWidth={1.85} strokeLinecap="round" strokeLinejoin="round" />
+    </span>
+  );
+}
 const NAV_LINK_IDLE =
   "font-medium text-sidebar-foreground/85 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground";
 
@@ -355,11 +372,11 @@ function NavLink({
       aria-current={active ? "page" : undefined}
       className={cn(
         NAV_LINK_BASE,
-        nested && "gap-3 py-2 pl-3 text-[14px]",
+        nested && "gap-2.5 py-1 pl-2 text-[14px]",
         active ? NAV_LINK_ACTIVE : NAV_LINK_IDLE
       )}
     >
-      <Icon className={cn("shrink-0", nested ? "h-[18px] w-[18px]" : "h-5 w-5")} strokeWidth={1.8} />
+      <NavIcon icon={Icon} active={active} />
       {item.label}
     </Link>
   );
@@ -401,16 +418,20 @@ function NavGroup({
         aria-expanded={open}
         aria-controls={panelId}
         className={cn(
-          "flex w-full cursor-pointer items-center gap-3.5 rounded-xl px-4 py-2.5 text-[15px] font-medium transition-colors",
+          "flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-1.5 text-[15px] font-medium transition-colors",
           hasActive && !open
-            ? "bg-sidebar-primary/15 font-semibold text-sidebar-primary"
+            ? "bg-gradient-to-r from-[#F06292] to-[#E84D91] font-semibold text-white shadow-[0_8px_18px_-8px] shadow-[#E84D91]"
             : "text-sidebar-foreground/85 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
         )}
       >
-        <Icon className="h-5 w-5 shrink-0" strokeWidth={1.8} />
+        <NavIcon icon={Icon} active={hasActive && !open} />
         <span className="flex-1 text-left">{label}</span>
         <ChevronDown
-          className={cn("h-4 w-4 shrink-0 transition-transform duration-200", open && "rotate-180")}
+          className={cn(
+            "h-4 w-4 shrink-0 transition-transform duration-200",
+            open && "rotate-180",
+            hasActive && !open && "text-white"
+          )}
         />
       </button>
       <div

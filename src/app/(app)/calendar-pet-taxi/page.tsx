@@ -89,6 +89,28 @@ export default async function CalendarPetTaxiPage(props: PageProps<"/calendar-pe
     }),
   ]);
 
+  // สัตว์เลี้ยงทั้งหมดของแต่ละนัด (petIds) — แถวเก่าที่ยังไม่มี petIds ใช้ petId ตัวเดียว
+  const rowPetIds = (r: (typeof rows)[number]) =>
+    r.petIds.length > 0 ? [...new Set(r.petIds)] : r.petId ? [r.petId] : [];
+  const allPetIds = [...new Set(rows.flatMap(rowPetIds))];
+  const petRows =
+    allPetIds.length > 0
+      ? await prisma.pet.findMany({
+          where: { id: { in: allPetIds } },
+          select: {
+            id: true,
+            name: true,
+            species: true,
+            breed: true,
+            gender: true,
+            birthDate: true,
+            photoUrl: true,
+            photoUrls: true,
+          },
+        })
+      : [];
+  const petById = new Map(petRows.map((x) => [x.id, x]));
+
   const toPet = (p: (typeof customerRows)[number]["pets"][number]) => ({
     id: p.id,
     name: p.name,
@@ -105,6 +127,7 @@ export default async function CalendarPetTaxiPage(props: PageProps<"/calendar-pe
     time: toThaiTimeStr(r.scheduledAt),
     customerId: r.customerId,
     petId: r.petId,
+    petIds: rowPetIds(r),
     customerName: r.customerName,
     customerNickname: r.customer?.nickname ?? null,
     petName: r.petName,
@@ -114,6 +137,10 @@ export default async function CalendarPetTaxiPage(props: PageProps<"/calendar-pe
     done: r.done,
     createdByName: r.createdByName ?? r.createdBy?.name ?? null,
     pet: r.pet ? toPet(r.pet) : null,
+    pets: rowPetIds(r)
+      .map((id) => petById.get(id))
+      .filter((x): x is (typeof petRows)[number] => Boolean(x))
+      .map(toPet),
   }));
 
   const customers: PetTaxiCustomerOption[] = customerRows.map((c) => ({

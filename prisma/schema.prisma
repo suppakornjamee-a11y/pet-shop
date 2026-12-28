@@ -794,6 +794,8 @@ model PetTaxiReminder {
   customerId     String?
   pet            Pet?      @relation(fields: [petId], references: [id], onDelete: SetNull)
   petId          String?
+  // สัตว์เลี้ยงทั้งหมดของนัดนี้ (เลือกได้มากกว่า 1 ตัว) — petId ยังเก็บตัวแรกไว้เพื่อความเข้ากันได้กับข้อมูล/โค้ดเดิม
+  petIds         String[]  @default([])
   // พนักงานที่บันทึกการจอง — เก็บชื่อไว้เป็น snapshot เพื่อให้แสดงได้เสมอ
   createdBy      User?     @relation("PetTaxiReminderCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   createdById    String?

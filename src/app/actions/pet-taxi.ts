@@ -21,6 +21,8 @@ const reminderSchema = z.object({
   time: z.string().refine(isValidTimeStr, "กรุณาเลือกเวลา"),
   customerId: z.string().trim().optional().nullable(),
   petId: z.string().trim().optional().nullable(),
+  /** สัตว์เลี้ยงที่เลือก (เลือกได้มากกว่า 1 ตัว) — ถ้าไม่ส่งมา จะใช้ petId ตัวเดียวแบบเดิม */
+  petIds: z.array(z.string().trim()).max(50, "เลือกสัตว์เลี้ยงมากเกินไป").optional().nullable(),
   customerName: z.string().trim().max(200, "ชื่อลูกค้ายาวเกินไป").optional().nullable(),
   petName: z.string().trim().max(200).optional().nullable(),
   phone: z.string().trim().max(50).optional().nullable(),
@@ -45,7 +47,10 @@ export type PetTaxiSavedReminder = {
   date: string;
   time: string;
   customerId: string | null;
+  /** สัตว์เลี้ยงตัวแรก (เข้ากันได้กับโค้ดเดิม) */
   petId: string | null;
+  /** สัตว์เลี้ยงทั้งหมดของนัดนี้ (ตามลำดับที่เลือก) */
+  petIds: string[];
   customerName: string;
   /** นามสกุลลูกค้า (เก็บใน Customer.nickname) — ใช้แสดงชื่อเต็มพร้อมนามสกุล */
   customerNickname: string | null;
@@ -55,7 +60,10 @@ export type PetTaxiSavedReminder = {
   note: string | null;
   done: boolean;
   createdByName: string | null;
+  /** สัตว์เลี้ยงตัวแรก (เข้ากันได้กับโค้ดเดิม) */
   pet: PetTaxiSavedPet | null;
+  /** ข้อมูลสัตว์เลี้ยงทั้งหมดของนัดนี้ (เฉพาะตัวที่ยังอยู่ในระบบ) */
+  pets: PetTaxiSavedPet[];
 };
 
 export type PetTaxiSaveResult =
@@ -67,6 +75,20 @@ const blankToNull = (v: string | null | undefined) => {
   return t ? t : null;
 };
 
+/** รวม petIds + petId เป็นรายการไม่ซ้ำ (คงลำดับ) */
+function normalizePetIds(petIds: string[] | null | undefined, petId: string | null | undefined): string[] {
+  const list = (petIds ?? []).map((x) => x.trim()).filter(Boolean);
+  const single = blankToNull(petId);
+  if (list.length === 0 && single) list.push(single);
+  return [...new Set(list)];
+}
+
+/** รายการสัตว์เลี้ยงของแถว — แถวเก่าที่ยังไม่มี petIds ใช้ petId ตัวเดียว */
+function rowPetIds(r: { petIds: string[]; petId: string | null }): string[] {
+  if (r.petIds.length > 0) return [...new Set(r.petIds)];
+  return r.petId ? [r.petId] : [];
+}
+
 function revalidate() {
   revalidatePath("/calendar-pet-taxi");
 }
@@ -74,6 +96,7 @@ function revalidate() {
 type Resolved = {
   customerId: string | null;
   petId: string | null;
+  petIds: string[];
   customerName: string;
   petName: string | null;
   phone: string | null;
@@ -81,28 +104,42 @@ type Resolved = {
   note: string | null;
 };
 
+type Fallback = {
+  customerId: string | null;
+  petId: string | null;
+  petIds: string[];
+  customerName: string;
+  petName: string | null;
+};
+
 /** ตรวจลูกค้า/สัตว์เลี้ยงที่เลือก แล้วทำ snapshot ชื่อ/เบอร์ไว้ในแถว */
 async function resolveLinks(
   d: z.output<typeof reminderSchema>,
-  fallback?: { customerId: string | null; petId: string | null; customerName: string; petName: string | null }
+  fallback?: Fallback
 ): Promise<{ ok: true; data: Resolved } | { ok: false; error: string }> {
   let customerId = blankToNull(d.customerId);
-  let petId = blankToNull(d.petId);
+  let petIds = normalizePetIds(d.petIds, d.petId);
   let customerName = blankToNull(d.customerName);
   let petName = blankToNull(d.petName);
   let phone = blankToNull(d.phone);
 
-  if (petId) {
-    const pet = await prisma.pet.findUnique({
-      where: { id: petId },
+  if (petIds.length > 0) {
+    const pets = await prisma.pet.findMany({
+      where: { id: { in: petIds } },
       select: { id: true, name: true, customerId: true, customer: { select: { name: true, phone: true } } },
     });
-    if (!pet) return { ok: false, error: "ไม่พบสัตว์เลี้ยงที่เลือก" };
-    if (customerId && pet.customerId !== customerId) return { ok: false, error: "สัตว์เลี้ยงนี้ไม่ใช่ของลูกค้าที่เลือก" };
-    customerId = pet.customerId;
-    petName = pet.name;
-    customerName = pet.customer.name;
-    phone = phone ?? pet.customer.phone;
+    const byId = new Map(pets.map((x) => [x.id, x]));
+    const ordered = petIds.map((id) => byId.get(id));
+    if (ordered.some((x) => !x)) return { ok: false, error: "ไม่พบสัตว์เลี้ยงที่เลือก" };
+    const found = ordered as NonNullable<(typeof ordered)[number]>[];
+    const ownerId = customerId ?? found[0].customerId;
+    if (found.some((x) => x.customerId !== ownerId)) {
+      return { ok: false, error: "สัตว์เลี้ยงนี้ไม่ใช่ของลูกค้าที่เลือก" };
+    }
+    customerId = ownerId;
+    petName = found.map((x) => x.name).join(", ");
+    customerName = found[0].customer.name;
+    phone = phone ?? found[0].customer.phone;
   } else if (customerId) {
     const c = await prisma.customer.findUnique({ where: { id: customerId }, select: { name: true, phone: true } });
     if (!c) return { ok: false, error: "ไม่พบลูกค้าที่เลือก" };
@@ -111,7 +148,7 @@ async function resolveLinks(
   } else if (fallback) {
     // แก้ไขนัดเก่าที่ไม่ได้ผูกลูกค้าในระบบ — คงข้อมูลเดิมไว้
     customerId = fallback.customerId;
-    petId = fallback.petId;
+    petIds = rowPetIds(fallback);
     customerName = customerName ?? fallback.customerName;
     petName = petName ?? fallback.petName;
   }
@@ -121,7 +158,8 @@ async function resolveLinks(
     ok: true,
     data: {
       customerId,
-      petId,
+      petId: petIds[0] ?? null,
+      petIds,
       customerName,
       petName,
       phone,
@@ -131,31 +169,58 @@ async function resolveLinks(
   };
 }
 
+const petSelect = {
+  id: true,
+  name: true,
+  species: true,
+  breed: true,
+  gender: true,
+  birthDate: true,
+  photoUrl: true,
+  photoUrls: true,
+} as const;
+
 const savedInclude = {
-  pet: {
-    select: {
-      id: true,
-      name: true,
-      species: true,
-      breed: true,
-      gender: true,
-      birthDate: true,
-      photoUrl: true,
-      photoUrls: true,
-    },
-  },
+  pet: { select: petSelect },
   createdBy: { select: { name: true } },
   customer: { select: { nickname: true } },
 } as const;
 
+type PetRow = {
+  id: string;
+  name: string;
+  species: "DOG" | "CAT" | "SMALL_PET";
+  breed: string | null;
+  gender: "MALE" | "FEMALE" | "UNKNOWN";
+  birthDate: Date | null;
+  photoUrl: string | null;
+  photoUrls: string[];
+};
+
+const toSavedPet = (p: PetRow): PetTaxiSavedPet => ({
+  id: p.id,
+  name: p.name,
+  species: p.species,
+  breed: p.breed,
+  gender: p.gender,
+  birthDate: p.birthDate ? p.birthDate.toISOString().slice(0, 10) : null,
+  photoUrl: p.photoUrls[0] ?? p.photoUrl ?? null,
+});
+
 async function loadSaved(id: string): Promise<PetTaxiSavedReminder> {
   const r = await prisma.petTaxiReminder.findUniqueOrThrow({ where: { id }, include: savedInclude });
+  const ids = rowPetIds(r);
+  const rows =
+    ids.length > 0 ? await prisma.pet.findMany({ where: { id: { in: ids } }, select: petSelect }) : [];
+  const byId = new Map(rows.map((x) => [x.id, x]));
+  const pets = ids.map((pid) => byId.get(pid)).filter((x): x is PetRow => Boolean(x)).map(toSavedPet);
   return {
     id: r.id,
     date: toThaiDateStr(r.scheduledAt),
     time: toThaiTimeStr(r.scheduledAt),
     customerId: r.customerId,
     petId: r.petId,
+    petIds: ids,
     customerName: r.customerName,
     customerNickname: r.customer?.nickname ?? null,
     petName: r.petName,
@@ -164,17 +229,8 @@ async function loadSaved(id: string): Promise<PetTaxiSavedReminder> {
     note: r.note,
     done: r.done,
     createdByName: r.createdByName ?? r.createdBy?.name ?? null,
-    pet: r.pet
-      ? {
-          id: r.pet.id,
-          name: r.pet.name,
-          species: r.pet.species,
-          breed: r.pet.breed,
-          gender: r.pet.gender,
-          birthDate: r.pet.birthDate ? r.pet.birthDate.toISOString().slice(0, 10) : null,
-          photoUrl: r.pet.photoUrls[0] ?? r.pet.photoUrl ?? null,
-        }
-      : null,
+    pet: pets[0] ?? (r.pet ? toSavedPet(r.pet) : null),
+    pets,
   };
 }
 
@@ -184,8 +240,10 @@ async function createPetTaxiReminderImpl(input: unknown): Promise<PetTaxiSaveRes
   const parsed = reminderSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
   const d = parsed.data;
-  if (!blankToNull(d.customerId) && !blankToNull(d.petId)) return { ok: false, error: "กรุณาเลือกลูกค้า" };
-  if (!blankToNull(d.petId)) return { ok: false, error: "กรุณาเลือกสัตว์เลี้ยง" };
+  if (!blankToNull(d.customerId) && !blankToNull(d.petId) && normalizePetIds(d.petIds, null).length === 0) {
+    return { ok: false, error: "กรุณาเลือกลูกค้า" };
+  }
+  if (normalizePetIds(d.petIds, d.petId).length === 0) return { ok: false, error: "กรุณาเลือกสัตว์เลี้ยง" };
   const resolved = await resolveLinks(d);
   if (!resolved.ok) return resolved;
   if (d.date < todayThaiStr()) return { ok: false, error: "ไม่สามารถจองคิวย้อนหลังได้ กรุณาเลือกวันนี้หรือวันถัดไป" };
@@ -221,7 +279,16 @@ async function updatePetTaxiReminderImpl(id: string, input: unknown): Promise<Pe
   const d = parsed.data;
   const existing = await prisma.petTaxiReminder.findUnique({
     where: { id },
-    select: { id: true, customerId: true, petId: true, customerName: true, petName: true, scheduledAt: true, branchId: true },
+    select: {
+      id: true,
+      customerId: true,
+      petId: true,
+      petIds: true,
+      customerName: true,
+      petName: true,
+      scheduledAt: true,
+      branchId: true,
+    },
   });
   if (!existing) return { ok: false, error: "ไม่พบนัดเรียกรถนี้" };
   if (!canMutateBranchRecord(user, existing.branchId)) {
@@ -230,6 +297,11 @@ async function updatePetTaxiReminderImpl(id: string, input: unknown): Promise<Pe
   // ย้ายนัดไปวันที่ผ่านมาแล้วไม่ได้ (แก้ไขนัดเก่าโดยคงวันเดิมไว้ได้)
   if (d.date < todayThaiStr() && d.date !== toThaiDateStr(existing.scheduledAt)) {
     return { ok: false, error: "ไม่สามารถจองคิวย้อนหลังได้ กรุณาเลือกวันนี้หรือวันถัดไป" };
+  }
+  // นัดที่ผูกลูกค้าในระบบต้องมีสัตว์เลี้ยงอย่างน้อย 1 ตัว (เหมือนตอนสร้าง)
+  const legacy = !blankToNull(d.customerId) && !existing.customerId;
+  if (!legacy && normalizePetIds(d.petIds, d.petId).length === 0) {
+    return { ok: false, error: "กรุณาเลือกสัตว์เลี้ยง" };
   }
   const resolved = await resolveLinks(d, existing);
   if (!resolved.ok) return resolved;
