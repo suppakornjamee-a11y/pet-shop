@@ -294,8 +294,12 @@ async function updatePetTaxiReminderImpl(id: string, input: unknown): Promise<Pe
   if (!canMutateBranchRecord(user, existing.branchId)) {
     return { ok: false, error: "ไม่มีสิทธิ์แก้ไขออเดอร์ของสาขาอื่น" };
   }
-  // ย้ายนัดไปวันที่ผ่านมาแล้วไม่ได้ (แก้ไขนัดเก่าโดยคงวันเดิมไว้ได้)
-  if (d.date < todayThaiStr() && d.date !== toThaiDateStr(existing.scheduledAt)) {
+  // นัดของวันที่ผ่านมาแล้วแก้ไขไม่ได้ (ปรับสถานะเรียกรถแล้วได้ผ่าน togglePetTaxiReminderDone)
+  if (toThaiDateStr(existing.scheduledAt) < todayThaiStr()) {
+    return { ok: false, error: "ไม่สามารถแก้ไขการจองของวันที่ผ่านมาแล้วได้" };
+  }
+  // ย้ายนัดไปวันที่ผ่านมาแล้วไม่ได้
+  if (d.date < todayThaiStr()) {
     return { ok: false, error: "ไม่สามารถจองคิวย้อนหลังได้ กรุณาเลือกวันนี้หรือวันถัดไป" };
   }
   // นัดที่ผูกลูกค้าในระบบต้องมีสัตว์เลี้ยงอย่างน้อย 1 ตัว (เหมือนตอนสร้าง)

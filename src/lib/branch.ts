@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth-helpers";
 import { isManagerRole } from "@/lib/roles";
 import type { Role } from "@/generated/prisma/enums";
+import { MULTI_BRANCH_ENABLED } from "@/lib/branch-flag";
 
 export const DEFAULT_BRANCH_CODE = "BKK";
 export const BRANCH_FILTER_COOKIE = "branchFilter";
@@ -128,6 +129,20 @@ export async function getBranchScope(requested?: string | null): Promise<BranchS
       filterValue: locked.code,
       writeBranchId: locked.id,
       writeBranch: locked,
+    };
+  }
+
+  // ปิดหลายสาขา: ไม่สน cookie/query ใดๆ ผู้จัดการใช้สาขาเริ่มต้นเสมอ (ไม่มีโหมด "ทุกสาขา" ที่เขียนข้อมูลไม่ได้)
+  if (!MULTI_BRANCH_ENABLED) {
+    const only = await getDefaultBranch();
+    return {
+      user: { id: user.id, role: user.role, branchId: null },
+      isManager: true,
+      branches,
+      filterBranchId: only.id,
+      filterValue: only.code,
+      writeBranchId: only.id,
+      writeBranch: only,
     };
   }
 

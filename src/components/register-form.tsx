@@ -92,20 +92,8 @@ const MAX_PHOTOS = 2;
 const MAX_VACCINE_PHOTOS = 4;
 const MIN_VACCINE_PHOTOS = 2;
 
-function MultiPhotoUpload({
-  label,
-  values,
-  onChange,
-  readOnly,
-  max = MAX_PHOTOS,
-}: {
-  label: string;
-  values: string[];
-  onChange: (dataUrls: string[]) => void;
-  readOnly?: boolean;
-  /** จำนวนรูปสูงสุดที่แนบได้ (ค่าเริ่มต้น = MAX_PHOTOS) */
-  max?: number;
-}) {
+/** ตัวช่วยอัปโหลด/ลบรูปแบบหลายรูป — ใช้ร่วมกันระหว่างช่องรูปสมุดวัคซีนและรูปสัตว์เลี้ยง */
+function usePhotoUploader(values: string[], onChange: (dataUrls: string[]) => void, max: number) {
   const { t, locale } = useI18n();
   const [loading, setLoading] = useState(false);
   const remaining = max - values.length;
@@ -129,6 +117,126 @@ function MultiPhotoUpload({
     onChange(values.filter((_, i) => i !== idx));
   }
 
+  return { loading, remaining, handleFiles, removeAt };
+}
+
+function RemovePhotoButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="absolute -top-2 -right-2 flex h-6 w-6 items-center justify-center rounded-full border bg-background text-muted-foreground shadow-sm hover:text-destructive"
+    >
+      <X className="h-3.5 w-3.5" />
+    </button>
+  );
+}
+
+/**
+ * รูปสัตว์เลี้ยง — กรอบใหญ่คอลัมน์ขวาของการ์ด: รูปแรกเป็นรูปหลัก (กรอบใหญ่)
+ * รูปที่เหลือ/ปุ่มเพิ่มรูปเป็นกรอบเล็กด้านล่าง (แนบได้สูงสุด MAX_PHOTOS)
+ */
+function PetPhotoUpload({
+  label,
+  values,
+  onChange,
+  readOnly,
+  max = MAX_PHOTOS,
+}: {
+  label: string;
+  values: string[];
+  onChange: (dataUrls: string[]) => void;
+  readOnly?: boolean;
+  max?: number;
+}) {
+  const { t } = useI18n();
+  const { loading, remaining, handleFiles, removeAt } = usePhotoUploader(values, onChange, max);
+  const [main, ...rest] = values;
+
+  const fileInput = (
+    <input
+      type="file"
+      accept="image/*"
+      multiple
+      className="hidden"
+      disabled={loading}
+      onChange={(e) => handleFiles(e.target.files)}
+    />
+  );
+
+  return (
+    <div className="space-y-2">
+      <Label>{label}</Label>
+      <div className="w-44 space-y-3 md:mx-auto">
+        {main ? (
+          <div className="relative">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={main} alt={`${label} 1`} className="h-44 w-44 rounded-xl border object-cover" />
+            {!readOnly && <RemovePhotoButton onClick={() => removeAt(0)} />}
+          </div>
+        ) : readOnly ? (
+          <div className="flex h-44 w-44 items-center justify-center rounded-xl border border-dashed text-xs text-muted-foreground">
+            {t.register.noPhotos}
+          </div>
+        ) : (
+          <label className="flex h-44 w-44 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed text-base text-muted-foreground transition-colors hover:bg-accent/50">
+            {loading ? (
+              <Loader2 className="h-7 w-7 animate-spin" />
+            ) : (
+              <>
+                <ImagePlus className="h-7 w-7" />
+                {t.register.uploadPhoto}
+              </>
+            )}
+            {fileInput}
+          </label>
+        )}
+        {main && (rest.length > 0 || (!readOnly && remaining > 0)) && (
+          <div className="flex flex-wrap gap-3">
+            {rest.map((v, idx) => (
+              <div key={idx} className="relative">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={v}
+                  alt={`${label} ${idx + 2}`}
+                  className="h-16 w-16 rounded-lg border object-cover"
+                />
+                {!readOnly && <RemovePhotoButton onClick={() => removeAt(idx + 1)} />}
+              </div>
+            ))}
+            {!readOnly && remaining > 0 && (
+              <label
+                title={t.register.uploadPhoto}
+                className="flex h-16 w-16 cursor-pointer items-center justify-center rounded-lg border border-dashed text-muted-foreground transition-colors hover:bg-accent/50"
+              >
+                {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <ImagePlus className="h-5 w-5" />}
+                {fileInput}
+              </label>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function MultiPhotoUpload({
+  label,
+  values,
+  onChange,
+  readOnly,
+  max = MAX_PHOTOS,
+}: {
+  label: string;
+  values: string[];
+  onChange: (dataUrls: string[]) => void;
+  readOnly?: boolean;
+  /** จำนวนรูปสูงสุดที่แนบได้ (ค่าเริ่มต้น = MAX_PHOTOS) */
+  max?: number;
+}) {
+  const { t } = useI18n();
+  const { loading, remaining, handleFiles, removeAt } = usePhotoUploader(values, onChange, max);
+
   return (
     <div className="space-y-2">
       <Label>{label}</Label>
@@ -141,15 +249,7 @@ function MultiPhotoUpload({
               alt={`${label} ${idx + 1}`}
               className="h-28 w-28 rounded-lg border object-cover"
             />
-            {!readOnly && (
-              <button
-                type="button"
-                onClick={() => removeAt(idx)}
-                className="absolute -top-2 -right-2 flex h-6 w-6 items-center justify-center rounded-full border bg-background text-muted-foreground shadow-sm hover:text-destructive"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            )}
+            {!readOnly && <RemovePhotoButton onClick={() => removeAt(idx)} />}
           </div>
         ))}
         {!readOnly && remaining > 0 && (
@@ -334,8 +434,37 @@ export function RegisterForm({
     };
   }, []);
 
+  // โหมดกรอก/แก้ไข: สัตว์เลี้ยงหลายตัวแสดงเป็นแท็บ เห็นทีละตัว (ไม่ต้องเลื่อนลงไปหา)
+  const [activePet, setActivePet] = useState(0);
+
   function updatePet(i: number, patch: Partial<PetForm>) {
     setPets((prev) => prev.map((p, idx) => (idx === i ? { ...p, ...patch } : p)));
+  }
+
+  function addPet() {
+    setPets((prev) => [...prev, { ...emptyPet }]);
+    setActivePet(pets.length);
+  }
+
+  function removePet(i: number) {
+    setPets((prev) => prev.filter((_, idx) => idx !== i));
+    setActivePet(Math.max(0, Math.min(i, pets.length - 2)));
+  }
+
+  // ช่องบังคับที่อยู่ในแท็บสัตว์เลี้ยงซึ่งถูกซ่อน เบราว์เซอร์จะบล็อกการส่งฟอร์มโดยไม่แจ้งเตือน
+  // — ตรวจก่อนที่เบราว์เซอร์จะ validate (ตอนกดปุ่มบันทึก/กด Enter) แล้วสลับไปแท็บนั้นให้
+  function revealInvalidPetTab(e: React.MouseEvent) {
+    const invalid = formRef.current?.querySelector<HTMLInputElement>(":invalid");
+    const panel = invalid?.closest<HTMLElement>("[data-pet-tab]");
+    if (!invalid || !panel) return;
+    const idx = Number(panel.dataset.petTab);
+    if (idx === activePet) return;
+    e.preventDefault();
+    setActivePet(idx);
+    setTimeout(() => {
+      invalid.focus?.();
+      invalid.reportValidity?.();
+    }, 0);
   }
 
   function handleSubmit(e: React.FormEvent) {
@@ -360,12 +489,14 @@ export function RegisterForm({
     const missingPhotoIdx = pets.findIndex((p) => p.photoUrls.length === 0);
     if (missingPhotoIdx !== -1) {
       if (tabbed) setActiveTab(missingPhotoIdx + 1);
+      else setActivePet(missingPhotoIdx);
       toast.error(t.register.petPhotoRequired);
       return;
     }
     const missingVaccineIdx = pets.findIndex((p) => p.vaccinePhotoUrls.length < MIN_VACCINE_PHOTOS);
     if (missingVaccineIdx !== -1) {
       if (tabbed) setActiveTab(missingVaccineIdx + 1);
+      else setActivePet(missingVaccineIdx);
       toast.error(t.register.vaccinePhotoRequired);
       return;
     }
@@ -491,43 +622,59 @@ export function RegisterForm({
         <div
           key={i}
           data-detail-tab={i + 1}
-          className={tabbed && activeTab !== i + 1 ? "hidden" : undefined}
+          data-pet-tab={readOnly ? undefined : i}
+          className={(tabbed ? activeTab !== i + 1 : activePet !== i) ? "hidden" : undefined}
         >
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <SpeciesIcon species={pet.species} className="h-5 w-5" />
-              {t.register.petNumberTitle(i + 1)}
-            </CardTitle>
-            {!readOnly && pets.length > 1 && !pet.id && (
-              <CardAction>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => setPets((prev) => prev.filter((_, idx) => idx !== i))}
-                >
-                  <Trash2 className="text-destructive" />
+            {!readOnly && pets.length > 1 ? (
+              // จอมือถือ: แท็บลงไปเป็นแถวที่ 2 เต็มความกว้าง (ไม่ชนกับปุ่มเพิ่ม/ลบ)
+              <div
+                role="tablist"
+                className="col-span-2 row-start-2 flex min-w-0 flex-wrap items-center gap-1.5 pt-1 sm:col-span-1 sm:row-start-1 sm:pt-0"
+              >
+                {pets.map((p, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    role="tab"
+                    aria-selected={activePet === idx}
+                    onClick={() => setActivePet(idx)}
+                    className={
+                      "flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm whitespace-nowrap transition-all " +
+                      (activePet === idx
+                        ? "bg-[#E0457B] font-semibold text-white shadow-sm"
+                        : "font-medium text-neutral-600 ring-1 ring-pink-100 hover:bg-pink-50 hover:text-neutral-900 dark:text-neutral-300 dark:ring-border dark:hover:bg-accent dark:hover:text-white")
+                    }
+                  >
+                    <SpeciesIcon species={p.species} className="h-4 w-4" />
+                    {p.name.trim() || t.register.petTabLabel(idx + 1)}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <CardTitle className="flex items-center gap-2 text-base">
+                <SpeciesIcon species={pet.species} className="h-5 w-5" />
+                {t.register.petNumberTitle(i + 1)}
+              </CardTitle>
+            )}
+            {!readOnly && (
+              <CardAction className={"flex items-center gap-1" + (pets.length > 1 ? " row-span-1 sm:row-span-2" : "")}>
+                {pets.length > 1 && !pet.id && (
+                  <Button type="button" variant="ghost" size="icon" onClick={() => removePet(i)}>
+                    <Trash2 className="text-destructive" />
+                  </Button>
+                )}
+                <Button type="button" variant="outline" onClick={addPet}>
+                  <Plus /> {t.register.addAnotherPet}
                 </Button>
               </CardAction>
             )}
           </CardHeader>
-          <CardContent className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-4 sm:col-span-2">
-              <MultiPhotoUpload
-                label={t.register.petPhotoLabel(MAX_PHOTOS)}
-                values={pet.photoUrls}
-                onChange={(v) => updatePet(i, { photoUrls: v })}
-                readOnly={readOnly}
-              />
-              <MultiPhotoUpload
-                label={t.register.vaccinePhotoLabel(MIN_VACCINE_PHOTOS, MAX_VACCINE_PHOTOS)}
-                values={pet.vaccinePhotoUrls}
-                onChange={(v) => updatePet(i, { vaccinePhotoUrls: v })}
-                max={MAX_VACCINE_PHOTOS}
-                readOnly={readOnly}
-              />
-            </div>
+          <CardContent className="space-y-4">
+            {/* ข้อมูลหลัก 2 คอลัมน์ทางซ้าย + รูปสัตว์เลี้ยงคอลัมน์ขวา (จอเล็ก: รูปอยู่บนสุด) */}
+            <div className="grid gap-4 md:grid-cols-3">
+            <div className="grid content-start gap-4 sm:grid-cols-2 md:col-span-2">
             <div className="space-y-2">
               <Label>{t.register.petNameLabel}</Label>
               <Input
@@ -639,36 +786,41 @@ export function RegisterForm({
                 disabled={readOnly}
               />
             </div>
-            <div className="space-y-2 sm:col-span-2">
-              <Label>{t.register.personalityLabel}</Label>
-              <Textarea
-                value={pet.personality}
-                onChange={(e) => updatePet(i, { personality: e.target.value })}
-                rows={2}
-                required
+            <div className="space-y-2">
+              <Label>{t.register.neuteredLabel}</Label>
+              <Select
+                value={pet.neutered ? "yes" : "no"}
+                onValueChange={(v) => updatePet(i, { neutered: v === "yes" })}
+                items={{ yes: t.register.neuteredYes, no: t.register.neuteredNo }}
                 disabled={readOnly}
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="yes">{t.register.neuteredYes}</SelectItem>
+                  <SelectItem value="no">{t.register.neuteredNo}</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            </div>
+            <div className="order-first md:order-none">
+              <PetPhotoUpload
+                label={t.register.petPhotoLabel}
+                values={pet.photoUrls}
+                onChange={(v) => updatePet(i, { photoUrls: v })}
+                readOnly={readOnly}
               />
             </div>
-            <div className="space-y-2 sm:col-span-2">
-              <Label className="text-destructive">{t.register.aggressiveNotesLabel}</Label>
-              <Textarea
-                value={pet.aggressiveNotes}
-                onChange={(e) => updatePet(i, { aggressiveNotes: e.target.value })}
-                rows={2}
-                required
-                disabled={readOnly}
-              />
             </div>
-            <div className="space-y-2 sm:col-span-2">
-              <Label>{t.register.allergiesLabel}</Label>
-              <Textarea
-                value={pet.allergies}
-                onChange={(e) => updatePet(i, { allergies: e.target.value })}
-                rows={2}
-                required
-                disabled={readOnly}
-              />
-            </div>
+            <MultiPhotoUpload
+              label={t.register.vaccinePhotoLabel(MIN_VACCINE_PHOTOS, MAX_VACCINE_PHOTOS)}
+              values={pet.vaccinePhotoUrls}
+              onChange={(v) => updatePet(i, { vaccinePhotoUrls: v })}
+              max={MAX_VACCINE_PHOTOS}
+              readOnly={readOnly}
+            />
+            <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
               <Label className="flex items-center gap-1">
                 <Syringe className="h-3.5 w-3.5" /> {t.register.vaccine5in1Label}
@@ -695,6 +847,38 @@ export function RegisterForm({
               readOnly={readOnly}
               onChange={(patch) => updatePet(i, patch)}
             />
+            </div>
+            <div className="space-y-2">
+              <Label>{t.register.personalityLabel}</Label>
+              <Textarea
+                value={pet.personality}
+                onChange={(e) => updatePet(i, { personality: e.target.value })}
+                rows={2}
+                required
+                disabled={readOnly}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label className="text-destructive">{t.register.aggressiveNotesLabel}</Label>
+              <Textarea
+                value={pet.aggressiveNotes}
+                onChange={(e) => updatePet(i, { aggressiveNotes: e.target.value })}
+                rows={2}
+                required
+                disabled={readOnly}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>{t.register.allergiesLabel}</Label>
+              <Textarea
+                value={pet.allergies}
+                onChange={(e) => updatePet(i, { allergies: e.target.value })}
+                rows={2}
+                required
+                disabled={readOnly}
+              />
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
               <Label>{t.register.foodNoteLabel}</Label>
               <Textarea
@@ -715,24 +899,8 @@ export function RegisterForm({
                 disabled={readOnly}
               />
             </div>
-            <div className="space-y-2">
-              <Label>{t.register.neuteredLabel}</Label>
-              <Select
-                value={pet.neutered ? "yes" : "no"}
-                onValueChange={(v) => updatePet(i, { neutered: v === "yes" })}
-                items={{ yes: t.register.neuteredYes, no: t.register.neuteredNo }}
-                disabled={readOnly}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="yes">{t.register.neuteredYes}</SelectItem>
-                  <SelectItem value="no">{t.register.neuteredNo}</SelectItem>
-                </SelectContent>
-              </Select>
             </div>
-            <div className="space-y-2 sm:col-span-2">
+            <div className="space-y-2">
               <Label>{t.register.noteLabel}</Label>
               <Textarea
                 value={pet.note}
@@ -745,18 +913,6 @@ export function RegisterForm({
         </Card>
         </div>
       ))}
-
-      {!readOnly && (
-        <div className="flex justify-start">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => setPets((prev) => [...prev, { ...emptyPet }])}
-          >
-            <Plus /> {t.register.addAnotherPet}
-          </Button>
-        </div>
-      )}
 
       {/* Section ล่างสุด: ภาษาที่เลือก — ไม่แสดงในโหมดดูอย่างเดียว (หน้าประวัติลูกค้า) */}
       {!readOnly && (
@@ -786,7 +942,7 @@ export function RegisterForm({
 
       {!readOnly && (
         <div className="flex justify-end">
-          <Button type="submit" disabled={isPending}>
+          <Button type="submit" disabled={isPending} onClick={revealInvalidPetTab}>
             {isPending ? <Loader2 className="animate-spin" /> : <Save />}
             {t.register.saveData}
           </Button>

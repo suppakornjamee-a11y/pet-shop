@@ -19,8 +19,8 @@ import {
   BedIllustration,
   DoorDogIllustration,
   PawPrint,
-  QuickBagIcon,
   QuickBedIcon,
+  QuickCarIcon,
   QuickCupIcon,
   QuickScissorsIcon,
   Sparkle,
@@ -268,14 +268,14 @@ export default async function DashboardPage(props: PageProps<"/">) {
       bg: "from-[#F4DAF7] to-[#E8BCEF]",
     },
     {
-      href: "/shop?tab=pet",
-      label: t.dashboard.quickPetShop,
-      icon: <QuickBagIcon className="h-11 w-11" />,
+      href: "/calendar-pet-taxi",
+      label: t.dashboard.quickPetTaxi,
+      icon: <QuickCarIcon className="h-11 w-11" />,
       bg: "from-[#FBD8E4] to-[#F7C0D4]",
     },
     {
-      href: "/shop?tab=human",
-      label: t.dashboard.quickRestaurant,
+      href: "/shop",
+      label: t.dashboard.quickCafeShop,
       icon: <QuickCupIcon className="h-11 w-11" />,
       bg: "from-[#FDE7EE] to-[#F9D0DD]",
     },
@@ -383,7 +383,7 @@ export default async function DashboardPage(props: PageProps<"/">) {
         })}
       </div>
 
-      {/* ทางลัด: จองโรงแรม / จองอาบน้ำ / เพ็ทช็อป / ร้านอาหาร — การ์ดแนวนอนเตี้ยลงครึ่งหนึ่ง */}
+      {/* ทางลัด: จองโรงแรม / จองอาบน้ำ / จองเพ็ทแท็กซี่ / คาเฟ่และเพ็ทช็อป — การ์ดแนวนอนเตี้ยลงครึ่งหนึ่ง */}
       <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {quickActions.map((a) => (
           <Link

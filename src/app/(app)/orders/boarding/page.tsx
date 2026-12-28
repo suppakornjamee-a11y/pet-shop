@@ -150,7 +150,7 @@ export default async function BoardingOrdersPage(props: PageProps<"/orders/board
   const basePath = "/orders/boarding";
 
   return (
-    <div className="relative mx-auto max-w-[1400px]">
+    <div className="relative mx-auto max-w-[1800px]">
       <BranchPageFilter scope={scope} />
       {/* ลายอุ้งเท้าชมพูจาง ๆ ด้านบน (ไม่รับคลิก) */}
       <div aria-hidden className="pointer-events-none absolute -top-3 right-48 hidden h-16 w-72 select-none lg:block">

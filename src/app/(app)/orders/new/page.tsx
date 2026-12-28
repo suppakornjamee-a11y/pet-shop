@@ -7,14 +7,26 @@ import { OrderForm } from "@/components/order-form";
 import { getDictionary } from "@/i18n/get-dictionary";
 import { getLocale } from "@/i18n/get-locale";
 import { requireStaffUser } from "@/lib/auth-helpers";
-import { requireWriteBranch } from "@/lib/branch";
+import { getBranchScope, requireWriteBranch } from "@/lib/branch";
+import { BranchPageFilter } from "@/components/branch-page-filter";
 import { getBranchStockMap } from "@/lib/branch-stock";
 
 export default async function NewOrderPage(props: PageProps<"/orders/new">) {
   await requireStaffUser();
   const searchParams = await props.searchParams;
   const write = await requireWriteBranch();
-  if (!write.ok) redirect("/");
+  if (!write.ok) {
+    // ผู้จัดการที่กรอง "ทุกสาขา" ยังไม่มีสาขาให้บันทึก — เดิม redirect เงียบๆ ไป dashboard ทำให้ดูเหมือนกดจองแล้วเด้งออก
+    // จึงให้เลือกสาขาตรงนี้ พอเลือกแล้วหน้าเดิมโหลดต่อด้วยวัน/เวลา/ห้องที่เลือกไว้
+    const t = getDictionary(await getLocale());
+    const scope = await getBranchScope();
+    return (
+      <div>
+        <PageHeader title={t.branch.selectBranch} description={t.branch.pickBranchToSave} />
+        <BranchPageFilter scope={scope} />
+      </div>
+    );
+  }
   const customerId =
     typeof searchParams.customerId === "string" ? searchParams.customerId : undefined;
   const date = typeof searchParams.date === "string" ? searchParams.date : "";

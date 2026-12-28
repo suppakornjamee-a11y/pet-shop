@@ -144,7 +144,35 @@ export function QuickBagIcon({ className }: SvgProps) {
   );
 }
 
-/** แก้วกาแฟมีอุ้งเท้า — ทางลัดคาเฟ่คน */
+/** รถแท็กซี่มีอุ้งเท้า — ทางลัดจองเพ็ทแท็กซี่ */
+export function QuickCarIcon({ className }: SvgProps) {
+  return (
+    <svg viewBox="0 0 64 64" className={className} aria-hidden>
+      <rect x="25" y="5" width="14" height="7" rx="2.5" fill="white" stroke={INK} strokeWidth="3" />
+      <path
+        d="M14 29 L19 17 a4 4 0 0 1 3.7 -2.5 H41.3 a4 4 0 0 1 3.7 2.5 L50 29"
+        fill={PINK_PALE}
+        stroke={INK}
+        strokeWidth="3.2"
+        strokeLinejoin="round"
+      />
+      <rect x="10" y="48" width="9" height="10" rx="2.5" fill={INK} />
+      <rect x="45" y="48" width="9" height="10" rx="2.5" fill={INK} />
+      <rect x="5" y="28" width="54" height="24" rx="7" fill={PINK} stroke={INK} strokeWidth="3.2" strokeLinejoin="round" />
+      <circle cx="14.5" cy="38.5" r="4" fill="white" stroke={INK} strokeWidth="2.6" />
+      <circle cx="49.5" cy="38.5" r="4" fill="white" stroke={INK} strokeWidth="2.6" />
+      <g fill="white" transform="translate(32 40.5) scale(1.05)">
+        <ellipse cx="0" cy="3" rx="4.2" ry="3.6" />
+        <ellipse cx="-4.6" cy="-2.2" rx="1.6" ry="2" />
+        <ellipse cx="-1.6" cy="-4.8" rx="1.5" ry="1.9" />
+        <ellipse cx="1.6" cy="-4.8" rx="1.5" ry="1.9" />
+        <ellipse cx="4.6" cy="-2.2" rx="1.6" ry="2" />
+      </g>
+    </svg>
+  );
+}
+
+/** แก้วกาแฟมีอุ้งเท้า — ทางลัดคาเฟ่และเพ็ทช็อป */
 export function QuickCupIcon({ className }: SvgProps) {
   return (
     <svg viewBox="0 0 64 64" className={className} aria-hidden>

@@ -61,6 +61,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { ProfileDialog } from "@/components/profile-dialog";
 import { BranchSwitcher } from "@/components/branch-switcher";
+import { MULTI_BRANCH_ENABLED } from "@/lib/branch-flag";
 import { isAdminLikeRole, isManagerRole } from "@/lib/roles";
 
 type NavItem = {
@@ -69,6 +70,8 @@ type NavItem = {
   icon: LucideIcon;
   adminOnly?: boolean;
   managerOnly?: boolean;
+  /** แสดงเฉพาะเมื่อเปิดระบบหลายสาขา (MULTI_BRANCH_ENABLED) */
+  multiBranchOnly?: boolean;
   hiddenForGroomer?: boolean;
   /** เส้นทางอื่นที่ถือว่าอยู่ในเมนูนี้ด้วย (ใช้ไฮไลต์ + กางกลุ่มอัตโนมัติ) */
   match?: string[];
@@ -176,7 +179,7 @@ function getNavEntries(t: Dictionary): NavEntry[][] {
           { href: "/settings/users", label: t.nav.users, icon: UserCog, adminOnly: true },
           { href: "/settings/shop-info", label: t.nav.shopInfo, icon: Store, adminOnly: true },
           { href: "/settings/holidays", label: t.nav.holidays, icon: CalendarOff, adminOnly: true },
-          { href: "/settings/branches", label: t.nav.branches, icon: Building2, managerOnly: true },
+          { href: "/settings/branches", label: t.nav.branches, icon: Building2, managerOnly: true, multiBranchOnly: true },
         ],
       },
     ],
@@ -199,6 +202,7 @@ function canSee(item: NavItem, role: Role) {
   return (
     (!item.adminOnly || isAdminLikeRole(role)) &&
     (!item.managerOnly || isManagerRole(role)) &&
+    (!item.multiBranchOnly || MULTI_BRANCH_ENABLED) &&
     (!item.hiddenForGroomer || role !== "GROOMER")
   );
 }
@@ -619,11 +623,13 @@ export function AppShell({
 
           <ShopPill name={shopName} canEdit={isAdminLikeRole(user.role)} />
 
-          <BranchSwitcher
-            branches={branchSwitcher.branches}
-            value={branchSwitcher.value}
-            lockedLabel={branchSwitcher.isManager ? null : branchSwitcher.lockedLabel}
-          />
+          {MULTI_BRANCH_ENABLED && (
+            <BranchSwitcher
+              branches={branchSwitcher.branches}
+              value={branchSwitcher.value}
+              lockedLabel={branchSwitcher.isManager ? null : branchSwitcher.lockedLabel}
+            />
+          )}
 
           <div className="flex-1" />
 

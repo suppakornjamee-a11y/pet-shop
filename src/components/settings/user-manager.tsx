@@ -37,6 +37,7 @@ import {
 } from "@/components/ui/table";
 import { SortableHead, useTableSort } from "@/components/ui/sortable-table";
 import { TablePagination, useTablePagination } from "@/components/ui/table-pagination";
+import { MULTI_BRANCH_ENABLED } from "@/lib/branch-flag";
 
 type User = {
   id: string;
@@ -63,6 +64,8 @@ export function UserManager({
   branches: { id: string; code: string; name: string; nameEn: string }[];
 }) {
   const { t, locale } = useI18n();
+  // คอลัมน์/ช่องเลือกสาขา แสดงเฉพาะตอนเปิดระบบหลายสาขา (ปิดอยู่: ผู้ใช้ใหม่เป็นของสาขาแรกโดยอัตโนมัติ)
+  const showBranch = isManager && MULTI_BRANCH_ENABLED;
   const confirm = useConfirm();
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -186,7 +189,7 @@ export function UserManager({
                 <SortableHead sortKey="role" sort={sort}>
                   {t.settings.users.roleLabel}
                 </SortableHead>
-                {isManager && (
+                {showBranch && (
                   <TableHead className="px-4 font-medium text-muted-foreground">
                     {t.settings.users.branchLabel}
                   </TableHead>
@@ -238,7 +241,7 @@ export function UserManager({
                           ? t.settings.users.roleGroomer
                           : t.settings.users.roleStaff}
                   </TableCell>
-                  {isManager && (
+                  {showBranch && (
                     <TableCell className="px-4 py-3 text-muted-foreground">
                       {u.role === "MANAGER"
                         ? t.branch.allBranches
@@ -343,7 +346,7 @@ export function UserManager({
                 </SelectContent>
               </Select>
             </div>
-            {isManager && form.role !== "MANAGER" && (
+            {showBranch && form.role !== "MANAGER" && (
               <div className="space-y-2">
                 <Label>{t.settings.users.branchLabel}</Label>
                 <Select

@@ -1,4 +1,5 @@
 import { Badge } from "@/components/ui/badge";
+import { MULTI_BRANCH_ENABLED } from "@/lib/branch-flag";
 import { cn } from "@/lib/utils";
 
 export function BranchBadge({
@@ -8,7 +9,8 @@ export function BranchBadge({
   label: string;
   className?: string;
 }) {
-  if (!label) return null;
+  // ปิดระบบหลายสาขาอยู่ — ไม่แสดงป้ายสาขา
+  if (!MULTI_BRANCH_ENABLED || !label) return null;
   return (
     <Badge
       variant="outline"

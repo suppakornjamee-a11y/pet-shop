@@ -162,7 +162,7 @@ export function BoardingCalendar(p: Props) {
     "flex h-8 w-8 items-center justify-center rounded-full text-[#e13b83] transition-colors hover:bg-pink-50 dark:text-pink-300 dark:hover:bg-pink-500/15";
 
   return (
-    <div className="relative mx-auto max-w-[1400px]">
+    <div className="relative mx-auto max-w-[1800px]">
       {/* ลายตกแต่งชมพูจาง ๆ ด้านบน (ไม่รับคลิก) */}
       <div aria-hidden className="pointer-events-none absolute -top-3 right-4 hidden h-16 w-72 select-none lg:block">
         <PawPrint className="absolute top-1 right-6 h-8 w-8 rotate-12 text-primary/15" />

@@ -148,7 +148,7 @@ export async function ServiceHistoryList({
   });
 
   return (
-    <div className="relative mx-auto max-w-[1400px]">
+    <div className="relative mx-auto max-w-[1800px]">
       {/* ลายอุ้งเท้าชมพูจาง ๆ ด้านบน (ไม่รับคลิก) */}
       <div aria-hidden className="pointer-events-none absolute -top-3 right-48 hidden h-16 w-72 select-none lg:block">
         <PawPrint className="absolute top-0 right-10 h-8 w-8 rotate-12 text-primary/15" />

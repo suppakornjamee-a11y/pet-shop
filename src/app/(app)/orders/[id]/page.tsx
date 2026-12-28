@@ -20,6 +20,7 @@ import { normalizeBoardingOptions } from "@/lib/boarding-pricing";
 import { requireUser } from "@/lib/auth-helpers";
 import { branchDisplayName, canMutateBranchRecord } from "@/lib/branch";
 import { BranchBadge } from "@/components/branch-badge";
+import { MULTI_BRANCH_ENABLED } from "@/lib/branch-flag";
 import { formatBaht, formatDate, formatDateTime } from "@/lib/format";
 import { roomUnitDisplayName } from "@/lib/room-label";
 import { getOrderKind, getMyGroomerPhase, getStatusBadgeInfo, isBeforeServiceDay } from "@/lib/order-kind";
@@ -353,9 +354,21 @@ export default async function OrderDetailPage(props: PageProps<"/orders/[id]">) 
   const exportGrand = order.total + extraChargesTotal;
   const exportRemaining = Math.max(0, exportGrand - verifiedSum);
   const exportPayment: OrderExportData["payment"] = [];
-  if (order.depositAmount > 0) exportPayment.push({ label: locale === "en" ? "Deposit" : "มัดจำ", value: formatBaht(order.depositAmount) });
+  // มัดจำที่ชำระและยืนยันแล้วครบพอดี → รวมเป็นบรรทัดเดียว "มัดจำ (ชำระแล้ว)" ไม่ต้องมีบรรทัด "ชำระแล้ว" ซ้ำ
+  // ถ้ายอดที่ยืนยันแล้วไม่เท่ามัดจำ (ไม่มีมัดจำ / จ่ายเกิน / ยังจ่ายไม่ครบ) ยังต้องแสดงบรรทัดยอดชำระเดิมไว้
+  const depositSettled = order.depositAmount > 0 && verifiedSum === order.depositAmount;
+  if (order.depositAmount > 0) {
+    const depositLabel = locale === "en" ? "Deposit" : "มัดจำ";
+    const paidSuffix = locale === "en" ? " (paid)" : " (ชำระแล้ว)";
+    exportPayment.push({
+      label: depositLabel + (depositSettled ? paidSuffix : ""),
+      value: formatBaht(order.depositAmount),
+    });
+  }
   if (order.payments.length > 0 || verifiedSum > 0) {
-    exportPayment.push({ label: locale === "en" ? "Paid (verified)" : "ชำระแล้ว (ยืนยันแล้ว)", value: formatBaht(verifiedSum) });
+    if (!depositSettled) {
+      exportPayment.push({ label: locale === "en" ? "Paid (verified)" : "ชำระแล้ว (ยืนยันแล้ว)", value: formatBaht(verifiedSum) });
+    }
     exportPayment.push({ label: locale === "en" ? "Remaining" : "คงเหลือ", value: formatBaht(exportRemaining) });
   }
   const exportData: OrderExportData = {
@@ -395,14 +408,17 @@ export default async function OrderDetailPage(props: PageProps<"/orders/[id]">) 
 
   return (
     <div className="mx-auto max-w-5xl">
-      {!canMutateOrder && (
+      {/* ข้อความ/ป้ายสาขา แสดงเฉพาะตอนเปิดระบบหลายสาขา */}
+      {MULTI_BRANCH_ENABLED && !canMutateOrder && (
         <div className="mb-4 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300">
           {t.branch.viewOnlyOtherBranch}
         </div>
       )}
-      <div className="mb-3">
-        <BranchBadge label={branchDisplayName(order.branch, locale)} />
-      </div>
+      {MULTI_BRANCH_ENABLED && (
+        <div className="mb-3">
+          <BranchBadge label={branchDisplayName(order.branch, locale)} />
+        </div>
+      )}
       <PageHeader
         title={order.code}
         description={t.orders.detailCreatedAt(formatDateTime(order.createdAt, locale))}

@@ -60,7 +60,7 @@ export default async function CalendarOtherPage(props: PageProps<"/calendar-othe
   ];
 
   return (
-    <div className="mx-auto max-w-[1400px] space-y-5">
+    <div className="mx-auto max-w-[1800px] space-y-5">
       <BranchPageFilter scope={scope} />
       <div><ServiceHistoryTabs kind="OTHER" active="booking" /></div>
 

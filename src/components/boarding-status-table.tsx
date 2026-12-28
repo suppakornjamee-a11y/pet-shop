@@ -3,14 +3,12 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
-  Bath,
   ChevronLeft,
   ChevronRight,
   Download,
   Eye,
   House,
   ReceiptText,
-  Scissors,
   Search,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -107,6 +105,7 @@ export function BoardingStatusTable({
     colCode: en ? "Booking No." : "เลขที่จอง",
     colCustomer: en ? "Customer" : "ชื่อลูกค้า",
     colService: en ? "Service" : "บริการ",
+    catBoarding: en ? "Boarding service" : "บริการที่พัก",
     colCheckIn: en ? "Check-in" : "วันที่เข้าพัก",
     colCheckOut: en ? "Check-out" : "วันที่สิ้นสุด",
     colStatus: en ? "Status" : "สถานะ",
@@ -168,7 +167,8 @@ export function BoardingStatusTable({
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  const headClass = "h-11 px-4 text-sm font-semibold text-foreground first:rounded-l-2xl last:rounded-r-2xl";
+  const headClass =
+    "h-11 bg-[#fff3f7] px-4 text-sm font-semibold text-foreground first:rounded-l-2xl last:rounded-r-2xl dark:bg-muted/50";
 
   return (
     <>
@@ -204,10 +204,11 @@ export function BoardingStatusTable({
         </div>
       </div>
 
-      <div className="overflow-x-auto px-3 pt-4 sm:px-4">
-        <Table>
-          <TableHeader className="[&_tr]:border-b-0">
-            <TableRow className="bg-[#fff3f7] hover:bg-[#fff3f7] dark:bg-muted/50 dark:hover:bg-muted/50">
+      <div className="px-3 pt-4 sm:px-4">
+        {/* เลื่อนข้อมูลในกรอบตาราง หัวคอลัมน์ล็อกค้างไว้ด้านบน */}
+        <Table containerClassName="max-h-[65vh] overflow-y-auto">
+          <TableHeader className="sticky top-0 z-10 bg-white dark:bg-card [&_tr]:border-b-0">
+            <TableRow className="hover:bg-transparent">
               <TableHead className={headClass}>{L.colCode}</TableHead>
               <TableHead className={headClass}>{L.colCustomer}</TableHead>
               <TableHead className={headClass}>{L.colService}</TableHead>
@@ -253,22 +254,11 @@ export function BoardingStatusTable({
                       </div>
                     </TableCell>
                     <TableCell className="px-4 py-2.5">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className={cn(servicePill, "bg-violet-50 text-violet-700 dark:bg-violet-950 dark:text-violet-300")}>
-                          <House className="h-3.5 w-3.5 text-violet-500" aria-hidden />
-                          {r.roomLabel}
-                        </span>
-                        {(r.hasBath || r.hasGrooming) && (
-                          <span className={cn(servicePill, "bg-sky-50 text-sky-700 dark:bg-sky-950 dark:text-sky-300")}>
-                            {r.hasBath ? (
-                              <Bath className="h-3.5 w-3.5 text-sky-500" aria-hidden />
-                            ) : (
-                              <Scissors className="h-3.5 w-3.5 text-sky-500" aria-hidden />
-                            )}
-                            {r.hasBath && r.hasGrooming ? L.bathGrooming : r.hasBath ? L.bath : L.grooming}
-                          </span>
-                        )}
-                      </div>
+                      {/* ชิปเดียว "บริการที่พัก" — ชื่อห้องและอาบน้ำ/ตัดขนที่พ่วงมาดูได้ในรายละเอียดออเดอร์ */}
+                      <span className={cn(servicePill, "bg-violet-50 text-violet-700 dark:bg-violet-950 dark:text-violet-300")}>
+                        <House className="h-3.5 w-3.5 text-violet-500" aria-hidden />
+                        {L.catBoarding}
+                      </span>
                     </TableCell>
                     <TableCell className="px-4 py-2.5 text-center whitespace-nowrap tabular-nums">{r.checkIn}</TableCell>
                     <TableCell className="px-4 py-2.5 text-center whitespace-nowrap tabular-nums">{r.checkOut}</TableCell>

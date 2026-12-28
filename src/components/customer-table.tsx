@@ -70,7 +70,7 @@ function PinkSortableHead({
   return (
     <TableHead
       className={cn(
-        "h-11 px-4 text-left text-sm font-semibold text-foreground first:rounded-l-2xl last:rounded-r-2xl",
+        "h-11 bg-[#fff3f7] px-4 text-left text-sm font-semibold text-foreground first:rounded-l-2xl last:rounded-r-2xl dark:bg-muted/50",
         className
       )}
     >
@@ -151,7 +151,6 @@ export function CustomerTable({
             <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder={t.customers.searchPlaceholder}
               aria-label={t.customers.searchPlaceholder}
               className="h-10 rounded-full border-pink-200/80 bg-white pr-4 pl-11 shadow-none dark:border-border dark:bg-background"
             />
@@ -198,10 +197,11 @@ export function CustomerTable({
         </div>
       </div>
 
-      <div className="overflow-x-auto px-3 pt-4 sm:px-4">
-        <Table>
-          <TableHeader className="[&_tr]:border-b-0">
-            <TableRow className="bg-[#fff3f7] hover:bg-[#fff3f7] dark:bg-muted/50 dark:hover:bg-muted/50">
+      <div className="px-3 pt-4 sm:px-4">
+        {/* เลื่อนข้อมูลในกรอบตาราง หัวคอลัมน์ล็อกค้างไว้ด้านบน */}
+        <Table containerClassName="max-h-[65vh] overflow-y-auto">
+          <TableHeader className="sticky top-0 z-10 bg-white dark:bg-card [&_tr]:border-b-0">
+            <TableRow className="hover:bg-transparent">
               <PinkSortableHead sortKey="name" sort={sort}>
                 {t.customers.columnCustomer}
               </PinkSortableHead>
@@ -217,7 +217,7 @@ export function CustomerTable({
               <PinkSortableHead sortKey="lastVisitAt" sort={sort} className="text-center">
                 {t.customers.columnLastVisit}
               </PinkSortableHead>
-              <TableHead className="h-11 rounded-r-2xl px-4 text-center text-sm font-semibold text-foreground">
+              <TableHead className="h-11 rounded-r-2xl bg-[#fff3f7] px-4 text-center text-sm font-semibold text-foreground dark:bg-muted/50">
                 {t.customers.columnDetail}
               </TableHead>
             </TableRow>

@@ -73,7 +73,7 @@ export default async function CalendarPage(props: PageProps<"/calendar">) {
   ];
 
   return (
-    <div className="mx-auto max-w-[1400px] space-y-5">
+    <div className="mx-auto max-w-[1800px] space-y-5">
       <BranchPageFilter scope={scope} />
       <div><ServiceHistoryTabs kind="BATH" active="booking" /></div>
 

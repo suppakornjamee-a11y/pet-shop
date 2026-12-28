@@ -1,8 +1,9 @@
 import { BranchFilter } from "@/components/branch-filter";
 import type { BranchScope } from "@/lib/branch";
+import { MULTI_BRANCH_ENABLED } from "@/lib/branch-flag";
 
 export function BranchPageFilter({ scope }: { scope: BranchScope }) {
-  if (!scope.isManager) return null;
+  if (!MULTI_BRANCH_ENABLED || !scope.isManager) return null;
   return (
     <div className="mb-4 flex justify-end">
       <BranchFilter

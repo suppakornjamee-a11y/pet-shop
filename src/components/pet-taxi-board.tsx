@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
+  AlertCircle,
   Cake,
   CalendarCheck,
   CalendarDays,  Cat,
@@ -231,6 +232,9 @@ export function PetTaxiBoard({
     return map;
   }, [allReminders]);
   const holidayByDay = React.useMemo(() => new Map(holidays.map((h) => [h.date, h.title])), [holidays]);
+  const isDone = (r: PetTaxiReminderItem) => doneOverride[r.id] ?? r.done;
+  /** คิวของวันที่ผ่านมาแล้วแต่ยังไม่ได้ปรับสถานะ (ยังไม่ได้ทำเครื่องหมายว่าเรียกรถแล้ว) */
+  const overdueOf = (date: string) => (date < today ? (byDay.get(date) ?? []).filter((r) => !isDone(r)) : []);
   const detail = detailId
     ? allReminders.find((r) => r.id === detailId) ?? (justSaved?.id === detailId ? justSaved : null)
     : null;
@@ -264,6 +268,8 @@ export function PetTaxiBoard({
     });
   }
   function openEdit(r: PetTaxiReminderItem) {
+    // นัดของวันที่ผ่านมาแล้วแก้ไขไม่ได้
+    if (r.date < today) return;
     setDetailId(null);
     setBooking({
       mode: "edit",
@@ -349,8 +355,13 @@ export function PetTaxiBoard({
   const gridDays = Array.from({ length: totalCells }, (_, i) => addDaysThai(gridStart, i));
   const dayReminders = byDay.get(selectedDate) ?? [];
   const selectedHoliday = holidayByDay.get(selectedDate);
+  // badge เล็กใต้เลขวันที่ (วันหยุด / คิวค้างสถานะ)
+  const dayBadge = "mt-0.5 inline-flex items-center gap-0.5 whitespace-nowrap rounded-full px-1.5 py-0.5 text-[11px] font-semibold leading-[1.35]";
+  const overduePill =
+    "bg-red-100 text-red-700 ring-1 ring-red-200 dark:bg-red-500/20 dark:text-red-300 dark:ring-red-400/30";
+  const holidayPill = "bg-slate-100 text-slate-500 ring-1 ring-slate-200 dark:bg-slate-700 dark:text-slate-300 dark:ring-slate-600";
   return (
-    <div className="mx-auto max-w-[1400px] space-y-5">
+    <div className="mx-auto max-w-[1800px] space-y-5">
       {/* ---------- Header ---------- */}
       <div className="pt-1">
         <h1 className="text-3xl font-bold tracking-tight">{p.title}</h1>
@@ -390,16 +401,19 @@ export function PetTaxiBoard({
                 const isSelected = dateStr === selectedDate;
                 const isToday = dateStr === today;
                 const d = Number(dateStr.slice(8, 10));
-                const dot = isHoliday && list.length === 0
-                  ? "bg-slate-300 dark:bg-slate-500"
-                  : list.length > 0
-                    ? "bg-[#E0457B]"
-                    : null;
+                const overdueCount = overdueOf(dateStr).length;
+                const tip =
+                  [
+                    isHoliday ? p.holidayClosed(holidayByDay.get(dateStr)!) : null,
+                    overdueCount > 0 ? p.overdueTitle(overdueCount) : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ") || undefined;
                 return (
                   <div key={dateStr} className="flex justify-center py-1">
                     <Link
                       href={href(dateStr, "month", inMonth ? monthStr : dateStr.slice(0, 7))}
-                      title={isHoliday ? p.holidayClosed(holidayByDay.get(dateStr)!) : undefined}
+                      title={tip}
                       className={cn(
                         "flex h-14 w-14 flex-col items-center justify-center rounded-2xl text-base font-medium transition-colors sm:h-16 sm:w-16",
                         isSelected
@@ -410,13 +424,27 @@ export function PetTaxiBoard({
                       )}
                     >
                       <span>{d}</span>
-                      {(dot || (isSelected && list.length > 0)) && (
+                      {overdueCount > 0 ? (
                         <span
                           className={cn(
-                            "mt-1 h-1.5 w-1.5 rounded-full",
-                            isSelected ? "bg-white" : dot ?? "bg-transparent"
+                            dayBadge,
+                            isSelected ? "bg-white text-red-600" : overduePill
                           )}
-                        />
+                        >
+                          <AlertCircle className="h-3 w-3" aria-hidden />
+                          {p.overdueBadge(overdueCount)}
+                        </span>
+                      ) : isHoliday ? (
+                        <span className={cn(dayBadge, isSelected ? "bg-white/25 text-white" : holidayPill)}>
+                          {p.holidayBadge}
+                          {list.length > 0 && (
+                            <span className={cn("h-1 w-1 rounded-full", isSelected ? "bg-white" : "bg-[#E0457B]")} />
+                          )}
+                        </span>
+                      ) : (
+                        list.length > 0 && (
+                          <span className={cn("mt-1 h-1.5 w-1.5 rounded-full", isSelected ? "bg-white" : "bg-[#E0457B]")} />
+                        )
                       )}
                     </Link>
                   </div>
@@ -429,6 +457,7 @@ export function PetTaxiBoard({
                 const list = byDay.get(dateStr) ?? [];
                 const isSelected = dateStr === selectedDate;
                 const isHoliday = holidayByDay.has(dateStr);
+                const weekOverdue = overdueOf(dateStr).length;
                 return (
                   <div
                     key={dateStr}
@@ -452,8 +481,14 @@ export function PetTaxiBoard({
                         {Number(dateStr.slice(8, 10))}
                       </span>
                       {isHoliday && (
-                        <span className="mt-0.5 max-w-full truncate text-[10px] text-slate-400">
-                          {holidayByDay.get(dateStr)}
+                        <span title={p.holidayClosed(holidayByDay.get(dateStr)!)} className={cn(dayBadge, holidayPill)}>
+                          {p.holidayBadge}
+                        </span>
+                      )}
+                      {weekOverdue > 0 && (
+                        <span title={p.overdueTitle(weekOverdue)} className={cn(dayBadge, overduePill)}>
+                          <AlertCircle className="h-3 w-3" aria-hidden />
+                          {p.overdueBadge(weekOverdue)}
                         </span>
                       )}
                     </Link>
@@ -467,7 +502,9 @@ export function PetTaxiBoard({
                             className={cn(
                               "rounded-lg px-1.5 py-1 text-[11px] leading-tight",
                               rs.length > 0
-                                ? "bg-[#FDE7EF] text-[#C2346A] dark:bg-primary/15 dark:text-primary"
+                                ? isPast && rs.some((r) => !isDone(r))
+                                  ? "bg-red-50 text-red-700 ring-1 ring-red-200 dark:bg-red-500/15 dark:text-red-300 dark:ring-red-400/30"
+                                  : "bg-[#FDE7EF] text-[#C2346A] dark:bg-primary/15 dark:text-primary"
                                 : isPast
                                   ? "border border-dashed border-slate-200 text-muted-foreground/40 dark:border-border/60"
                                   : "border border-dashed border-[#F6DCE6] text-muted-foreground dark:border-border"
@@ -508,7 +545,11 @@ export function PetTaxiBoard({
                                 className="mt-0.5 flex w-full items-center gap-1 rounded-md bg-white/70 px-1 py-0.5 text-left transition-colors hover:bg-white dark:bg-card/60 dark:hover:bg-card"
                               >
                                 <span className="block truncate">{reminderPetLabel(r, th)}</span>
-                                {(doneOverride[r.id] ?? r.done) && <Check className="h-3 w-3 shrink-0 text-emerald-500" />}
+                                {isDone(r) ? (
+                                  <Check className="h-3 w-3 shrink-0 text-emerald-500" />
+                                ) : isPast ? (
+                                  <AlertCircle className="h-3 w-3 shrink-0 text-red-500" aria-hidden />
+                                ) : null}
                               </button>
                             ))}
                           </div>
@@ -554,7 +595,7 @@ export function PetTaxiBoard({
                 <p className="text-xs text-muted-foreground">{p.selectedDate}</p>
                 <p className="text-lg font-bold">{fmtFullDate(selectedDate)}</p>
                 {selectedHoliday && (
-                  <p className="text-xs text-slate-400">{p.holidayClosed(selectedHoliday)}</p>
+                  <span className={cn(dayBadge, holidayPill, "mt-1 px-2 text-xs")}>{p.holidayClosed(selectedHoliday)}</span>
                 )}
               </div>
             </div>
@@ -600,10 +641,23 @@ export function PetTaxiBoard({
                             key={r.id}
                             type="button"
                             onClick={() => setDetailId(r.id)}
-                            className="inline-flex max-w-full cursor-pointer items-center gap-1 rounded-full bg-[#FDE7EF] px-2.5 py-1 text-xs font-medium text-[#C2346A] transition-colors hover:bg-[#F9D3E1] dark:bg-primary/15 dark:text-primary dark:hover:bg-primary/25"
+                            title={selectedDate < today && !isDone(r) ? p.overdueTitle(1) : undefined}
+                            className={cn(
+                              "inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium transition-colors",
+                              selectedDate < today && !isDone(r)
+                                ? "bg-red-50 pr-1 text-red-700 ring-1 ring-red-200 hover:bg-red-100 dark:bg-red-500/15 dark:text-red-300 dark:ring-red-400/30 dark:hover:bg-red-500/25"
+                                : "bg-[#FDE7EF] text-[#C2346A] hover:bg-[#F9D3E1] dark:bg-primary/15 dark:text-primary dark:hover:bg-primary/25"
+                            )}
                           >
                             <span className="truncate">{reminderPetLabel(r, th)}</span>
-                            {(doneOverride[r.id] ?? r.done) && <Check className="h-3.5 w-3.5 shrink-0 text-emerald-500" />}
+                            {isDone(r) ? (
+                              <Check className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
+                            ) : selectedDate < today ? (
+                              // ไอคอนในวงกลมแบบการ์ดแจ้งเตือน = ยังไม่ได้ปรับสถานะ
+                              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-red-100 text-red-600 dark:bg-red-500/25 dark:text-red-300">
+                                <AlertCircle className="h-3.5 w-3.5" aria-hidden />
+                              </span>
+                            ) : null}
                           </button>
                         ))}
                       </div>
@@ -745,8 +799,8 @@ function BookingDialog({
       setError(p.dateTimeRequired);
       return;
     }
-    // จองย้อนหลังไม่ได้ (แก้ไขนัดเก่าโดยคงวันเดิมไว้ได้)
-    if (date < today && !(state.mode === "edit" && date === state.date)) {
+    // จองหรือย้ายนัดไปวันที่ผ่านมาแล้วไม่ได้
+    if (date < today) {
       setError(p.pastDateNotAllowed);
       return;
     }
@@ -1034,7 +1088,7 @@ function BookingDialog({
                     <ThaiDatePicker
                       value={date}
                       onChange={changeDate}
-                      min={state.mode === "edit" && state.date < today ? state.date : today}
+                      min={today}
                       triggerContent={
                         <span className="flex h-11 w-full items-center gap-2.5 rounded-2xl border border-[#F0DCE5] bg-white px-3.5 text-[15px] text-[#2B2230] transition-colors hover:border-[#F0A5C6] dark:border-border dark:bg-card dark:text-foreground">
                           <CalendarDays className="h-[18px] w-[18px] shrink-0 text-[#8A7A86] dark:text-muted-foreground" />
@@ -1160,6 +1214,8 @@ function DetailDialog({
   const p = t.petTaxi;
   const th = locale === "th";
   const isDone = done;
+  /** นัดของวันที่ผ่านมาแล้ว — แก้ไขไม่ได้ (ยังปรับสถานะจัดส่งได้) */
+  const isPast = item.date < today;
   const slot = slotOf(item.time);
   const timeText = slot ? slotLabel(slot) : item.time;
   const pets = reminderPets(item);
@@ -1373,15 +1429,19 @@ function DetailDialog({
               </span>
             </div>
             <span aria-hidden className="h-6 w-px shrink-0 bg-[#F3CFE0] dark:bg-border" />
-            <button
-              type="button"
-              onClick={onEdit}
-              className="inline-flex shrink-0 items-center gap-1 rounded-full px-1 py-1 font-medium text-[#2B2230] transition-colors hover:bg-[#FFEAF3] sm:px-1.5 dark:text-foreground dark:hover:bg-muted"
-            >
-              <Pencil className="h-4 w-4" />
-              {p.edit}
-            </button>
-            <span aria-hidden className="h-6 w-px shrink-0 bg-[#F3CFE0] dark:bg-border" />
+            {!isPast && (
+              <>
+                <button
+                  type="button"
+                  onClick={onEdit}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-full px-1 py-1 font-medium text-[#2B2230] transition-colors hover:bg-[#FFEAF3] sm:px-1.5 dark:text-foreground dark:hover:bg-muted"
+                >
+                  <Pencil className="h-4 w-4" />
+                  {p.edit}
+                </button>
+                <span aria-hidden className="h-6 w-px shrink-0 bg-[#F3CFE0] dark:bg-border" />
+              </>
+            )}
             <button
               type="button"
               onClick={onDelete}
