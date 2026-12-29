@@ -1,6 +1,5 @@
 "use client";
 import * as React from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
@@ -24,11 +23,12 @@ import {
   UserRound,
   X,} from "lucide-react";
 import { cn } from "@/lib/utils";
-import { addDaysThai } from "@/lib/slots";
+import type { RangeView } from "@/lib/calendar-range";
 import { useI18n } from "@/components/i18n-provider";
 import { useConfirm } from "@/components/confirm-provider";
 import { ThaiDatePicker } from "@/components/thai-date-picker";
-import { CalendarDateJumpPicker } from "@/components/calendar-date-jump-picker";
+import { CalendarRangeToolbar } from "@/components/calendar-range-toolbar";
+import { SlotGridTable, slotAddClass, slotChipClass, type SlotGridDay } from "@/components/slot-grid-table";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -189,17 +189,31 @@ type BookingState = {
   note: string;};
 
 export function PetTaxiBoard({
-  monthStr,
-  selectedDate,
   today,
   view,
+  start,
+  dateRange,
+  prevStart,
+  nextStart,
+  year,
+  month,
+  yearOptions,
+  monthsWithBookings,
+  rangeLabel,
   reminders,
   customers,
   holidays,}: {
-  monthStr: string;
-  selectedDate: string;
   today: string;
-  view: "month" | "week";
+  view: RangeView;
+  start: string;
+  dateRange: string[];
+  prevStart: string;
+  nextStart: string;
+  year: number;
+  month: number;
+  yearOptions: number[];
+  monthsWithBookings: number[];
+  rangeLabel: string;
   reminders: PetTaxiReminderItem[];
   customers: PetTaxiCustomerOption[];
   holidays: PetTaxiHoliday[];}) {
@@ -238,17 +252,11 @@ export function PetTaxiBoard({
   const detail = detailId
     ? allReminders.find((r) => r.id === detailId) ?? (justSaved?.id === detailId ? justSaved : null)
     : null;
-  const href = (date: string, v: "month" | "week" = view, month = date.slice(0, 7)) =>
-    `/calendar-pet-taxi?month=${month}&date=${date}&view=${v}`;
+  const href = (date: string) => `/calendar-pet-taxi?start=${date}&view=${view}`;
   const fmtFullDate = (d: string) =>
     new Intl.DateTimeFormat(intlLocale, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(
       new Date(`${d}T00:00:00Z`)
     );
-  const fmtShortDay = (d: string) =>
-    new Intl.DateTimeFormat(intlLocale, { weekday: "short", timeZone: "UTC" }).format(new Date(`${d}T00:00:00Z`));
-  function bookingsForSlot(date: string, slot: string) {
-    return (byDay.get(date) ?? []).filter((r) => slotOf(r.time) === slot);
-  }
   function openBooking(date: string, slot: string | null) {
     // จองย้อนหลังไม่ได้ — ถ้าเป็นวันที่ผ่านมาแล้ว ให้เปิดฟอร์มของวันนี้แทน
     if (date < today) date = today;
@@ -321,371 +329,159 @@ export function PetTaxiBoard({
       router.refresh();
     });
   }
-  // ---------- navigation ----------
-  const [my, mm] = monthStr.split("-").map(Number);
-  const prevMonthStr = (() => {
-    const d = new Date(Date.UTC(my, mm - 2, 1));
-    return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
-  })();
-  const nextMonthStr = (() => {
-    const d = new Date(Date.UTC(my, mm, 1));
-    return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
-  })();
-  function monthNavTarget(target: string) {
-    // ถ้าวันนี้/วันที่เลือกอยู่ในเดือนนั้น ให้เลือกวันนั้น ไม่งั้นเลือกวันที่ 1
-    if (selectedDate.slice(0, 7) === target) return selectedDate;
-    if (today.slice(0, 7) === target) return today;
-    return `${target}-01`;
-  }
-  const weekStart = addDaysThai(selectedDate, -weekdayOf(selectedDate));
-  const weekDays = Array.from({ length: 7 }, (_, i) => addDaysThai(weekStart, i));
-  const prevHref =
-    view === "month"
-      ? href(monthNavTarget(prevMonthStr), "month", prevMonthStr)
-      : href(addDaysThai(selectedDate, -7), "week");
-  const nextHref =
-    view === "month"
-      ? href(monthNavTarget(nextMonthStr), "month", nextMonthStr)
-      : href(addDaysThai(selectedDate, 7), "week");
-  // ---------- month grid ----------
-  const daysInMonth = new Date(Date.UTC(my, mm, 0)).getUTCDate();
-  const leading = new Date(Date.UTC(my, mm - 1, 1)).getUTCDay();
-  const gridStart = addDaysThai(`${monthStr}-01`, -leading);
-  const totalCells = Math.ceil((leading + daysInMonth) / 7) * 7;
-  const gridDays = Array.from({ length: totalCells }, (_, i) => addDaysThai(gridStart, i));
-  const dayReminders = byDay.get(selectedDate) ?? [];
-  const selectedHoliday = holidayByDay.get(selectedDate);
-  // badge เล็กใต้เลขวันที่ (วันหยุด / คิวค้างสถานะ)
-  const dayBadge = "mt-0.5 inline-flex items-center gap-0.5 whitespace-nowrap rounded-full px-1.5 py-0.5 text-[11px] font-semibold leading-[1.35]";
-  const overduePill =
-    "bg-red-100 text-red-700 ring-1 ring-red-200 dark:bg-red-500/20 dark:text-red-300 dark:ring-red-400/30";
-  const holidayPill = "bg-slate-100 text-slate-500 ring-1 ring-slate-200 dark:bg-slate-700 dark:text-slate-300 dark:ring-slate-600";
+
+  // ---------- ตาราง: แถว = ช่วงเวลา Pet Taxi (+ เวลานอกช่วงที่มีนัดอยู่จริง), คอลัมน์ = วันที่ ----------
+  const offSlotTimes = [
+    ...new Set(
+      dateRange.flatMap((d) => (byDay.get(d) ?? []).filter((r) => !slotOf(r.time)).map((r) => r.time))
+    ),
+  ];
+  const rows = [
+    ...PET_TAXI_SLOTS.map((s) => ({ key: s, label: slotLabel(s) })),
+    ...offSlotTimes.map((time) => ({ key: `at:${time}`, label: time })),
+  ].sort((a, b) => a.key.replace("at:", "").localeCompare(b.key.replace("at:", "")));
+  const dayBadge = "inline-flex items-center gap-0.5 whitespace-nowrap rounded-full px-1.5 text-[9px] font-semibold leading-[14px]";
+  const days: SlotGridDay[] = dateRange.map((d) => {
+    const dow = weekdayOf(d);
+    const holiday = holidayByDay.get(d);
+    const overdue = overdueOf(d).length;
+    const pets = (byDay.get(d) ?? []).flatMap((r) => reminderPets(r));
+    const dogs = pets.filter((x) => x.species === "DOG").length;
+    const cats = pets.filter((x) => x.species === "CAT").length;
+    return {
+      dateStr: d,
+      day: Number(d.slice(8, 10)),
+      weekday: t.common.weekdaysShort[dow],
+      isToday: d === today,
+      isWeekend: dow === 0 || dow === 6,
+      isHoliday: Boolean(holiday),
+      sub:
+        overdue > 0 ? (
+          <span title={p.overdueTitle(overdue)} className={cn(dayBadge, "bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-300")}>
+            <AlertCircle className="h-2.5 w-2.5" aria-hidden />
+            {p.overdueBadge(overdue)}
+          </span>
+        ) : holiday ? (
+          <span title={p.holidayClosed(holiday)} className={cn(dayBadge, "bg-slate-200/70 text-slate-600 dark:bg-slate-700 dark:text-slate-300")}>
+            {p.holidayBadge}
+          </span>
+        ) : (
+          <>
+            {dogs > 0 && (
+              <span className="inline-flex items-center gap-0.5">
+                <Dog className="h-2.5 w-2.5" /> {dogs}
+              </span>
+            )}
+            {cats > 0 && (
+              <span className="inline-flex items-center gap-0.5">
+                <Cat className="h-2.5 w-2.5" /> {cats}
+              </span>
+            )}
+          </>
+        ),
+    };
+  });
+  const chipTone = (r: PetTaxiReminderItem) =>
+    r.date < today && !isDone(r)
+      ? "border-red-200 bg-red-50 text-red-700 dark:border-red-400/30 dark:bg-red-500/15 dark:text-red-300"
+      : "border-[#F6C9DA] bg-[#FDE7EF] text-[#C2346A] dark:border-primary/30 dark:bg-primary/15 dark:text-primary";
+
   return (
-    <div className="mx-auto max-w-[1800px] space-y-5">
-      {/* ---------- Header ---------- */}
-      <div className="pt-1">
-        <h1 className="text-3xl font-bold tracking-tight">{p.title}</h1>
-      </div>
-      {/* ---------- Top control bar ---------- */}
-      <div className="grid grid-cols-1 items-center gap-5 lg:grid-cols-[1fr_380px]">
-        <div className="flex justify-end">
-          <CalendarDateJumpPicker value={selectedDate} basePath="/calendar-pet-taxi" view={view} />
-        </div>
-        <div className="flex justify-end">
-          <button
-            type="button"
-            onClick={() => openBooking(selectedDate, null)}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#E0457B] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#CC3A6E]"
-          >
-            <Plus className="h-4 w-4" />
-            {p.newBooking}
-          </button>
-        </div>
-      </div>
-      {/* ---------- Main layout ---------- */}
-      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[1fr_380px]">
-        {/* Calendar card */}
-        <div className="relative overflow-hidden rounded-3xl border border-[#F5DCE6] bg-white p-5 shadow-sm sm:p-6 dark:border-border dark:bg-card">
-          <PawDecor className="pointer-events-none absolute -right-2 bottom-8 h-20 w-20 text-[#FBE3EC] dark:text-primary/10" />
-          {view === "month" ? (
-            <div className="relative grid grid-cols-7 gap-y-2 text-center">
-              {t.common.weekdaysShort.map((w) => (
-                <div key={w} className="pb-3 text-sm font-semibold text-foreground/80">
-                  {w}
-                </div>
-              ))}
-              {gridDays.map((dateStr) => {
-                const inMonth = dateStr.slice(0, 7) === monthStr;
-                const list = byDay.get(dateStr) ?? [];
-                const isHoliday = holidayByDay.has(dateStr);
-                const isSelected = dateStr === selectedDate;
-                const isToday = dateStr === today;
-                const d = Number(dateStr.slice(8, 10));
-                const overdueCount = overdueOf(dateStr).length;
-                const tip =
-                  [
-                    isHoliday ? p.holidayClosed(holidayByDay.get(dateStr)!) : null,
-                    overdueCount > 0 ? p.overdueTitle(overdueCount) : null,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ") || undefined;
-                return (
-                  <div key={dateStr} className="flex justify-center py-1">
-                    <Link
-                      href={href(dateStr, "month", inMonth ? monthStr : dateStr.slice(0, 7))}
-                      title={tip}
-                      className={cn(
-                        "flex h-14 w-14 flex-col items-center justify-center rounded-2xl text-base font-medium transition-colors sm:h-16 sm:w-16",
-                        isSelected
-                          ? "bg-[#E0457B] font-bold text-white shadow-md shadow-[#E0457B]/25"
-                          : "hover:bg-[#FDE7EF] dark:hover:bg-muted",
-                        !isSelected && (!inMonth || dateStr < today) && "text-muted-foreground/40",
-                        !isSelected && isToday && "ring-1 ring-[#E0457B]/40"
-                      )}
-                    >
-                      <span>{d}</span>
-                      {overdueCount > 0 ? (
-                        <span
-                          className={cn(
-                            dayBadge,
-                            isSelected ? "bg-white text-red-600" : overduePill
-                          )}
-                        >
-                          <AlertCircle className="h-3 w-3" aria-hidden />
-                          {p.overdueBadge(overdueCount)}
-                        </span>
-                      ) : isHoliday ? (
-                        <span className={cn(dayBadge, isSelected ? "bg-white/25 text-white" : holidayPill)}>
-                          {p.holidayBadge}
-                          {list.length > 0 && (
-                            <span className={cn("h-1 w-1 rounded-full", isSelected ? "bg-white" : "bg-[#E0457B]")} />
-                          )}
-                        </span>
-                      ) : (
-                        list.length > 0 && (
-                          <span className={cn("mt-1 h-1.5 w-1.5 rounded-full", isSelected ? "bg-white" : "bg-[#E0457B]")} />
-                        )
-                      )}
-                    </Link>
-                  </div>
-                );
-              })}
-            </div>
-          ) : (
-            <div className="relative grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
-              {weekDays.map((dateStr) => {
-                const list = byDay.get(dateStr) ?? [];
-                const isSelected = dateStr === selectedDate;
-                const isHoliday = holidayByDay.has(dateStr);
-                const weekOverdue = overdueOf(dateStr).length;
-                return (
-                  <div
-                    key={dateStr}
-                    className={cn(
-                      "flex min-h-[260px] flex-col rounded-2xl border p-2",
-                      isSelected
-                        ? "border-[#E0457B] bg-[#FFF6F9] dark:bg-primary/10"
-                        : "border-[#F6DCE6] bg-white dark:border-border dark:bg-card"
-                    )}
-                  >
-                    <Link href={href(dateStr, "week")} className="mb-2 flex flex-col items-center rounded-xl py-1 hover:bg-[#FDE7EF] dark:hover:bg-muted">
-                      <span className="text-xs text-muted-foreground">{fmtShortDay(dateStr)}</span>
-                      <span
-                        className={cn(
-                          "mt-0.5 flex h-8 w-8 items-center justify-center rounded-full text-sm font-semibold",
-                          isSelected && "bg-[#E0457B] text-white",
-                          !isSelected && dateStr === today && "ring-1 ring-[#E0457B]/50",
-                          !isSelected && dateStr < today && "text-muted-foreground/40"
-                        )}
-                      >
-                        {Number(dateStr.slice(8, 10))}
-                      </span>
-                      {isHoliday && (
-                        <span title={p.holidayClosed(holidayByDay.get(dateStr)!)} className={cn(dayBadge, holidayPill)}>
-                          {p.holidayBadge}
-                        </span>
-                      )}
-                      {weekOverdue > 0 && (
-                        <span title={p.overdueTitle(weekOverdue)} className={cn(dayBadge, overduePill)}>
-                          <AlertCircle className="h-3 w-3" aria-hidden />
-                          {p.overdueBadge(weekOverdue)}
-                        </span>
-                      )}
-                    </Link>
-                    <div className="flex flex-1 flex-col gap-1">
-                      {PET_TAXI_SLOTS.map((s) => {
-                        const rs = bookingsForSlot(dateStr, s);
-                        const isPast = dateStr < today;
-                        return (
-                          <div
-                            key={s}
-                            className={cn(
-                              "rounded-lg px-1.5 py-1 text-[11px] leading-tight",
-                              rs.length > 0
-                                ? isPast && rs.some((r) => !isDone(r))
-                                  ? "bg-red-50 text-red-700 ring-1 ring-red-200 dark:bg-red-500/15 dark:text-red-300 dark:ring-red-400/30"
-                                  : "bg-[#FDE7EF] text-[#C2346A] dark:bg-primary/15 dark:text-primary"
-                                : isPast
-                                  ? "border border-dashed border-slate-200 text-muted-foreground/40 dark:border-border/60"
-                                  : "border border-dashed border-[#F6DCE6] text-muted-foreground dark:border-border"
-                            )}
-                          >
-                            <div className="flex items-center justify-between">
-                              {rs.length === 0 && !isPast ? (
-                                <button
-                                  type="button"
-                                  onClick={() => openBooking(dateStr, s)}
-                                  className="flex w-full items-center justify-between tabular-nums transition-colors hover:text-[#E0457B]"
-                                >
-                                  {s}
-                                  <Plus className="h-3 w-3" />
-                                </button>
-                              ) : (
-                                <>
-                                  <span className="font-semibold tabular-nums">{s}</span>
-                                  {!isPast && (
-                                    <button
-                                      type="button"
-                                      onClick={() => openBooking(dateStr, s)}
-                                      aria-label={p.book}
-                                      title={p.book}
-                                      className="flex h-4 w-4 items-center justify-center rounded-full text-[#C2346A] transition-colors hover:bg-white/70 dark:hover:bg-card"
-                                    >
-                                      <Plus className="h-3 w-3" />
-                                    </button>
-                                  )}
-                                </>
-                              )}
-                            </div>
-                            {rs.map((r) => (
-                              <button
-                                key={r.id}
-                                type="button"
-                                onClick={() => setDetailId(r.id)}
-                                className="mt-0.5 flex w-full items-center gap-1 rounded-md bg-white/70 px-1 py-0.5 text-left transition-colors hover:bg-white dark:bg-card/60 dark:hover:bg-card"
-                              >
-                                <span className="block truncate">{reminderPetLabel(r, th)}</span>
-                                {isDone(r) ? (
-                                  <Check className="h-3 w-3 shrink-0 text-emerald-500" />
-                                ) : isPast ? (
-                                  <AlertCircle className="h-3 w-3 shrink-0 text-red-500" aria-hidden />
-                                ) : null}
-                              </button>
-                            ))}
-                          </div>
-                        );
-                      })}
-                                            {list
-                        .filter((r) => !slotOf(r.time))
-                        .map((r) => (
-                          <button
-                            key={r.id}
-                            type="button"
-                            onClick={() => setDetailId(r.id)}
-                            className="rounded-lg bg-muted px-1.5 py-1 text-left text-[11px] leading-tight"
-                          >
-                            <span className="block font-semibold tabular-nums">{r.time}</span>
-                            <span className="block truncate">{reminderPetLabel(r, th)}</span>
-                          </button>
-                        ))}
-                    </div>
-                    <p className="mt-1.5 text-center text-[10px] text-muted-foreground">
-                      {p.queueCount(list.length)}
-                    </p>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-          {/* Legend */}
-          <div className="relative mt-5 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-muted-foreground">
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-full bg-[#E0457B]" />
-              {p.hasBooking}
-            </span>
+    <div className="relative mx-auto max-w-[1800px]">
+      <CalendarRangeToolbar
+        locale={locale}
+        basePath="/calendar-pet-taxi"
+        tabs={
+          <div className="flex flex-wrap items-center gap-4">
+            <h1 className="text-3xl font-bold tracking-tight">{p.title}</h1>
+            <button
+              type="button"
+              onClick={() => openBooking(start > today ? start : today, null)}
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#E0457B] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#CC3A6E]"
+            >
+              <Plus className="h-4 w-4" />
+              {p.newBooking}
+            </button>
           </div>
+        }
+        view={view}
+        start={start}
+        today={today}
+        year={year}
+        month={month}
+        yearOptions={yearOptions}
+        monthsWithBookings={monthsWithBookings}
+        prevStart={prevStart}
+        nextStart={nextStart}
+        rangeLabel={rangeLabel}
+      />
+
+      {/* คำอธิบายสัญลักษณ์ */}
+      <div className="mt-3 flex justify-end">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-full border border-[#F6C9DA] bg-[#FDE7EF]" />
+            {p.hasBooking}
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <Check className="h-3 w-3 text-emerald-500" />
+            {p.done}
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <AlertCircle className="h-3 w-3 text-red-500" />
+            {p.overdueLegend}
+          </span>
         </div>
-        {/* Right panel */}
-        <div className="space-y-3.5 rounded-3xl border border-[#F6DCE6] bg-[#FFF6F9] p-4 dark:border-border dark:bg-card/60">
-          {/* Selected date card */}
-          <div className="flex items-center justify-between gap-3 rounded-2xl bg-white p-4 shadow-xs dark:bg-card">
-            <div className="flex items-center gap-3">
-              <CalendarDays className="h-6 w-6 shrink-0 text-[#E0457B]" />
-              <div>
-                <p className="text-xs text-muted-foreground">{p.selectedDate}</p>
-                <p className="text-lg font-bold">{fmtFullDate(selectedDate)}</p>
-                {selectedHoliday && (
-                  <span className={cn(dayBadge, holidayPill, "mt-1 px-2 text-xs")}>{p.holidayClosed(selectedHoliday)}</span>
-                )}
-              </div>
-            </div>
-            <span className="shrink-0 rounded-full bg-[#FDE7EF] px-3 py-1 text-xs font-semibold text-[#E0457B] dark:bg-primary/15 dark:text-primary">
-              {p.queueCount(dayReminders.length)}
-            </span>
-          </div>
-          {/* Time slots card */}
-          <div className="rounded-2xl bg-white p-4 shadow-xs dark:bg-card">
-            <div className="mb-3 flex items-center gap-2">
-              <Clock className="h-5 w-5 text-foreground/70" />
-              <p className="font-semibold">{p.availableSlots}</p>
-            </div>
-            <div className="space-y-2">
-              {PET_TAXI_SLOTS.map((s) => {
-                const rs = bookingsForSlot(selectedDate, s);
+      </div>
+
+      <SlotGridTable
+        timeHeader={t.calendar.slotsTitle}
+        todayLabel={t.calendar.todayLabel}
+        monthMode={view === "month"}
+        days={days}
+        rows={rows}
+        renderCell={(d, rowKey) => {
+          const exact = rowKey.startsWith("at:") ? rowKey.slice(3) : null;
+          const list = (byDay.get(d.dateStr) ?? []).filter((r) =>
+            exact ? !slotOf(r.time) && r.time === exact : slotOf(r.time) === rowKey
+          );
+          return (
+            <>
+              {list.map((r) => {
+                const label = reminderPetLabel(r, th);
+                const overdue = r.date < today && !isDone(r);
                 return (
-                  <div key={s} className="rounded-2xl bg-[#FFF9FB] px-3.5 py-2.5 dark:bg-muted/40">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-medium tabular-nums">{slotLabel(s)}</span>
-                      {selectedDate < today ? (
-                        <button
-                          type="button"
-                          disabled
-                          className="cursor-not-allowed rounded-full border border-slate-200 bg-slate-100 px-5 py-1 text-xs font-semibold text-slate-400 dark:border-border dark:bg-muted dark:text-muted-foreground"
-                        >
-                          {p.book}
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => openBooking(selectedDate, s)}
-                          className="rounded-full border border-[#E0457B] bg-white px-5 py-1 text-xs font-semibold text-[#E0457B] transition-colors hover:bg-[#E0457B] hover:text-white dark:bg-transparent"
-                        >
-                          {p.book}
-                        </button>
-                      )}
-                    </div>
-                    {rs.length > 0 && (
-                      <div className="mt-2 flex flex-wrap gap-1.5">
-                        {rs.map((r) => (
-                          <button
-                            key={r.id}
-                            type="button"
-                            onClick={() => setDetailId(r.id)}
-                            title={selectedDate < today && !isDone(r) ? p.overdueTitle(1) : undefined}
-                            className={cn(
-                              "inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium transition-colors",
-                              selectedDate < today && !isDone(r)
-                                ? "bg-red-50 pr-1 text-red-700 ring-1 ring-red-200 hover:bg-red-100 dark:bg-red-500/15 dark:text-red-300 dark:ring-red-400/30 dark:hover:bg-red-500/25"
-                                : "bg-[#FDE7EF] text-[#C2346A] hover:bg-[#F9D3E1] dark:bg-primary/15 dark:text-primary dark:hover:bg-primary/25"
-                            )}
-                          >
-                            <span className="truncate">{reminderPetLabel(r, th)}</span>
-                            {isDone(r) ? (
-                              <Check className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
-                            ) : selectedDate < today ? (
-                              // ไอคอนในวงกลมแบบการ์ดแจ้งเตือน = ยังไม่ได้ปรับสถานะ
-                              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-red-100 text-red-600 dark:bg-red-500/25 dark:text-red-300">
-                                <AlertCircle className="h-3.5 w-3.5" aria-hidden />
-                              </span>
-                            ) : null}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-                            {dayReminders
-                .filter((r) => !slotOf(r.time))
-                .map((r) => (
                   <button
                     key={r.id}
                     type="button"
                     onClick={() => setDetailId(r.id)}
-                    className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-2xl bg-[#FFF9FB] px-3.5 py-2.5 text-left dark:bg-muted/40"
+                    title={overdue ? `${label} · ${p.overdueTitle(1)}` : label}
+                    className={cn(slotChipClass, "cursor-pointer", chipTone(r))}
                   >
-                    <span className="flex min-w-0 items-center gap-2">
-                      <span className="text-sm tabular-nums text-muted-foreground">{r.time}</span>
-                      <span className="truncate rounded-full bg-[#FDE7EF] px-2 py-0.5 text-xs font-medium text-[#C2346A] dark:bg-primary/15 dark:text-primary">
-                        {reminderPetLabel(r, th)}
-                      </span>
-                    </span>
+                    <span className="truncate font-bold">{label}</span>
+                    {isDone(r) ? (
+                      <Check className="ml-auto h-3 w-3 shrink-0 text-emerald-500" />
+                    ) : overdue ? (
+                      <AlertCircle className="ml-auto h-3 w-3 shrink-0 text-red-500" aria-hidden />
+                    ) : null}
                   </button>
-                ))}
-            </div>
-          </div>
-        </div>
-      </div>
+                );
+              })}
+              {!exact && d.dateStr >= today && (
+                <button
+                  type="button"
+                  onClick={() => openBooking(d.dateStr, rowKey)}
+                  aria-label={`${p.book} ${d.dateStr} ${slotLabel(rowKey)}`}
+                  className={slotAddClass}
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </>
+          );
+        }}
+      />
+
       {/* ---------- Booking popup ---------- */}
       {booking && (
         <BookingDialog
@@ -699,8 +495,9 @@ export function PetTaxiBoard({
             setDetailId(saved.id);
             if (mode === "create") toast.success(p.savedBooking);
             startTransition(() => {
-              if (saved.date !== selectedDate) {
-                router.push(href(saved.date, view));
+              // วันที่จองอยู่นอกช่วงที่กำลังดู — เลื่อนตารางไปช่วงที่มีวันนั้น
+              if (!dateRange.includes(saved.date)) {
+                router.push(href(saved.date));
               }
               router.refresh();
             });

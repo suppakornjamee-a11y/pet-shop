@@ -961,6 +961,7 @@ const en: Dictionary = {
     holidayBadge: "Holiday",
     overdueBadge: (n: number) => `${n} pending`,
     overdueTitle: (n: number) => `${n} booking${n === 1 ? "" : "s"} not yet updated`,
+    overdueLegend: "Not yet updated",
     bookingTitle: "Booking Details",
     bookingSubtitle: "Book pet pickup & drop-off",
     petBookingCard: "Pet booking",

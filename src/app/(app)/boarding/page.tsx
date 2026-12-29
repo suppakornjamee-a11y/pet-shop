@@ -1,36 +1,23 @@
 import { prisma } from "@/lib/prisma";
+import { todayThaiStr, thaiDayRange } from "@/lib/slots";
 import {
-  todayThaiStr,
-  dateRangeThai,
-  addDaysThai,
-  thaiDayRange,
-  isValidDateStr,
-} from "@/lib/slots";
+  addMonthsFirst,
+  rangeLabel as buildRangeLabel,
+  resolveRange,
+  yearOptions as buildYearOptions,
+} from "@/lib/calendar-range";
 import { isSlotHolding } from "@/lib/booking";
 import { buildRoomGrid, countSpeciesByDate, type GridBooking, type GridSection } from "@/lib/room-grid";
 import { roomDimensionLabel, roomUnitDisplayName } from "@/lib/room-label";
 import { formatBaht } from "@/lib/format";
-import { BoardingCalendar, type BoardingView, type BoardingSection } from "@/components/boarding-calendar";
+import { BoardingCalendar, type BoardingSection } from "@/components/boarding-calendar";
 import { getDictionary } from "@/i18n/get-dictionary";
 import { getLocale } from "@/i18n/get-locale";
 import { requireStaffUser } from "@/lib/auth-helpers";
 import { branchWhere, getBranchScope, requestedBranchParam } from "@/lib/branch";
 import { BranchPageFilter } from "@/components/branch-page-filter";
 
-const WINDOW_DAYS = 14;
-
 const pad2 = (n: number) => String(n).padStart(2, "0");
-
-function daysInMonth(year: number, month: number): number {
-  return new Date(Date.UTC(year, month, 0)).getUTCDate();
-}
-
-/** เลื่อนไปวันที่ 1 ของเดือนที่ห่างจากเดือนของ dateStr ไป n เดือน */
-function addMonthsFirst(dateStr: string, n: number): string {
-  const [y, m] = dateStr.split("-").map(Number);
-  const d = new Date(Date.UTC(y, m - 1 + n, 1));
-  return d.toISOString().slice(0, 10);
-}
 
 /** ตัวอักษรห้องจากชื่อ เช่น "ห้อง A Size S คอกกระจก" → "A" ถ้าไม่เข้าแบบนี้ใช้ตัวอักษรแรกของชื่อ */
 function roomLetter(name: string): string {
@@ -45,18 +32,8 @@ export default async function BoardingPage(props: PageProps<"/boarding">) {
   const locale = await getLocale();
   const t = getDictionary(locale);
   const today = todayThaiStr();
-  const view: BoardingView = sp.view === "month" ? "month" : "14d";
-  let start = typeof sp.start === "string" && isValidDateStr(sp.start) ? sp.start : today;
-  // มุมมองทั้งเดือนเริ่มที่วันที่ 1 เสมอ
-  if (view === "month") start = `${start.slice(0, 8)}01`;
-
-  const [startYear, startMonth] = start.split("-").map(Number);
-  const dateRange =
-    view === "month"
-      ? dateRangeThai(start, daysInMonth(startYear, startMonth))
-      : dateRangeThai(start, WINDOW_DAYS);
-  const prevStart = view === "month" ? addMonthsFirst(start, -1) : addDaysThai(start, -WINDOW_DAYS);
-  const nextStart = view === "month" ? addMonthsFirst(start, 1) : addDaysThai(start, WINDOW_DAYS);
+  // มุมมอง 14 วัน / ทั้งเดือน (เริ่มวันที่ 1 เสมอ) — ตัวช่วยเดียวกับหน้าจองอาบน้ำ/บริการอื่นๆ/Pet Taxi
+  const { view, start, dateRange, prevStart, nextStart, year: startYear, month: startMonth } = resolveRange(sp, today);
 
   const rangeStart = thaiDayRange(dateRange[0]).start;
   const rangeEnd = thaiDayRange(dateRange[dateRange.length - 1]).end;
@@ -261,18 +238,8 @@ export default async function BoardingPage(props: PageProps<"/boarding">) {
     };
   });
 
-  const intlLocale = locale === "th" ? "th-TH" : "en-US";
-  const fmt = new Intl.DateTimeFormat(intlLocale, { dateStyle: "medium", timeZone: "UTC" });
-  const rangeLabel = `${fmt.format(new Date(`${dateRange[0]}T00:00:00Z`))} – ${fmt.format(
-    new Date(`${dateRange[dateRange.length - 1]}T00:00:00Z`)
-  )}`;
-
-  const todayYear = Number(today.slice(0, 4));
-  const yearOptions = Array.from({ length: 6 }, (_, i) => todayYear - 2 + i);
-  if (!yearOptions.includes(startYear)) {
-    yearOptions.push(startYear);
-    yearOptions.sort((a, b) => a - b);
-  }
+  const rangeLabel = buildRangeLabel(dateRange, locale);
+  const yearOptions = buildYearOptions(today, startYear);
 
   return (
     <>

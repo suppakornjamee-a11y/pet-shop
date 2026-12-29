@@ -976,6 +976,7 @@ const th = {
     holidayBadge: "วันหยุด",
     overdueBadge: (n: number) => `ค้าง ${n}`,
     overdueTitle: (n: number) => `มี ${n} คิวที่ยังไม่ได้ปรับสถานะ`,
+    overdueLegend: "ยังไม่ได้ปรับสถานะ",
     bookingTitle: "รายการจองคิว",
     bookingSubtitle: "จองคิวบริการรับ-ส่งสัตว์เลี้ยง",
     petBookingCard: "รายการจองน้อง",

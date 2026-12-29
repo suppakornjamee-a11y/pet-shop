@@ -1,5 +1,7 @@
 import { prisma } from "@/lib/prisma";
-import { toThaiDateStr, toThaiTimeStr, todayThaiStr, isValidDateStr, addDaysThai } from "@/lib/slots";
+import { toThaiDateStr, toThaiTimeStr, todayThaiStr, thaiDayRange } from "@/lib/slots";
+import { rangeLabel, resolveRange, yearOptions } from "@/lib/calendar-range";
+import { getLocale } from "@/i18n/get-locale";
 import { requireUser } from "@/lib/auth-helpers";
 import { branchWhere, getBranchScope, requestedBranchParam } from "@/lib/branch";
 import { BranchPageFilter } from "@/components/branch-page-filter";
@@ -12,34 +14,20 @@ import {
 
 /**
  * ปฏิทิน Pet Taxi — จองคิวบริการรับ-ส่งสัตว์เลี้ยง (เป็นแค่การเตือนนัด ไม่มีออเดอร์/การเงิน)
- * ปฏิทินรายเดือน/รายสัปดาห์ด้านซ้าย · ช่วงเวลาของวันที่เลือกด้านขวา · popup จอง และ popup รายละเอียดน้อง
+ * หน้าตาแบบหน้าจองที่พัก: ตารางช่วงเวลา × วันที่ (14 วัน / ทั้งเดือน) · popup จอง และ popup รายละเอียดน้อง
  */
 export default async function CalendarPetTaxiPage(props: PageProps<"/calendar-pet-taxi">) {
   await requireUser();
   const sp = await props.searchParams;
   const scope = await getBranchScope(requestedBranchParam(sp));
+  const locale = await getLocale();
   const today = todayThaiStr();
-  const selectedDate = typeof sp.date === "string" && isValidDateStr(sp.date) ? sp.date : today;
-  const monthStr =
-    typeof sp.month === "string" && /^\d{4}-\d{2}$/.test(sp.month) ? sp.month : selectedDate.slice(0, 7);
-  const view: "month" | "week" = sp.view === "week" ? "week" : "month";
+  // ?view=week / ?date= / ?month= ของลิงก์เดิมยังใช้ได้ (week → 14 วัน)
+  const { view, start, dateRange, prevStart, nextStart, year, month } = resolveRange(sp, today);
+  const rangeStart = thaiDayRange(dateRange[0]).start;
+  const rangeEnd = thaiDayRange(dateRange[dateRange.length - 1]).end;
 
-  // โหลดช่วงที่ครอบคลุมตารางเดือน (รวมวันของเดือนก่อน/ถัดไป) + สัปดาห์ของวันที่เลือก + วันที่เลือก
-  const [y, m] = monthStr.split("-").map(Number);
-  const firstOfMonth = `${monthStr}-01`;
-  const leading = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
-  const daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate();
-  const gridStart = addDaysThai(firstOfMonth, -leading);
-  const gridEnd = addDaysThai(gridStart, Math.ceil((leading + daysInMonth) / 7) * 7);
-  const weekStart = addDaysThai(selectedDate, -new Date(`${selectedDate}T00:00:00Z`).getUTCDay());
-  const weekEnd = addDaysThai(weekStart, 7);
-  const selEnd = addDaysThai(selectedDate, 1);
-  const rangeStartStr = [gridStart, weekStart, selectedDate].sort()[0];
-  const rangeEndStr = [gridEnd, weekEnd, selEnd].sort()[2];
-  const rangeStart = new Date(`${rangeStartStr}T00:00:00+07:00`);
-  const rangeEnd = new Date(`${rangeEndStr}T00:00:00+07:00`);
-
-  const [rows, customerRows, holidayRows] = await Promise.all([
+  const [rows, customerRows, holidayRows, yearRows] = await Promise.all([
     prisma.petTaxiReminder.findMany({
       where: { ...branchWhere(scope), scheduledAt: { gte: rangeStart, lt: rangeEnd } },
       orderBy: [{ scheduledAt: "asc" }, { createdAt: "asc" }],
@@ -87,7 +75,18 @@ export default async function CalendarPetTaxiPage(props: PageProps<"/calendar-pe
       where: { ...branchWhere(scope), date: { gte: rangeStart, lt: rangeEnd } },
       select: { date: true, title: true },
     }),
+    // เดือนที่มีนัดในปีที่เลือก (จุดใต้ชื่อเดือนในแถบเดือน)
+    prisma.petTaxiReminder.findMany({
+      where: {
+        ...branchWhere(scope),
+        scheduledAt: { gte: thaiDayRange(`${year}-01-01`).start, lt: thaiDayRange(`${year + 1}-01-01`).start },
+      },
+      select: { scheduledAt: true },
+    }),
   ]);
+  const monthsWithBookings = [...new Set(yearRows.map((r) => Number(toThaiDateStr(r.scheduledAt).slice(5, 7))))].sort(
+    (a, b) => a - b
+  );
 
   // สัตว์เลี้ยงทั้งหมดของแต่ละนัด (petIds) — แถวเก่าที่ยังไม่มี petIds ใช้ petId ตัวเดียว
   const rowPetIds = (r: (typeof rows)[number]) =>
@@ -158,10 +157,17 @@ export default async function CalendarPetTaxiPage(props: PageProps<"/calendar-pe
     <>
     <BranchPageFilter scope={scope} />
     <PetTaxiBoard
-      monthStr={monthStr}
-      selectedDate={selectedDate}
       today={today}
       view={view}
+      start={start}
+      dateRange={dateRange}
+      prevStart={prevStart}
+      nextStart={nextStart}
+      year={year}
+      month={month}
+      yearOptions={yearOptions(today, year)}
+      monthsWithBookings={monthsWithBookings}
+      rangeLabel={rangeLabel(dateRange, locale)}
       reminders={reminders}
       customers={customers}
       holidays={holidays}
