@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { requireAdmin } from "@/lib/auth-helpers";
 import { branchWhere, getBranchScope, requestedBranchParam } from "@/lib/branch";
 import { BranchPageFilter } from "@/components/branch-page-filter";
@@ -7,7 +8,7 @@ import { getOrderKind } from "@/lib/order-kind";
 import { isValidDateStr, thaiDayRange, todayThaiStr, toThaiDateStr } from "@/lib/slots";
 import { PageHeader } from "@/components/page-header";
 import { ReportRangePicker } from "@/components/report-range-picker";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import {
   Table,
   TableBody,
@@ -16,6 +17,15 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  cellClass,
+  headClass,
+  rowClass,
+  stickyHeaderClass,
+  tableBarClass,
+  tableCardClass,
+} from "@/components/table-styles";
+import { cn } from "@/lib/utils";
 import { getDictionary } from "@/i18n/get-dictionary";
 import { getLocale } from "@/i18n/get-locale";
 
@@ -163,88 +173,88 @@ export default async function ReportsPage(props: PageProps<"/reports">) {
         ))}
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">{t.reports.byKindTitle}</CardTitle>
-        </CardHeader>
-        <CardContent className="p-0">
-          <Table>
-            <TableHeader className="border-b bg-muted/50 text-muted-foreground">
-              <TableRow className="hover:bg-transparent">
-                <TableHead className="px-4 font-medium">{t.reports.columnKind}</TableHead>
-                <TableHead className="px-4 text-center font-medium">
-                  {t.reports.columnCount}
-                </TableHead>
-                <TableHead className="px-4 text-right font-medium">
-                  {t.reports.columnValue}
-                </TableHead>
+      <ReportCard title={t.reports.byKindTitle}>
+        <Table>
+          <TableHeader className="[&_tr]:border-b-0">
+            <TableRow className="hover:bg-transparent">
+              <TableHead className={headClass}>{t.reports.columnKind}</TableHead>
+              <TableHead className={cn(headClass, "text-center")}>
+                {t.reports.columnCount}
+              </TableHead>
+              <TableHead className={cn(headClass, "text-right")}>
+                {t.reports.columnValue}
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {byKind.map((k) => (
+              <TableRow key={k.kind} className={rowClass}>
+                <TableCell className={cellClass}>{k.label}</TableCell>
+                <TableCell className={cn(cellClass, "text-center tabular-nums")}>{k.count}</TableCell>
+                <TableCell className={cn(cellClass, "text-right tabular-nums")}>
+                  {formatBaht(k.value)}
+                </TableCell>
               </TableRow>
-            </TableHeader>
-            <TableBody>
-              {byKind.map((k) => (
-                <TableRow key={k.kind}>
-                  <TableCell className="px-4 py-3">{k.label}</TableCell>
-                  <TableCell className="px-4 py-3 text-center tabular-nums">{k.count}</TableCell>
-                  <TableCell className="px-4 py-3 text-right tabular-nums">
-                    {formatBaht(k.value)}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
+            ))}
+          </TableBody>
+        </Table>
+      </ReportCard>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <TopTable title={t.reports.topServicesTitle} rows={topServices} t={t} />
         <TopTable title={t.reports.topProductsTitle} rows={topProducts} t={t} />
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">{t.reports.dailyTitle}</CardTitle>
-        </CardHeader>
-        <CardContent className="p-0">
-          <div className="max-h-[28rem] overflow-y-auto">
-            <Table>
-              <TableHeader className="sticky top-0 border-b bg-muted text-muted-foreground">
-                <TableRow className="hover:bg-transparent">
-                  <TableHead className="px-4 font-medium">{t.reports.columnDate}</TableHead>
-                  <TableHead className="px-4 text-center font-medium">
-                    {t.reports.columnCount}
-                  </TableHead>
-                  <TableHead className="px-4 font-medium">{t.reports.columnValue}</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {daily.map((d) => (
-                  <TableRow key={d.date}>
-                    <TableCell className="px-4 py-2 whitespace-nowrap">
-                      {formatDate(thaiDayRange(d.date).start, locale)}
-                    </TableCell>
-                    <TableCell className="px-4 py-2 text-center tabular-nums">{d.count}</TableCell>
-                    <TableCell className="px-4 py-2">
-                      {/* แถบยาวตามสัดส่วนของวันที่ขายดีสุดในช่วง — เทียบวันต่อวันได้เร็วกว่าไล่อ่านตัวเลขทีละบรรทัด */}
-                      <div className="flex items-center gap-2">
-                        <div className="h-2 min-w-1 flex-1 overflow-hidden rounded-full bg-muted">
-                          <div
-                            className="h-full rounded-full bg-primary"
-                            style={{ width: `${(d.value / dailyPeak) * 100}%` }}
-                          />
-                        </div>
-                        <span className="w-20 shrink-0 text-right tabular-nums">
-                          {formatBaht(d.value)}
-                        </span>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        </CardContent>
-      </Card>
+      <ReportCard title={t.reports.dailyTitle}>
+        <Table containerClassName="max-h-[28rem] overflow-y-auto">
+          <TableHeader className={stickyHeaderClass}>
+            <TableRow className="hover:bg-transparent">
+              <TableHead className={headClass}>{t.reports.columnDate}</TableHead>
+              <TableHead className={cn(headClass, "text-center")}>
+                {t.reports.columnCount}
+              </TableHead>
+              <TableHead className={headClass}>{t.reports.columnValue}</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {daily.map((d) => (
+              <TableRow key={d.date} className={rowClass}>
+                <TableCell className={cn(cellClass, "whitespace-nowrap")}>
+                  {formatDate(thaiDayRange(d.date).start, locale)}
+                </TableCell>
+                <TableCell className={cn(cellClass, "text-center tabular-nums")}>{d.count}</TableCell>
+                <TableCell className={cellClass}>
+                  {/* แถบยาวตามสัดส่วนของวันที่ขายดีสุดในช่วง — เทียบวันต่อวันได้เร็วกว่าไล่อ่านตัวเลขทีละบรรทัด */}
+                  <div className="flex items-center gap-2">
+                    <div className="h-2 min-w-1 flex-1 overflow-hidden rounded-full bg-muted">
+                      <div
+                        className="h-full rounded-full bg-primary"
+                        style={{ width: `${(d.value / dailyPeak) * 100}%` }}
+                      />
+                    </div>
+                    <span className="w-20 shrink-0 text-right tabular-nums">
+                      {formatBaht(d.value)}
+                    </span>
+                  </div>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </ReportCard>
     </div>
+  );
+}
+
+/** การ์ดตารางหน้าตาเดียวกับหน้าประวัติ/ตั้งค่า */
+function ReportCard({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className={tableCardClass}>
+      <div className={tableBarClass}>
+        <h2 className="text-lg font-bold">{title}</h2>
+      </div>
+      <div className="@container px-3 py-4 sm:px-4">{children}</div>
+    </section>
   );
 }
 
@@ -258,40 +268,35 @@ function TopTable({
   t: ReturnType<typeof getDictionary>;
 }) {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">{title}</CardTitle>
-      </CardHeader>
-      <CardContent className="p-0">
-        {rows.length === 0 ? (
-          <p className="py-10 text-center text-sm text-muted-foreground">{t.reports.noData}</p>
-        ) : (
-          <Table>
-            <TableHeader className="border-b bg-muted/50 text-muted-foreground">
-              <TableRow className="hover:bg-transparent">
-                <TableHead className="px-4 font-medium">{t.reports.columnItem}</TableHead>
-                <TableHead className="px-4 text-center font-medium">
-                  {t.reports.columnQty}
-                </TableHead>
-                <TableHead className="px-4 text-right font-medium">
-                  {t.reports.columnValue}
-                </TableHead>
+    <ReportCard title={title}>
+      {rows.length === 0 ? (
+        <p className="py-10 text-center text-sm text-muted-foreground">{t.reports.noData}</p>
+      ) : (
+        <Table>
+          <TableHeader className="[&_tr]:border-b-0">
+            <TableRow className="hover:bg-transparent">
+              <TableHead className={headClass}>{t.reports.columnItem}</TableHead>
+              <TableHead className={cn(headClass, "text-center")}>
+                {t.reports.columnQty}
+              </TableHead>
+              <TableHead className={cn(headClass, "text-right")}>
+                {t.reports.columnValue}
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.map((r) => (
+              <TableRow key={r.name} className={rowClass}>
+                <TableCell className={cn(cellClass, "min-w-[8rem] whitespace-normal")}>{r.name}</TableCell>
+                <TableCell className={cn(cellClass, "text-center tabular-nums")}>{r.qty}</TableCell>
+                <TableCell className={cn(cellClass, "text-right tabular-nums")}>
+                  {formatBaht(r.value)}
+                </TableCell>
               </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((r) => (
-                <TableRow key={r.name}>
-                  <TableCell className="min-w-[8rem] px-4 py-2 whitespace-normal">{r.name}</TableCell>
-                  <TableCell className="px-4 py-2 text-center tabular-nums">{r.qty}</TableCell>
-                  <TableCell className="px-4 py-2 text-right tabular-nums">
-                    {formatBaht(r.value)}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )}
-      </CardContent>
-    </Card>
+            ))}
+          </TableBody>
+        </Table>
+      )}
+    </ReportCard>
   );
 }

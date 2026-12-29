@@ -3,9 +3,14 @@
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Download, Loader2, Upload } from "lucide-react";
+import { ChevronDown, Download, FileSpreadsheet, Loader2, Upload } from "lucide-react";
 import { exportProducts, exportProductTemplate, importProducts } from "@/app/actions/settings";
-import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { useI18n } from "@/components/i18n-provider";
 
 export function ProductImportExport() {
@@ -54,32 +59,35 @@ export function ProductImportExport() {
     });
   }
 
+  const busy = downloading || isPending;
+  const itemClass = "h-11 cursor-pointer gap-2.5 rounded-xl px-3";
+
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <Button type="button" variant="outline" size="sm" onClick={() => download(exportProducts)} disabled={downloading}>
-        {downloading ? <Loader2 className="animate-spin" /> : <Download />}
-        {t.shop.exportAll}
-      </Button>
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        onClick={() => download(exportProductTemplate)}
-        disabled={downloading}
-      >
-        {downloading ? <Loader2 className="animate-spin" /> : <Download />}
-        {t.shop.downloadTemplate}
-      </Button>
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        onClick={() => fileInputRef.current?.click()}
-        disabled={isPending}
-      >
-        {isPending ? <Loader2 className="animate-spin" /> : <Upload />}
-        {t.shop.importFile}
-      </Button>
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          disabled={busy}
+          className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-full border border-pink-200/80 bg-white px-4 text-sm font-medium transition-colors hover:bg-pink-50 disabled:opacity-60 dark:border-border dark:bg-background dark:hover:bg-muted"
+        >
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileSpreadsheet className="h-4 w-4" aria-hidden />}
+          {t.shop.excelMenu}
+          <ChevronDown className="h-4 w-4 opacity-60" aria-hidden />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-auto min-w-64 rounded-2xl p-2">
+          <DropdownMenuItem className={itemClass} onClick={() => fileInputRef.current?.click()}>
+            <Upload />
+            {t.shop.importFile}
+          </DropdownMenuItem>
+          <DropdownMenuItem className={itemClass} onClick={() => download(exportProductTemplate)}>
+            <Download />
+            {t.shop.downloadTemplate}
+          </DropdownMenuItem>
+          <DropdownMenuItem className={itemClass} onClick={() => download(exportProducts)}>
+            <Download />
+            {t.shop.exportAll}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
       <input
         ref={fileInputRef}
         type="file"
@@ -90,6 +98,6 @@ export function ProductImportExport() {
           if (file) handleFile(file);
         }}
       />
-    </div>
+    </>
   );
 }

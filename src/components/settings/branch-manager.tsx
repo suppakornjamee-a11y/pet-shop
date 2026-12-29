@@ -1,31 +1,30 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Loader2, Pencil, Plus } from "lucide-react";
+import { Store } from "lucide-react";
 import { upsertBranch } from "@/app/actions/branches";
+import { cn } from "@/lib/utils";
 import { useI18n } from "@/components/i18n-provider";
-import { Button } from "@/components/ui/button";
+import { DataTableFooter } from "@/components/data-table-footer";
+import {
+  AddButton,
+  EditPanel,
+  ManagerCard,
+  RowEditButton,
+  SearchBox,
+  StatusPill,
+  cellClass,
+  fieldClass,
+  headClass,
+  rowClass,
+  stickyHeaderClass,
+} from "@/components/settings/manager-parts";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { useTablePagination } from "@/components/ui/table-pagination";
 
 type BranchRow = {
   id: string;
@@ -50,9 +49,18 @@ export function BranchManager({ branches }: { branches: BranchRow[] }) {
   const { t } = useI18n();
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
+  const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<BranchRow | null>(null);
   const [form, setForm] = useState(emptyForm);
+  const patch = (change: Partial<typeof emptyForm>) => setForm((f) => ({ ...f, ...change }));
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return q ? branches.filter((b) => [b.code, b.name, b.nameEn].some((x) => x.toLowerCase().includes(q))) : branches;
+  }, [branches, query]);
+  const { paged, ...pagination } = useTablePagination(filtered, 10);
+  const { setPage } = pagination;
 
   function openCreate() {
     setEditing(null);
@@ -86,90 +94,92 @@ export function BranchManager({ branches }: { branches: BranchRow[] }) {
     });
   }
 
+  const textField = (key: "code" | "name" | "nameEn" | "phone" | "address", label: string) => (
+    <div className="space-y-1.5">
+      <Label htmlFor={`branch-${key}`}>{label}</Label>
+      <Input
+        id={`branch-${key}`}
+        value={form[key]}
+        onChange={(e) => patch({ [key]: key === "code" ? e.target.value.toUpperCase() : e.target.value })}
+        className={fieldClass}
+      />
+    </div>
+  );
+
   return (
-    <div className="space-y-4">
-      <div className="flex justify-end">
-        <Button onClick={openCreate}>
-          <Plus /> {t.branch.addBranch}
-        </Button>
-      </div>
-      <Card>
-        <CardContent className="p-0">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="px-4">{t.branch.code}</TableHead>
-                <TableHead className="px-4">{t.branch.nameTh}</TableHead>
-                <TableHead className="px-4">{t.branch.nameEn}</TableHead>
-                <TableHead className="px-4">{t.branch.phone}</TableHead>
-                <TableHead className="px-4">{t.common.status}</TableHead>
-                <TableHead className="px-4 text-right">{t.common.actions}</TableHead>
+    <>
+      <ManagerCard
+        title={t.branch.manageTitle}
+        tools={
+          <>
+            <SearchBox
+              value={query}
+              label={t.branch.searchPlaceholder}
+              onChange={(v) => {
+                setQuery(v);
+                setPage(1);
+              }}
+            />
+            <AddButton label={t.branch.addBranch} onClick={openCreate} />
+          </>
+        }
+        footer={<DataTableFooter state={pagination} />}
+      >
+        <Table containerClassName="max-h-[65vh] overflow-y-auto">
+          <TableHeader className={stickyHeaderClass}>
+            <TableRow className="hover:bg-transparent">
+              <TableHead className={headClass}>{t.branch.code}</TableHead>
+              <TableHead className={headClass}>{t.branch.nameTh}</TableHead>
+              <TableHead className={headClass}>{t.branch.nameEn}</TableHead>
+              <TableHead className={headClass}>{t.branch.phone}</TableHead>
+              <TableHead className={cn(headClass, "text-center")}>{t.common.status}</TableHead>
+              <TableHead className={cn(headClass, "text-center")}>{t.common.actions}</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {filtered.length === 0 ? (
+              <TableRow className="hover:bg-transparent">
+                <TableCell colSpan={6} className="py-16 text-center text-muted-foreground">
+                  <div className="flex flex-col items-center gap-2">
+                    <Store className="h-10 w-10 opacity-40" />
+                    {t.branch.noMatches}
+                  </div>
+                </TableCell>
               </TableRow>
-            </TableHeader>
-            <TableBody>
-              {branches.map((b) => (
-                <TableRow key={b.id}>
-                  <TableCell className="px-4 font-medium">{b.code}</TableCell>
-                  <TableCell className="px-4">{b.name}</TableCell>
-                  <TableCell className="px-4 text-muted-foreground">{b.nameEn}</TableCell>
-                  <TableCell className="px-4 text-muted-foreground">{b.phone || "—"}</TableCell>
-                  <TableCell className="px-4">
-                    {b.isActive ? (
-                      <Badge variant="outline">{t.common.active}</Badge>
-                    ) : (
-                      <Badge variant="secondary">{t.common.inactive}</Badge>
-                    )}
+            ) : (
+              paged.map((b) => (
+                <TableRow key={b.id} className={rowClass}>
+                  <TableCell className={cn(cellClass, "font-medium")}>{b.code}</TableCell>
+                  <TableCell className={cellClass}>{b.name}</TableCell>
+                  <TableCell className={cellClass}>{b.nameEn}</TableCell>
+                  <TableCell className={cn(cellClass, "tabular-nums")}>{b.phone || "-"}</TableCell>
+                  <TableCell className={cn(cellClass, "text-center")}>
+                    <StatusPill active={b.isActive} />
                   </TableCell>
-                  <TableCell className="px-4 text-right">
-                    <Button size="icon" variant="ghost" onClick={() => openEdit(b)} aria-label={t.common.edit}>
-                      <Pencil className="h-4 w-4" />
-                    </Button>
+                  <TableCell className={cn(cellClass, "text-center")}>
+                    <RowEditButton name={b.name} onClick={() => openEdit(b)} />
                   </TableCell>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
+              ))
+            )}
+          </TableBody>
+        </Table>
+      </ManagerCard>
 
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{editing ? t.branch.editBranch : t.branch.addBranch}</DialogTitle>
-          </DialogHeader>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-2">
-              <Label>{t.branch.code}</Label>
-              <Input value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })} />
-            </div>
-            <div className="space-y-2">
-              <Label>{t.branch.nameTh}</Label>
-              <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-            </div>
-            <div className="space-y-2">
-              <Label>{t.branch.nameEn}</Label>
-              <Input value={form.nameEn} onChange={(e) => setForm({ ...form, nameEn: e.target.value })} />
-            </div>
-            <div className="space-y-2">
-              <Label>{t.branch.phone}</Label>
-              <Input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
-            </div>
-            <div className="space-y-2 sm:col-span-2">
-              <Label>{t.branch.address}</Label>
-              <Input value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setOpen(false)}>
-              {t.common.cancel}
-            </Button>
-            <Button onClick={save} disabled={isPending}>
-              {isPending && <Loader2 className="animate-spin" />}
-              {t.common.save}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </div>
+      <EditPanel
+        open={open}
+        onOpenChange={setOpen}
+        title={editing ? t.branch.editBranch : t.branch.addBranch}
+        pending={isPending}
+        canSave={!!form.code.trim() && !!form.name.trim()}
+        onSave={save}
+      >
+        {textField("code", t.branch.code)}
+        {textField("name", t.branch.nameTh)}
+        {textField("nameEn", t.branch.nameEn)}
+        {textField("phone", t.branch.phone)}
+        {textField("address", t.branch.address)}
+      </EditPanel>
+    </>
   );
 }

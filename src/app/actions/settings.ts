@@ -20,12 +20,12 @@ import type { ActionResult } from "./customers";
 const productSchema = z.object({
   id: z.string().optional(),
   name: z.string().min(1, "กรุณากรอกชื่อสินค้า"),
-  nameEn: z.string().trim().optional(),
+  nameEn: z.string().trim().nullish(),
   target: z.enum(["PET", "HUMAN"]).default("PET"),
-  category: z.string().optional(),
+  category: z.string().nullish(),
   price: z.coerce.number().int().min(0),
-  cost: z.coerce.number().int().min(0).optional(),
-  stockQty: z.coerce.number().int().min(0).default(0),
+  cost: z.coerce.number().int().min(0).nullish(),
+  stockQty: z.coerce.number().int().min(0).optional(), // ไม่ส่งมาตอนแก้ไข = ไม่แตะสต็อก
   unit: z.string().default("ชิ้น"),
   imageUrl: z.string().nullish(),
   active: z.coerce.boolean().default(true),
@@ -43,25 +43,27 @@ export async function upsertProductImpl(input: unknown): Promise<ActionResult> {
 
   if (id) {
     await prisma.product.update({ where: { id }, data: { ...catalog, updatedById: user.id } });
-    await prisma.$transaction(async (tx) => {
-      const current = await getProductStockQty(id, write.branchId);
-      if (current !== stockQty) {
-        await applyBranchStockChange(tx, {
-          productId: id,
-          branchId: write.branchId,
-          type: "ADJUST",
-          quantity: stockQty,
-          reason: "แก้ไขจำนวนคงเหลือจากหน้าสินค้า",
-          createdById: user.id,
-        });
-      }
-    });
+    if (stockQty !== undefined) {
+      await prisma.$transaction(async (tx) => {
+        const current = await getProductStockQty(id, write.branchId, tx);
+        if (current !== stockQty) {
+          await applyBranchStockChange(tx, {
+            productId: id,
+            branchId: write.branchId,
+            type: "ADJUST",
+            quantity: stockQty,
+            reason: "แก้ไขจำนวนคงเหลือจากหน้าสินค้า",
+            createdById: user.id,
+          });
+        }
+      });
+    }
   } else {
     const created = await prisma.product.create({
       data: { ...catalog, stockQty: 0, createdById: user.id, updatedById: user.id },
     });
     await prisma.$transaction(async (tx) => {
-      await ensureProductBranchStocks(tx, created.id, { branchId: write.branchId, stockQty });
+      await ensureProductBranchStocks(tx, created.id, { branchId: write.branchId, stockQty: stockQty ?? 0 });
     });
   }
   revalidatePath("/settings/stock");
@@ -326,7 +328,10 @@ export async function adjustStockImpl(input: {
 }): Promise<ActionResult> {
   const user = await requireUser();
   const { productId, type, quantity, reason } = input;
-  if (!quantity || quantity <= 0) return { ok: false, error: "จำนวนต้องมากกว่า 0" };
+  // ตั้งเป็นจำนวน 0 ได้ (ของหมด) แต่รับเข้า/ตัดออกต้องมากกว่า 0
+  if (!Number.isInteger(quantity) || quantity < 0 || (quantity === 0 && type !== "ADJUST")) {
+    return { ok: false, error: "จำนวนต้องมากกว่า 0" };
+  }
 
   const write = await requireWriteBranch();
   if (!write.ok) return write;
@@ -375,8 +380,8 @@ const roomCategorySchema = z.object({
   name: z.string().min(1, "กรุณากรอกชื่อหมวดหมู่"),
   billingUnit: z.enum(["PER_NIGHT", "PER_VISIT"]),
   sortOrder: z.coerce.number().int().default(0),
-  description: z.string().optional(),
-  active: z.coerce.boolean().default(true),
+  description: z.string().nullish(),
+  active: z.boolean().optional(),
 });
 
 export async function upsertRoomCategoryImpl(input: unknown): Promise<ActionResult> {
@@ -395,10 +400,8 @@ export async function upsertRoomCategoryImpl(input: unknown): Promise<ActionResu
       if (!canMutateBranchRecord(user, existing.branchId)) {
         return { ok: false, error: "ไม่มีสิทธิ์แก้ไขออเดอร์ของสาขาอื่น" };
       }
-      // ไม่แตะ active ตอนแก้ไข — หมวดเดิมที่ปิดใช้งานไว้ต้องไม่ถูกเปิดกลับเองจากการกดบันทึก
-      const { active, ...updateData } = data;
-      void active;
-      await prisma.roomCategory.update({ where: { id }, data: updateData });
+      // active ไม่มีค่าเริ่มต้นใน schema — ไม่ส่งมาคือไม่แตะ หมวดที่ปิดไว้ต้องไม่ถูกเปิดกลับเองจากการกดบันทึก
+      await prisma.roomCategory.update({ where: { id }, data });
     } else {
       await prisma.roomCategory.create({ data: { ...data, branchId: write.branchId } });
     }
@@ -440,16 +443,16 @@ const roomSchema = z.object({
   categoryId: z.string().min(1, "กรุณาเลือกหมวดหมู่"),
   name: z.string().min(1, "กรุณากรอกชื่อ/เลขห้อง"),
   sortOrder: z.coerce.number().int().default(0),
-  size: z.enum(["SMALL", "MEDIUM", "LARGE", "XLARGE"]).optional(),
+  size: z.enum(["SMALL", "MEDIUM", "LARGE", "XLARGE"]).nullish(),
   hasAir: z.coerce.boolean().default(false),
   hasFan: z.coerce.boolean().default(false),
   hasCctv: z.coerce.boolean().default(false),
   cctvModel: z.string().optional(),
   cctvSerial: z.string().optional(),
   pricePerNight: z.coerce.number().int().min(0),
-  equipment: z.string().optional(),
+  equipment: z.string().nullish(),
   description: z.string().optional(),
-  active: z.coerce.boolean().default(true),
+  active: z.boolean().optional(),
 });
 
 export async function upsertRoomImpl(input: unknown): Promise<ActionResult> {
@@ -472,10 +475,8 @@ export async function upsertRoomImpl(input: unknown): Promise<ActionResult> {
       if (!canMutateBranchRecord(user, existing.branchId)) {
         return { ok: false, error: "ไม่มีสิทธิ์แก้ไขออเดอร์ของสาขาอื่น" };
       }
-      // ไม่แตะ active ตอนแก้ไข — ห้องเดิมที่ปิดใช้งานไว้ต้องไม่ถูกเปิดกลับเองจากการกดบันทึก
-      const { active, ...updateData } = data;
-      void active;
-      await prisma.room.update({ where: { id }, data: updateData });
+      // active ไม่มีค่าเริ่มต้นใน schema — ไม่ส่งมาคือไม่แตะ ห้องที่ปิดไว้ต้องไม่ถูกเปิดกลับเองจากการกดบันทึก
+      await prisma.room.update({ where: { id }, data });
     } else {
       await prisma.room.create({ data: { ...data, branchId: write.branchId } });
     }

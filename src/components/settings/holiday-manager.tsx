@@ -165,10 +165,14 @@ export function HolidayManager({ holidays }: { holidays: Holiday[] }) {
     month: "long",
     year: "numeric",
   });
-  // 2024-01-07 เป็นวันอาทิตย์ — ใช้สร้างหัวคอลัมน์ อา.–ส.
-  const weekdays = Array.from({ length: 7 }, (_, i) =>
-    fmt(`2024-01-${pad(7 + i)}`, locale, { weekday: "short" }),
-  );
+  // 2024-01-07 เป็นวันอาทิตย์ — ใช้สร้างหัวคอลัมน์ อาทิตย์–เสาร์
+  // ตัดจากชื่อเต็มเอง เพราะชื่อย่อไทย (weekday: "short") เซิร์ฟเวอร์กับเบราว์เซอร์ให้คนละคำ หน้าจะ error ตอนโหลด
+  const weekdays = Array.from({ length: 7 }, (_, i) => {
+    const date = `2024-01-${pad(7 + i)}`;
+    return locale === "en"
+      ? fmt(date, locale, { weekday: "short" })
+      : fmt(date, locale, { weekday: "long" }).replace(/^วัน/, "").replace("พฤหัสบดี", "พฤหัส");
+  });
 
   function shiftMonth(delta: number) {
     setView((v) => {
@@ -234,18 +238,19 @@ export function HolidayManager({ holidays }: { holidays: Holiday[] }) {
     k === "NORMAL" ? h.kindNormal : h.kindSpecial;
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+    // ปฏิทินกว้างกว่ารายการเสมอ ขนาดข้างในแต่ละการ์ดปรับตามความกว้างของการ์ดเอง (@container) ไม่ใช่ตามจอ
+    <div className="grid gap-5 lg:grid-cols-[minmax(0,4fr)_minmax(0,3fr)] 2xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
       {/* ปฏิทิน */}
-      <section className={cn(CARD, "relative self-start")}>
-        <PawPrint className="pointer-events-none absolute top-3 left-[46%] h-12 w-12 rotate-12 text-primary/15 lg:max-xl:hidden" />
+      <section className={cn(CARD, "@container relative self-start")}>
+        <PawPrint className="pointer-events-none absolute top-3 left-[46%] h-12 w-12 rotate-12 text-primary/15 @max-[32rem]:hidden" />
         <PawPrint className="pointer-events-none absolute right-6 bottom-4 h-12 w-12 -rotate-12 text-primary/15" />
-        <div className="mb-4 flex items-center justify-between gap-3">
-          <h2 className="flex items-center gap-2 text-xl font-bold whitespace-nowrap lg:max-xl:text-[17px]">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <h2 className="flex items-center gap-2 text-xl font-bold whitespace-nowrap @max-[26rem]:text-[17px]">
             <CalendarDays className="h-5 w-5 text-primary" />
             {h.calendarTitle}
           </h2>
 
-          <div className="flex items-center gap-2 lg:max-xl:gap-0.5">
+          <div className="flex items-center gap-2 @max-[26rem]:gap-0.5 @max-[21rem]:w-full @max-[21rem]:justify-between">
             <button
               type="button"
               aria-label={h.prevMonth}
@@ -254,7 +259,7 @@ export function HolidayManager({ holidays }: { holidays: Holiday[] }) {
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
-            <span className="min-w-32 text-center font-semibold whitespace-nowrap lg:max-xl:min-w-[6.5rem] lg:max-xl:text-sm">
+            <span className="min-w-32 text-center font-semibold whitespace-nowrap @max-[26rem]:min-w-[6.5rem] @max-[26rem]:text-sm">
               {monthLabel}
             </span>
             <button
@@ -274,7 +279,7 @@ export function HolidayManager({ holidays }: { holidays: Holiday[] }) {
             <div
               key={w}
               className={cn(
-                "bg-primary/10 py-2.5 font-semibold text-primary lg:max-xl:text-xs lg:max-xl:leading-5",
+                "bg-primary/10 py-2.5 font-semibold text-primary @max-[27rem]:text-xs @max-[27rem]:leading-5",
                 i === 0 && "rounded-l-xl",
                 i === 6 && "rounded-r-xl",
                 i > 0 && "border-l border-primary/15",
@@ -290,7 +295,7 @@ export function HolidayManager({ holidays }: { holidays: Holiday[] }) {
                 {/* วันหยุดปกติ/พิเศษหน้าตาเหมือนกัน (ทั้งช่องมีพื้น + ป้ายชื่อประเภท) ต่างกันแค่สี */}
                 <div
                   className={cn(
-                    "flex h-14 flex-col items-center justify-center gap-0.5 rounded-xl font-medium",
+                    "flex h-14 flex-col items-center justify-center gap-0.5 rounded-xl font-medium lg:h-16 xl:h-20 xl:gap-1 xl:text-base",
                     !hol &&
                       (c.inMonth ? "bg-card" : "text-muted-foreground/40"),
                     hol && KIND_STYLE[hol.kind].cell,
@@ -300,8 +305,8 @@ export function HolidayManager({ holidays }: { holidays: Holiday[] }) {
                   {hol && (
                     <span
                       className={cn(
-                        // แท็บเล็ตแนวนอน: ช่องแคบ คำจะตัดเป็น 2 บรรทัด ใช้สีช่องกับคำอธิบายใต้ปฏิทินแทน
-                        "rounded-full px-1.5 text-[10px] leading-4 lg:max-xl:hidden",
+                        // ช่องแคบคำจะตัดเป็น 2 บรรทัด ใช้สีช่องกับคำอธิบายใต้ปฏิทินแทน
+                        "rounded-full px-1.5 text-[10px] leading-4 whitespace-nowrap @max-[480px]:px-1 @max-[420px]:hidden @min-[38rem]:px-2 @min-[38rem]:text-xs @min-[38rem]:leading-5",
                         KIND_STYLE[hol.kind].chip,
                       )}
                     >
@@ -327,7 +332,7 @@ export function HolidayManager({ holidays }: { holidays: Holiday[] }) {
       </section>
 
       {/* รายการ */}
-      <section className={cn(CARD, "relative")}>
+      <section className={cn(CARD, "@container relative")}>
         {/* แมวนอนพาดขอบบนการ์ด — เส้นตัวแมวตรงกับขอบการ์ด อุ้งเท้าห้อยทับลงมา */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
@@ -337,20 +342,20 @@ export function HolidayManager({ holidays }: { holidays: Holiday[] }) {
         />
         <PawPrint className="pointer-events-none absolute right-6 bottom-4 h-11 w-11 rotate-12 text-primary/15" />
         <PawPrint className="pointer-events-none absolute right-[4.5rem] bottom-3 h-6 w-6 -rotate-12 text-primary/15" />
-        <div className="mb-4 flex items-center justify-between gap-3">
-          <h2 className="flex items-center gap-2 text-xl font-bold">
-            <ListChecks className="h-5 w-5 text-primary" />
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-x-2 gap-y-2">
+          <h2 className="flex items-center gap-2 text-xl font-bold whitespace-nowrap @max-[25rem]:text-lg @max-[18.5rem]:text-base">
+            <ListChecks className="h-5 w-5 text-primary @max-[18.5rem]:hidden" />
             {h.listTitle}
           </h2>
           <Button
             onClick={openNew}
-            className="h-10 rounded-full px-5 font-semibold"
+            className="h-10 rounded-full px-5 font-semibold @max-[25rem]:px-4 @max-[18.5rem]:h-9 @max-[18.5rem]:gap-1 @max-[18.5rem]:px-3 @max-[18.5rem]:text-[13px]"
           >
             <Plus /> {h.addHoliday}
           </Button>
         </div>
 
-        <div className="mb-4 flex gap-3">
+        <div className="mb-4 flex gap-3 @max-[25rem]:gap-2">
           <div className="relative min-w-0 flex-1">
             <Search className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
@@ -381,11 +386,11 @@ export function HolidayManager({ holidays }: { holidays: Holiday[] }) {
           {rows.map((x) => (
             <div
               key={x.id}
-              className="flex items-center gap-4 rounded-2xl border border-border/60 bg-card p-3"
+              className="flex items-center gap-4 rounded-2xl border border-border/60 bg-card p-3 @max-[25rem]:gap-3"
             >
               <div
                 className={cn(
-                  "flex h-16 w-16 shrink-0 flex-col items-center justify-center rounded-xl",
+                  "flex h-16 w-16 shrink-0 @max-[25rem]:h-14 @max-[25rem]:w-14 flex-col items-center justify-center rounded-xl",
                   KIND_STYLE[x.kind].tile,
                 )}
               >
@@ -409,7 +414,7 @@ export function HolidayManager({ holidays }: { holidays: Holiday[] }) {
                     {kindName(x.kind)}
                   </span>
                 </div>
-                <div className="mt-0.5 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground @max-[25rem]:text-[13px]">
                   {fmt(x.date, locale, {
                     weekday: "long",
                     day: "numeric",
@@ -423,7 +428,7 @@ export function HolidayManager({ holidays }: { holidays: Holiday[] }) {
                   )}
                 </div>
               </div>
-              <div className="flex shrink-0 gap-1">
+              <div className="flex shrink-0 gap-1 @max-[25rem]:-mr-1 @max-[25rem]:flex-col @max-[25rem]:gap-0">
                 <Button
                   size="icon"
                   variant="ghost"

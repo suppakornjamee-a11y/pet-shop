@@ -144,16 +144,6 @@ export function ThaiDateRangePicker({
             <Popover.Popup className="z-50 w-[320px] max-w-[calc(100vw-16px)] rounded-2xl border border-pink-100 bg-popover p-3 text-popover-foreground shadow-lg ring-1 ring-foreground/5 outline-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 dark:border-border">
               <CalendarMonthNav view={view} onViewChange={changeMonth} th={th} />
 
-              <p aria-live="polite" className="mb-1.5 text-center text-xs text-muted-foreground">
-                {draft
-                  ? th
-                    ? `เริ่ม ${formatDisplay(draft, th)} · เลือกวันสิ้นสุด`
-                    : `From ${formatDisplay(draft, th)} · pick the end date`
-                  : th
-                    ? "เลือกวันเริ่มต้น แล้วเลือกวันสิ้นสุด"
-                    : "Pick the start date, then the end date"}
-              </p>
-
               <div className="mb-1 grid grid-cols-7 text-center text-[11px] font-medium text-muted-foreground">
                 {(th ? THAI_WEEKDAYS : EN_WEEKDAYS).map((w) => (
                   <div key={w} className="py-1">

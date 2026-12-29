@@ -3,8 +3,13 @@ import type { Prisma, StockMovementType } from "@/generated/prisma/client";
 
 type Tx = Prisma.TransactionClient;
 
-export async function getProductStockQty(productId: string, branchId: string): Promise<number> {
-  const row = await prisma.productBranchStock.findUnique({
+/** เรียกใน transaction ต้องส่ง tx มาด้วย — อ่านผ่าน connection อื่นจะค้างรอ transaction ตัวเอง */
+export async function getProductStockQty(
+  productId: string,
+  branchId: string,
+  db: Tx = prisma
+): Promise<number> {
+  const row = await db.productBranchStock.findUnique({
     where: { productId_branchId: { productId, branchId } },
     select: { stockQty: true },
   });

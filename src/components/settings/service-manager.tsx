@@ -3,25 +3,35 @@
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Loader2, Save, Plus, Pencil, Trash2, Search } from "lucide-react";
+import { WandSparkles } from "lucide-react";
 import { upsertService, deleteService } from "@/app/actions/settings";
 import type { ServiceCategory, ServiceGroup, Species } from "@/generated/prisma/enums";
 import { formatBaht } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import { useI18n } from "@/components/i18n-provider";
 import { useConfirm } from "@/components/confirm-provider";
-import { Button } from "@/components/ui/button";
+import { DataTableFooter } from "@/components/data-table-footer";
+import {
+  AddButton,
+  ChoiceButtons,
+  EditPanel,
+  FilterPills,
+  ManagerCard,
+  RowEditButton,
+  SearchBox,
+  StatusPill,
+  StatusSelect,
+  SwitchGroup,
+  SwitchRow,
+  cellClass,
+  fieldClass,
+  headClass,
+  rowClass,
+  stickyHeaderClass,
+  type StatusFilter,
+} from "@/components/settings/manager-parts";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
-import { Switch } from "@/components/ui/switch";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import {
   Select,
   SelectContent,
@@ -29,6 +39,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { useTablePagination } from "@/components/ui/table-pagination";
 
 type ServiceRow = {
   id: string;
@@ -44,106 +56,151 @@ type ServiceRow = {
   commissionFlat: number | null;
 };
 
-const GROUP_ORDER = ["BATH", "GROOMING", "ADDON", "TREATMENT", "SPA", "OTHER", "BOARDING"];
+/** หมวดที่พนักงานเห็น — รวมหมวดหลักกับหมวดย่อยของอาบน้ำไว้ชั้นเดียว เรียงเหมือนตอนสร้างออเดอร์ */
+const SECTIONS = ["BATH", "GROOMING", "ADDON", "TREATMENT", "SPA", "OTHER", "BOARDING"] as const;
+type Section = (typeof SECTIONS)[number];
 
-const empty = {
+const isGroup = (s: Section): s is Extract<Section, ServiceGroup> =>
+  s === "ADDON" || s === "TREATMENT" || s === "SPA";
+
+function sectionOf(s: Pick<ServiceRow, "category" | "group">): Section | null {
+  const key = s.category === "BATH" && s.group ? s.group : s.category;
+  return SECTIONS.find((x) => x === key) ?? null;
+}
+
+type CommissionMode = "none" | "percent" | "flat" | "both";
+
+type FormState = {
+  name: string;
+  price: string;
+  section: Section;
+  species: "both" | "DOG" | "CAT";
+  commission: CommissionMode;
+  commissionPercent: string;
+  commissionFlat: string;
+  active: boolean;
+  defaultOn: boolean;
+  sortOrder: string;
+};
+
+const emptyForm: FormState = {
   name: "",
-  category: "BATH" as ServiceCategory,
-  group: "none",
-  speciesScope: "both",
-  defaultOn: false,
-  sortOrder: "0",
-  price: "0",
+  price: "",
+  section: "BATH",
+  species: "both",
+  commission: "none",
   commissionPercent: "",
   commissionFlat: "",
   active: true,
+  defaultOn: false,
+  sortOrder: "0",
 };
 
 export function ServiceManager({ services }: { services: ServiceRow[] }) {
   const { t } = useI18n();
+  const s = t.settings.services;
   const confirm = useConfirm();
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
+
+  const [section, setSection] = useState<Section | "all">("all");
+  const [status, setStatus] = useState<StatusFilter>("all");
+  const [query, setQuery] = useState("");
+
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<ServiceRow | null>(null);
-  const [form, setForm] = useState(empty);
+  const [form, setForm] = useState<FormState>(emptyForm);
 
-  const [query, setQuery] = useState("");
-  const [showInactive, setShowInactive] = useState(true);
-
-  const inactiveCount = useMemo(() => services.filter((s) => !s.active).length, [services]);
-
-  const grouped = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const map = new Map<string, ServiceRow[]>();
-    for (const s of services) {
-      if (!showInactive && !s.active) continue;
-      if (q && !s.name.toLowerCase().includes(q)) continue;
-      const key = s.category === "BATH" && s.group ? s.group : s.category;
-      (map.get(key) ?? map.set(key, []).get(key)!).push(s);
-    }
-    // เรียงหมวดตามลำดับเดียวกับที่พนักงานเห็นตอนสร้างออเดอร์ และเรียงรายการในหมวดตามราคา
-    // เพื่อให้หน้าตั้งค่ากับหน้าใช้งานจริงไล่สายตาตรงกัน
-    for (const list of map.values()) {
-      list.sort((a, b) => a.price - b.price || a.name.localeCompare(b.name, "th"));
-    }
-    return GROUP_ORDER.filter((k) => map.get(k)?.length).map(
-      (k) => [k, map.get(k)!] as const
-    );
-  }, [services, query, showInactive]);
-
-  const shownCount = useMemo(
-    () => grouped.reduce((sum, [, list]) => sum + list.length, 0),
-    [grouped]
+  // เรียงหมวดตามลำดับเดียวกับตอนสร้างออเดอร์ แล้วไล่ตามราคาในหมวด ให้หน้าตั้งค่ากับหน้าใช้งานจริงตรงกัน
+  const rows = useMemo(
+    () =>
+      services
+        .flatMap((service) => {
+          const key = sectionOf(service);
+          return key ? [{ ...service, section: key }] : [];
+        })
+        .sort(
+          (a, b) =>
+            SECTIONS.indexOf(a.section) - SECTIONS.indexOf(b.section) ||
+            a.price - b.price ||
+            a.name.localeCompare(b.name, "th")
+        ),
+    [services]
   );
 
-  function labelFor(key: string) {
-    return key in t.labels.serviceGroup
-      ? t.labels.serviceGroup[key as keyof typeof t.labels.serviceGroup]
-      : t.labels.serviceCategory[key as keyof typeof t.labels.serviceCategory];
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return rows.filter(
+      (r) =>
+        (section === "all" || r.section === section) &&
+        (status === "all" || r.active === (status === "active")) &&
+        (!q || r.name.toLowerCase().includes(q))
+    );
+  }, [rows, section, status, query]);
+
+  const { paged, ...pagination } = useTablePagination(filtered, 10);
+  const { setPage } = pagination;
+
+  const sectionLabel = (key: Section) =>
+    isGroup(key) ? t.labels.serviceGroup[key] : t.labels.serviceCategory[key];
+  const speciesLabels = { both: s.speciesBoth, DOG: t.labels.species.DOG, CAT: t.labels.species.CAT };
+  const sectionTabs = [
+    { key: "all" as const, label: t.orders.filterAll, count: rows.length },
+    ...SECTIONS.map((key) => ({
+      key,
+      label: sectionLabel(key),
+      count: rows.filter((r) => r.section === key).length,
+    })).filter((x) => x.count > 0),
+  ];
+
+  const patch = (change: Partial<FormState>) => setForm((f) => ({ ...f, ...change }));
+
+  function openNew() {
+    setEditing(null);
+    setForm({ ...emptyForm, section: section === "all" ? "BATH" : section });
+    setOpen(true);
   }
 
-  function openNewForGroup(key: string) {
-    setEditing(null);
-    const isGroup = key === "ADDON" || key === "TREATMENT" || key === "SPA";
+  function openEdit(r: ServiceRow & { section: Section }) {
+    setEditing(r);
     setForm({
-      ...empty,
-      category: isGroup ? "BATH" : (key as ServiceCategory),
-      group: isGroup ? key : "none",
+      name: r.name,
+      price: r.price > 0 ? String(r.price) : "",
+      section: r.section,
+      species: r.speciesScope === "DOG" || r.speciesScope === "CAT" ? r.speciesScope : "both",
+      commission: r.commissionPercent
+        ? r.commissionFlat
+          ? "both"
+          : "percent"
+        : r.commissionFlat
+          ? "flat"
+          : "none",
+      commissionPercent: r.commissionPercent != null ? String(r.commissionPercent) : "",
+      commissionFlat: r.commissionFlat != null ? String(r.commissionFlat) : "",
+      active: r.active,
+      defaultOn: r.defaultOn,
+      sortOrder: String(r.sortOrder),
     });
     setOpen(true);
   }
-  function openEdit(s: ServiceRow) {
-    setEditing(s);
-    setForm({
-      name: s.name,
-      category: s.category,
-      group: s.group ?? "none",
-      speciesScope: s.speciesScope ?? "both",
-      defaultOn: s.defaultOn,
-      sortOrder: String(s.sortOrder),
-      price: String(s.price),
-      commissionPercent: s.commissionPercent != null ? String(s.commissionPercent) : "",
-      commissionFlat: s.commissionFlat != null ? String(s.commissionFlat) : "",
-      active: s.active,
-    });
-    setOpen(true);
-  }
+
+  const usesPercent = form.commission === "percent" || form.commission === "both";
+  const usesFlat = form.commission === "flat" || form.commission === "both";
 
   function save() {
     startTransition(async () => {
       const res = await upsertService({
         id: editing?.id,
-        name: form.name,
-        category: form.category,
-        group: form.group === "none" ? undefined : form.group,
-        speciesScope: form.speciesScope === "both" ? undefined : form.speciesScope,
+        name: form.name.trim(),
+        category: isGroup(form.section) ? "BATH" : form.section,
+        group: isGroup(form.section) ? form.section : undefined,
+        speciesScope: form.species === "both" ? undefined : form.species,
         defaultOn: form.defaultOn,
         sortOrder: Number(form.sortOrder || 0),
         price: Number(form.price || 0),
         active: form.active,
-        commissionPercent: form.commissionPercent === "" ? undefined : Number(form.commissionPercent),
-        commissionFlat: form.commissionFlat === "" ? undefined : Number(form.commissionFlat),
+        commissionPercent: usesPercent && form.commissionPercent ? Number(form.commissionPercent) : undefined,
+        commissionFlat: usesFlat && form.commissionFlat ? Number(form.commissionFlat) : undefined,
       });
       if (!res.ok) {
         toast.error(res.error);
@@ -155,280 +212,254 @@ export function ServiceManager({ services }: { services: ServiceRow[] }) {
     });
   }
 
-  async function remove(id: string) {
-    if (!(await confirm({ title: t.settings.services.confirmDelete, tone: "danger" }))) return;
+  async function remove(service: ServiceRow) {
+    if (!(await confirm({ title: s.confirmDelete, description: service.name, tone: "danger" }))) return;
     startTransition(async () => {
-      const res = await deleteService(id);
+      const res = await deleteService(service.id);
       if (!res.ok) {
         toast.error(res.error);
         return;
       }
       toast.success(res.message);
+      setOpen(false);
       router.refresh();
     });
   }
 
   return (
-    <div className="space-y-6">
-      {/* แถบค้นหา/ตัวกรอง ค้างไว้บนสุดตอนเลื่อน — บริการมีหลายสิบรายการ ถ้าต้องเลื่อนกลับขึ้นมา
-          ทุกครั้งที่จะค้นหรือกดเพิ่มจะเสียเวลา */}
-      <div className="sticky top-16 z-10 -mx-1 flex flex-wrap items-center gap-2 bg-background/95 px-1 py-2 backdrop-blur">
-        <div className="relative min-w-0 flex-1">
-          <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+    <>
+      <FilterPills
+        items={sectionTabs}
+        value={section}
+        onChange={(key) => {
+          setSection(key);
+          setPage(1);
+        }}
+      />
+
+      <ManagerCard
+        title={s.title}
+        tools={
+          <>
+            <SearchBox
+              value={query}
+              label={s.searchPlaceholder}
+              onChange={(v) => {
+                setQuery(v);
+                setPage(1);
+              }}
+            />
+            <StatusSelect
+              value={status}
+              onChange={(v) => {
+                setStatus(v);
+                setPage(1);
+              }}
+            />
+            <AddButton label={s.addService} onClick={openNew} />
+          </>
+        }
+        footer={<DataTableFooter state={pagination} />}
+      >
+        <Table containerClassName="max-h-[65vh] overflow-y-auto">
+          <TableHeader className={stickyHeaderClass}>
+            <TableRow className="hover:bg-transparent">
+              <TableHead className={headClass}>{s.colName}</TableHead>
+              <TableHead className={headClass}>{s.colSection}</TableHead>
+              <TableHead className={headClass}>{s.speciesScopeLabel}</TableHead>
+              <TableHead className={cn(headClass, "text-right")}>{s.colPrice}</TableHead>
+              <TableHead className={cn(headClass, "text-center")}>{t.common.status}</TableHead>
+              <TableHead className={cn(headClass, "text-center")}>{t.common.actions}</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {filtered.length === 0 ? (
+              <TableRow className="hover:bg-transparent">
+                <TableCell colSpan={6} className="py-16 text-center text-muted-foreground">
+                  <div className="flex flex-col items-center gap-2">
+                    <WandSparkles className="h-10 w-10 opacity-40" />
+                    {services.length === 0 ? s.empty : s.noMatches}
+                  </div>
+                </TableCell>
+              </TableRow>
+            ) : (
+              paged.map((r) => {
+                const hints = [
+                  r.defaultOn ? s.defaultOnTitle : null,
+                  r.commissionPercent || r.commissionFlat
+                    ? s.commissionBadge(r.commissionPercent ?? 0, r.commissionFlat ?? 0)
+                    : null,
+                ].filter(Boolean);
+                return (
+                  <TableRow key={r.id} className={rowClass}>
+                    <TableCell className={cn(cellClass, "min-w-[11rem] whitespace-normal")}>
+                      <div className="font-medium">{r.name}</div>
+                      {hints.length > 0 && <div className="text-xs text-muted-foreground">{hints.join(" · ")}</div>}
+                    </TableCell>
+                    <TableCell className={cn(cellClass, "whitespace-nowrap")}>{sectionLabel(r.section)}</TableCell>
+                    <TableCell className={cn(cellClass, "whitespace-nowrap")}>
+                      {r.speciesScope ? t.labels.species[r.speciesScope] : s.speciesBoth}
+                    </TableCell>
+                    <TableCell className={cn(cellClass, "text-right whitespace-nowrap tabular-nums")}>
+                      {r.price > 0 ? (
+                        <span className="font-bold">{formatBaht(r.price)}</span>
+                      ) : (
+                        // ราคา 0 + ติ๊กให้อัตโนมัติในหมวดอาบน้ำ = รายการที่รวมอยู่ในค่าอาบน้ำแล้ว ไม่ใช่ลืมตั้งราคา
+                        <span className="text-xs text-muted-foreground">
+                          {r.section === "BATH" && r.defaultOn ? s.includedInBath : s.noPriceBadge}
+                        </span>
+                      )}
+                    </TableCell>
+                    <TableCell className={cn(cellClass, "text-center")}>
+                      <StatusPill active={r.active} />
+                    </TableCell>
+                    <TableCell className={cn(cellClass, "text-center")}>
+                      <RowEditButton name={r.name} onClick={() => openEdit(r)} />
+                    </TableCell>
+                  </TableRow>
+                );
+              })
+            )}
+          </TableBody>
+        </Table>
+      </ManagerCard>
+
+      <EditPanel
+        open={open}
+        onOpenChange={setOpen}
+        title={editing ? s.editService : s.addService}
+        pending={isPending}
+        canSave={!!form.name.trim()}
+        onSave={save}
+        deleteLabel={s.deleteThis}
+        onDelete={editing ? () => remove(editing) : undefined}
+      >
+        <div className="space-y-1.5">
+          <Label htmlFor="service-name">{s.colName}</Label>
           <Input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={t.settings.services.searchPlaceholder}
-            className="pl-9"
+            id="service-name"
+            required
+            value={form.name}
+            placeholder={s.namePlaceholder}
+            onChange={(e) => patch({ name: e.target.value })}
+            className={fieldClass}
           />
         </div>
-        {inactiveCount > 0 && (
-          <label className="flex shrink-0 cursor-pointer items-center gap-2 text-xs text-muted-foreground">
-            <Switch checked={showInactive} onCheckedChange={setShowInactive} />
-            {t.settings.services.showInactive}
-          </label>
-        )}
-      </div>
 
-      {grouped.map(([key, list]) => (
-        <div key={key}>
-          <div className="mb-2 flex items-center gap-2 border-b pb-1.5">
-            <span className="text-sm font-semibold">{labelFor(key)}</span>
-            <Badge variant="secondary" className="text-[10px] font-normal">
-              {t.settings.services.countBadge(list.length)}
-            </Badge>
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              className="ml-auto h-7 text-xs text-muted-foreground"
-              onClick={() => openNewForGroup(key)}
-            >
-              <Plus className="h-3.5 w-3.5" /> {t.settings.services.addToGroup}
-            </Button>
+        <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-1.5">
+            <Label htmlFor="service-price">{s.priceFieldLabel}</Label>
+            <Input
+              id="service-price"
+              type="number"
+              inputMode="numeric"
+              min={0}
+              step={1}
+              placeholder="0"
+              value={form.price}
+              onChange={(e) => patch({ price: e.target.value })}
+              className={cn(fieldClass, "font-semibold")}
+            />
           </div>
-          <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
-            {list.map((s) => (
-              <Card key={s.id} className={!s.active ? "opacity-50" : undefined}>
-                <CardContent className="py-2.5">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-baseline justify-between gap-2">
-                        <span className="min-w-0 leading-snug font-medium break-words">{s.name}</span>
-                        {s.price > 0 ? (
-                          <span className="shrink-0 text-sm font-semibold text-primary">
-                            {formatBaht(s.price)}
-                          </span>
-                        ) : (
-                          <Badge variant="outline" className="shrink-0 text-[10px]">
-                            {t.settings.services.noPriceBadge}
-                          </Badge>
-                        )}
-                      </div>
-                      <div className="flex flex-wrap items-center gap-1 pt-1.5">
-                        {s.speciesScope && (
-                          <Badge variant="secondary" className="text-[10px]">
-                            {t.labels.species[s.speciesScope]}
-                          </Badge>
-                        )}
-                        {s.defaultOn && (
-                          <Badge variant="secondary" className="text-[10px]">
-                            {t.settings.services.defaultOnCheckbox.split(" (")[0]}
-                          </Badge>
-                        )}
-                        {!s.active && (
-                          <Badge variant="outline" className="text-[10px]">
-                            {t.common.inactive}
-                          </Badge>
-                        )}
-                        {(s.commissionPercent || s.commissionFlat) && (
-                          <Badge variant="secondary" className="text-[10px]">
-                            {t.settings.services.commissionBadge(
-                              s.commissionPercent ?? 0,
-                              s.commissionFlat ?? 0
-                            )}
-                          </Badge>
-                        )}
-                      </div>
-                    </div>
-                    <div className="flex shrink-0 gap-0.5">
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        className="h-7 w-7"
-                        aria-label={t.common.edit}
-                        onClick={() => openEdit(s)}
-                      >
-                        <Pencil className="h-3.5 w-3.5" />
-                      </Button>
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        className="h-7 w-7"
-                        aria-label={t.common.delete}
-                        onClick={() => remove(s.id)}
-                      >
-                        <Trash2 className="h-3.5 w-3.5 text-destructive" />
-                      </Button>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
+          <div className="min-w-0 space-y-1.5">
+            <Label>{s.colSection}</Label>
+            <Select
+              value={form.section}
+              onValueChange={(v) => patch({ section: (v as Section) ?? "BATH" })}
+              items={Object.fromEntries(SECTIONS.map((k) => [k, sectionLabel(k)]))}
+            >
+              <SelectTrigger aria-label={s.colSection} className={cn(fieldClass, "h-11! w-full")}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {SECTIONS.map((k) => (
+                  <SelectItem key={k} value={k}>
+                    {sectionLabel(k)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
         </div>
-      ))}
-      {services.length === 0 ? (
-        <p className="py-10 text-center text-sm text-muted-foreground">{t.settings.services.empty}</p>
-      ) : shownCount === 0 ? (
-        <p className="py-10 text-center text-sm text-muted-foreground">
-          {t.settings.services.noMatches}
-        </p>
-      ) : null}
 
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>
-              {editing ? t.settings.services.editService : t.settings.services.addService}
-            </DialogTitle>
-          </DialogHeader>
-          <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
-            <div className="space-y-2 sm:col-span-2">
-              <Label>{t.settings.services.nameLabel}</Label>
-              <Input
-                value={form.name}
-                onChange={(e) => setForm({ ...form, name: e.target.value })}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>{t.settings.services.categoryLabel}</Label>
-              <Select
-                value={form.category}
-                onValueChange={(v) =>
-                  setForm({ ...form, category: (v as ServiceCategory) ?? "BATH" })
-                }
-                items={t.labels.serviceCategory}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {(Object.keys(t.labels.serviceCategory) as ServiceCategory[])
-                    .filter((c) => c !== "PET_TAXI" || form.category === "PET_TAXI")
-                    .map((c) => (
-                    <SelectItem key={c} value={c}>
-                      {t.labels.serviceCategory[c]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label>{t.settings.services.groupLabel}</Label>
-              <Select
-                value={form.group}
-                onValueChange={(v) => setForm({ ...form, group: v ?? "none" })}
-                items={{
-                  none: t.settings.services.groupNone,
-                  ...t.labels.serviceGroup,
-                }}
-                disabled={form.category !== "BATH"}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">{t.settings.services.groupNone}</SelectItem>
-                  {(Object.keys(t.labels.serviceGroup) as ServiceGroup[]).map((g) => (
-                    <SelectItem key={g} value={g}>
-                      {t.labels.serviceGroup[g]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label>{t.settings.services.speciesScopeLabel}</Label>
-              <Select
-                value={form.speciesScope}
-                onValueChange={(v) => setForm({ ...form, speciesScope: v ?? "both" })}
-                items={{ both: t.settings.services.speciesBoth, DOG: t.labels.species.DOG, CAT: t.labels.species.CAT }}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="both">{t.settings.services.speciesBoth}</SelectItem>
-                  {(["DOG", "CAT"] as Species[]).map((sp) => (
-                    <SelectItem key={sp} value={sp}>
-                      {t.labels.species[sp]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label>{t.settings.services.priceLabel}</Label>
-              <Input
-                type="number"
-                min={0}
-                value={form.price}
-                onChange={(e) => setForm({ ...form, price: e.target.value })}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>{t.settings.services.sortOrderLabel}</Label>
-              <Input
-                type="number"
-                value={form.sortOrder}
-                onChange={(e) => setForm({ ...form, sortOrder: e.target.value })}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>{t.settings.services.commissionPercentLabel}</Label>
-              <Input
-                type="number"
-                min={0}
-                max={100}
-                value={form.commissionPercent}
-                onChange={(e) => setForm({ ...form, commissionPercent: e.target.value })}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>{t.settings.services.commissionFlatLabel}</Label>
-              <Input
-                type="number"
-                min={0}
-                value={form.commissionFlat}
-                onChange={(e) => setForm({ ...form, commissionFlat: e.target.value })}
-              />
-            </div>
-            <label className="flex items-start gap-2 pt-1 text-sm sm:col-span-2">
-              <input
-                type="checkbox"
-                checked={form.defaultOn}
-                onChange={(e) => setForm({ ...form, defaultOn: e.target.checked })}
-                className="mt-0.5 h-4 w-4 shrink-0 accent-primary"
-              />
-              <span>{t.settings.services.defaultOnCheckbox}</span>
-            </label>
-            <label className="flex items-center justify-between gap-2 rounded-lg border p-3 text-sm sm:col-span-2">
-              <span className="font-medium">{t.settings.services.activeToggleLabel}</span>
-              <Switch
-                checked={form.active}
-                onCheckedChange={(checked) => setForm({ ...form, active: checked })}
-              />
-            </label>
-          </div>
-          <DialogFooter>
-            <Button onClick={save} disabled={isPending || !form.name}>
-              {isPending ? <Loader2 className="animate-spin" /> : <Save />}
-              {t.common.save}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </div>
+        <ChoiceButtons
+          label={s.speciesScopeLabel}
+          value={form.species}
+          options={(["both", "DOG", "CAT"] as const).map((k) => ({ value: k, label: speciesLabels[k] }))}
+          onChange={(species) => patch({ species })}
+        />
+
+        <div className="space-y-2">
+          <ChoiceButtons<CommissionMode>
+            label={s.commissionTitle}
+            value={form.commission}
+            options={[
+              { value: "none", label: s.commissionNone },
+              { value: "percent", label: s.commissionPercentShort },
+              { value: "flat", label: s.commissionFlatShort },
+              // ข้อมูลเดิมบางรายการอาจตั้งไว้ทั้งสองแบบ — ให้เห็นและแก้ได้ ไม่ตัดค่าทิ้งเงียบๆ
+              ...(editing?.commissionPercent && editing.commissionFlat
+                ? [{ value: "both" as const, label: s.commissionBoth }]
+                : []),
+            ]}
+            onChange={(commission) => patch({ commission })}
+          />
+          {usesPercent && (
+            <Input
+              type="number"
+              min={0}
+              max={100}
+              step="any"
+              required
+              aria-label={s.commissionPercentLabel}
+              placeholder={s.commissionPercentLabel}
+              value={form.commissionPercent}
+              onChange={(e) => patch({ commissionPercent: e.target.value })}
+              className={fieldClass}
+            />
+          )}
+          {usesFlat && (
+            <Input
+              type="number"
+              min={0}
+              step={1}
+              required
+              aria-label={s.commissionFlatLabel}
+              placeholder={s.commissionFlatLabel}
+              value={form.commissionFlat}
+              onChange={(e) => patch({ commissionFlat: e.target.value })}
+              className={fieldClass}
+            />
+          )}
+        </div>
+
+        <SwitchGroup>
+          <SwitchRow
+            title={t.settings.shared.active}
+            hint={s.activeHint}
+            checked={form.active}
+            onChange={(active) => patch({ active })}
+          />
+          <SwitchRow
+            title={s.defaultOnTitle}
+            hint={s.defaultOnHint}
+            checked={form.defaultOn}
+            onChange={(defaultOn) => patch({ defaultOn })}
+          />
+        </SwitchGroup>
+
+        <div className="flex items-center justify-between gap-3">
+          <Label htmlFor="service-order">{s.sortOrderLabel}</Label>
+          <Input
+            id="service-order"
+            type="number"
+            step={1}
+            value={form.sortOrder}
+            onChange={(e) => patch({ sortOrder: e.target.value })}
+            className={cn(fieldClass, "w-24 text-center")}
+          />
+        </div>
+      </EditPanel>
+    </>
   );
 }

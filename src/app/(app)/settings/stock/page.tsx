@@ -1,9 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { PageHeader } from "@/components/page-header";
 import { StockManager } from "@/components/settings/stock-manager";
-import { ProductImportExport } from "@/components/product-import-export";
-import { getDictionary } from "@/i18n/get-dictionary";
-import { getLocale } from "@/i18n/get-locale";
 import { requireStaffUser } from "@/lib/auth-helpers";
 import { getBranchScope } from "@/lib/branch";
 import { getBranchStockMap } from "@/lib/branch-stock";
@@ -16,13 +12,8 @@ export default async function StockSettingsPage() {
     prisma.product.findMany({ orderBy: { createdAt: "desc" } }),
     getBranchStockMap(scope.filterBranchId),
   ]);
-  const t = getDictionary(await getLocale());
   return (
-    <div className="mx-auto max-w-5xl">
-      <PageHeader
-        title={t.settings.stock.title}
-        action={<ProductImportExport />}
-      />
+    <div className="mx-auto max-w-[1800px]">
       <BranchPageFilter scope={scope} />
       <StockManager
         products={products.map((p) => ({
