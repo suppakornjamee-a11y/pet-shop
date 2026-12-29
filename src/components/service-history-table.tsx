@@ -83,13 +83,11 @@ export function ServiceHistoryTable({
   kind,
   fileDate,
   title,
-  subtitle,
 }: {
   rows: ServiceHistoryRow[];
   kind: "BATH" | "OTHER";
   fileDate: string;
   title: string;
-  subtitle: string;
 }) {
   const { t, locale } = useI18n();
   const en = locale === "en";
@@ -180,7 +178,6 @@ export function ServiceHistoryTable({
       <div className="flex flex-col gap-3 border-b border-pink-200/60 bg-gradient-to-r from-[#ffd6e7] via-[#ffe3ef] to-[#ffedf5] dark:border-border dark:from-pink-500/20 dark:via-pink-500/15 dark:to-pink-500/10 px-5 py-4 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
         <div className="min-w-0">
           <h1 className="text-xl font-bold text-foreground">{title}</h1>
-          <p className="text-sm text-foreground/70">{subtitle}</p>
         </div>
 
         <div className="flex w-full flex-col gap-2.5 sm:flex-row sm:items-center lg:w-auto lg:shrink-0">

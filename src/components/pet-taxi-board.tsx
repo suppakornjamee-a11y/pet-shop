@@ -31,6 +31,7 @@ import { useI18n } from "@/components/i18n-provider";
 import { useConfirm } from "@/components/confirm-provider";
 import { ThaiDatePicker } from "@/components/thai-date-picker";
 import { CalendarRangeToolbar } from "@/components/calendar-range-toolbar";
+import { ServiceHistoryTabs } from "@/components/service-history-tabs";
 import { SlotGridTable, slotAddClass, slotChipClass, type SlotGridDay } from "@/components/slot-grid-table";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -97,11 +98,11 @@ function toMin(t: string) {
 function slotEnd(s: string) {
   return `${String(Number(s.slice(0, 2)) + 1).padStart(2, "0")}:00`;}
 
-function slotLabel(s: string) {
+export function slotLabel(s: string) {
   return `${s} - ${slotEnd(s)}`;}
 
 /** ช่วงเวลามาตรฐานที่เวลานี้ตกอยู่ (null = นอกช่วง) */
-function slotOf(time: string): string | null {
+export function slotOf(time: string): string | null {
   const mins = toMin(time);
   for (const s of PET_TAXI_SLOTS) {
     const start = toMin(s);
@@ -110,13 +111,13 @@ function slotOf(time: string): string | null {
   return null;}
 
 /** ชื่อลูกค้าเต็มพร้อมนามสกุล เช่น "ศุภกร จงพิริยะไพบูลย์" */
-function customerFullName(name: string, nickname: string | null | undefined) {
+export function customerFullName(name: string, nickname: string | null | undefined) {
   const last = nickname?.trim();
   if (!last || name.trim().includes(last)) return name;
   return (name.trim() + " " + last).trim();}
 
 /** ชื่อลูกค้าใน popup รายละเอียด: ไทยนำหน้าด้วย "คุณ" (ถ้ายังไม่มี), อังกฤษแสดงชื่ออย่างเดียว */
-function customerDisplayName(fullName: string, th: boolean) {
+export function customerDisplayName(fullName: string, th: boolean) {
   const n = fullName.trim();
   if (!th || n.startsWith("คุณ")) return n;
   return "คุณ" + n;}
@@ -150,7 +151,7 @@ function reminderPetLabel(r: PetTaxiReminderItem, th: boolean) {
 }
 
 /** ชื่อบนตาราง ทีละตัว: แสดงชื่อสัตว์เลี้ยงล้วน ไม่มีคำว่า "น้อง" นำหน้า เพราะช่องแคบ ชื่อจะโดนตัด */
-function reminderChipNames(r: PetTaxiReminderItem): string[] {
+export function reminderChipNames(r: PetTaxiReminderItem): string[] {
   const names = reminderPets(r).map((x) => x.name);
   const list = names.length > 0 ? names : (r.petName ?? "").split(",");
   const cleaned = list.map((n) => n.trim().replace(/^น้อง\s*(?=\S)/, "")).filter(Boolean);
@@ -188,6 +189,20 @@ function PawDecor({ className }: { className?: string }) {
     </svg>
   );}
 
+export type PetTaxiStatus = "booked" | "undelivered" | "delivered";
+
+/** สถานะของคิว: จัดส่งแล้ว · เลยวันนัดแล้วยังไม่จัดส่ง · จองไว้ (วันนี้หรือวันถัดไป) */
+export function petTaxiStatus(done: boolean, date: string, today: string): PetTaxiStatus {
+  if (done) return "delivered";
+  return date < today ? "undelivered" : "booked";
+}
+
+export const petTaxiStatusPill: Record<PetTaxiStatus, string> = {
+  booked: "bg-[#FFE4F0] text-[#D6337C] dark:bg-primary/15 dark:text-primary",
+  undelivered: "bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-300",
+  delivered: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300",
+};
+
 type BookingState = {
   mode: "create" | "edit";
   editId: string | null;
@@ -199,35 +214,19 @@ type BookingState = {
   pickupLocation: string;
   note: string;};
 
-export function PetTaxiBoard({
-  today,
-  view,
-  start,
-  dateRange,
-  prevStart,
-  nextStart,
-  year,
-  month,
-  yearOptions,
-  monthsWithBookings,
-  rangeLabel,
+/** ป๊อปอัปจอง/แก้ไข/รายละเอียดคิว พร้อมปรับสถานะและยกเลิก — ใช้ร่วมกันทั้งหน้าปฏิทินและหน้าประวัติ */
+export function usePetTaxiDialogs({
   reminders,
   customers,
-  holidays,}: {
-  today: string;
-  view: RangeView;
-  start: string;
-  dateRange: string[];
-  prevStart: string;
-  nextStart: string;
-  year: number;
-  month: number;
-  yearOptions: number[];
-  monthsWithBookings: number[];
-  rangeLabel: string;
+  today,
+  onSaved,
+}: {
   reminders: PetTaxiReminderItem[];
   customers: PetTaxiCustomerOption[];
-  holidays: PetTaxiHoliday[];}) {
+  today: string;
+  /** เรียกหลังบันทึกสำเร็จ ก่อนรีเฟรชข้อมูล */
+  onSaved?: (saved: PetTaxiReminderItem) => void;
+}) {
   const { t, locale } = useI18n();
   const p = t.petTaxi;
   const th = locale === "th";
@@ -246,24 +245,10 @@ export function PetTaxiBoard({
     if (idx >= 0) return reminders.map((r) => (r.id === justSaved.id ? { ...r, ...justSaved } : r));
     return [...reminders, justSaved];
   }, [reminders, justSaved]);
-  const byDay = React.useMemo(() => {
-    const map = new Map<string, PetTaxiReminderItem[]>();
-    for (const r of allReminders) {
-      const list = map.get(r.date) ?? [];
-      list.push(r);
-      map.set(r.date, list);
-    }
-    for (const list of map.values()) list.sort((a, b) => a.time.localeCompare(b.time));
-    return map;
-  }, [allReminders]);
-  const holidayByDay = React.useMemo(() => new Map(holidays.map((h) => [h.date, h.title])), [holidays]);
   const isDone = (r: PetTaxiReminderItem) => doneOverride[r.id] ?? r.done;
-  /** คิวของวันที่ผ่านมาแล้วแต่ยังไม่ได้ปรับสถานะ (ยังไม่ได้ทำเครื่องหมายว่าเรียกรถแล้ว) */
-  const overdueOf = (date: string) => (date < today ? (byDay.get(date) ?? []).filter((r) => !isDone(r)) : []);
   const detail = detailId
     ? allReminders.find((r) => r.id === detailId) ?? (justSaved?.id === detailId ? justSaved : null)
     : null;
-  const href = (date: string) => `/calendar-pet-taxi?start=${date}&view=${view}`;
   const fmtFullDate = (d: string) =>
     new Intl.DateTimeFormat(intlLocale, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(
       new Date(`${d}T00:00:00Z`)
@@ -340,6 +325,108 @@ export function PetTaxiBoard({
     });
   }
 
+  return {
+    /** รายการทั้งหมด รวมรายการที่เพิ่งบันทึกแต่หน้ายังรีเฟรชไม่เสร็จ */
+    allReminders,
+    isDone,
+    openBooking,
+    openDetail: setDetailId,
+    dialogs: (
+      <>
+        {/* ---------- Booking popup ---------- */}
+        {booking && (
+          <BookingDialog
+            state={booking}
+            customers={customers}
+            today={today}
+            onClose={() => setBooking(null)}
+            onSaved={(saved, mode) => {
+              setBooking(null);
+              setJustSaved(saved);
+              setDetailId(saved.id);
+              if (mode === "create") toast.success(p.savedBooking);
+              startTransition(() => {
+                onSaved?.(saved);
+                router.refresh();
+              });
+            }}
+          />
+        )}
+        {/* ---------- Detail popup ---------- */}
+        {detail && (
+          <DetailDialog
+            item={detail}
+            done={doneOverride[detail.id] ?? detail.done}
+            today={today}
+            fmtFullDate={fmtFullDate}
+            onClose={() => setDetailId(null)}
+            onEdit={() => openEdit(detail)}
+            onToggleDone={() => toggleDone(detail)}
+            onDelete={() => remove(detail)}
+          />
+        )}
+      </>
+    ),
+  };
+}
+
+export function PetTaxiBoard({
+  today,
+  view,
+  start,
+  dateRange,
+  prevStart,
+  nextStart,
+  year,
+  month,
+  yearOptions,
+  monthsWithBookings,
+  rangeLabel,
+  reminders,
+  customers,
+  holidays,}: {
+  today: string;
+  view: RangeView;
+  start: string;
+  dateRange: string[];
+  prevStart: string;
+  nextStart: string;
+  year: number;
+  month: number;
+  yearOptions: number[];
+  monthsWithBookings: number[];
+  rangeLabel: string;
+  reminders: PetTaxiReminderItem[];
+  customers: PetTaxiCustomerOption[];
+  holidays: PetTaxiHoliday[];}) {
+  const { t, locale } = useI18n();
+  const p = t.petTaxi;
+  const th = locale === "th";
+  const router = useRouter();
+  const href = (date: string) => `/calendar-pet-taxi?start=${date}&view=${view}`;
+  const { allReminders, isDone, openBooking, openDetail, dialogs } = usePetTaxiDialogs({
+    reminders,
+    customers,
+    today,
+    onSaved: (saved) => {
+      // วันที่จองอยู่นอกช่วงที่กำลังดู — เลื่อนตารางไปช่วงที่มีวันนั้น
+      if (!dateRange.includes(saved.date)) router.push(href(saved.date));
+    },
+  });
+  const byDay = React.useMemo(() => {
+    const map = new Map<string, PetTaxiReminderItem[]>();
+    for (const r of allReminders) {
+      const list = map.get(r.date) ?? [];
+      list.push(r);
+      map.set(r.date, list);
+    }
+    for (const list of map.values()) list.sort((a, b) => a.time.localeCompare(b.time));
+    return map;
+  }, [allReminders]);
+  const holidayByDay = React.useMemo(() => new Map(holidays.map((h) => [h.date, h.title])), [holidays]);
+  /** คิวของวันที่ผ่านมาแล้วแต่ยังไม่ได้ปรับสถานะ (ยังไม่ได้ทำเครื่องหมายว่าเรียกรถแล้ว) */
+  const overdueOf = (date: string) => (date < today ? (byDay.get(date) ?? []).filter((r) => !isDone(r)) : []);
+
   // ---------- ตาราง: แถว = ช่วงเวลา Pet Taxi (+ เวลานอกช่วงที่มีนัดอยู่จริง), คอลัมน์ = วันที่ ----------
   const offSlotTimes = [
     ...new Set(
@@ -403,7 +490,7 @@ export function PetTaxiBoard({
       <CalendarRangeToolbar
         locale={locale}
         basePath="/calendar-pet-taxi"
-        tabs={<h1 className="text-3xl font-bold tracking-tight">{p.title}</h1>}
+        tabs={<ServiceHistoryTabs kind="TAXI" active="booking" />}
         view={view}
         start={start}
         today={today}
@@ -455,7 +542,7 @@ export function PetTaxiBoard({
                   <button
                     key={r.id}
                     type="button"
-                    onClick={() => setDetailId(r.id)}
+                    onClick={() => openDetail(r.id)}
                     title={overdue ? `${label} · ${p.overdueTitle(1)}` : label}
                     className={cn(
                       slotChipClass,
@@ -493,41 +580,7 @@ export function PetTaxiBoard({
         }}
       />
 
-      {/* ---------- Booking popup ---------- */}
-      {booking && (
-        <BookingDialog
-          state={booking}
-          customers={customers}
-          today={today}
-          onClose={() => setBooking(null)}
-          onSaved={(saved, mode) => {
-            setBooking(null);
-            setJustSaved(saved);
-            setDetailId(saved.id);
-            if (mode === "create") toast.success(p.savedBooking);
-            startTransition(() => {
-              // วันที่จองอยู่นอกช่วงที่กำลังดู — เลื่อนตารางไปช่วงที่มีวันนั้น
-              if (!dateRange.includes(saved.date)) {
-                router.push(href(saved.date));
-              }
-              router.refresh();
-            });
-          }}
-        />
-      )}
-      {/* ---------- Detail popup ---------- */}
-      {detail && (
-        <DetailDialog
-          item={detail}
-          done={doneOverride[detail.id] ?? detail.done}
-          today={today}
-          fmtFullDate={fmtFullDate}
-          onClose={() => setDetailId(null)}
-          onEdit={() => openEdit(detail)}
-          onToggleDone={() => toggleDone(detail)}
-          onDelete={() => remove(detail)}
-        />
-      )}
+      {dialogs}
     </div>
   );}
 
@@ -1024,6 +1077,7 @@ function DetailDialog({
   const isDone = done;
   /** นัดของวันที่ผ่านมาแล้ว — แก้ไขไม่ได้ (ยังปรับสถานะจัดส่งได้) */
   const isPast = item.date < today;
+  const status = petTaxiStatus(isDone, item.date, today);
   const slot = slotOf(item.time);
   const timeText = slot ? slotLabel(slot) : item.time;
   const pets = reminderPets(item);
@@ -1170,13 +1224,15 @@ function DetailDialog({
               <span
                 className={cn(
                   "ml-auto inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold",
-                  isDone
-                    ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300"
-                    : "bg-[#FFE4F0] text-[#D6337C] dark:bg-primary/15 dark:text-primary"
+                  petTaxiStatusPill[status]
                 )}
               >
-                <Check className="h-3.5 w-3.5" strokeWidth={3} />
-                {isDone ? p.deliveredStatus : p.bookedStatus}
+                {status === "undelivered" ? (
+                  <AlertCircle className="h-3.5 w-3.5" strokeWidth={2.5} />
+                ) : (
+                  <Check className="h-3.5 w-3.5" strokeWidth={3} />
+                )}
+                {{ booked: p.bookedStatus, undelivered: p.undeliveredStatus, delivered: p.deliveredStatus }[status]}
               </span>
             </div>
             <div className="mt-3.5 space-y-3 text-[15px] text-[#2B2230] dark:text-foreground">

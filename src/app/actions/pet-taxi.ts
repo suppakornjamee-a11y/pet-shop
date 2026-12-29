@@ -91,6 +91,7 @@ function rowPetIds(r: { petIds: string[]; petId: string | null }): string[] {
 
 function revalidate() {
   revalidatePath("/calendar-pet-taxi");
+  revalidatePath("/orders/pet-taxi");
 }
 
 type Resolved = {

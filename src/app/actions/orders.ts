@@ -12,7 +12,13 @@ import { decrementBranchStock } from "@/lib/branch-stock";
 import { isAdminLikeRole } from "@/lib/roles";
 import { buildPromptPayPayload } from "@/lib/promptpay";
 import { sendLinePush, buildLiffDeepLink } from "@/lib/line";
-import { CUSTOMER_CONFIRMED_LOG_SUFFIX, QUEUE_REJECT_LOG_PREFIX, SCHEDULE_CHANGED_LOG } from "@/lib/order-log";
+import {
+  actualStayLog,
+  CUSTOMER_CONFIRMED_LOG_SUFFIX,
+  latestActualStay,
+  QUEUE_REJECT_LOG_PREFIX,
+  SCHEDULE_CHANGED_LOG,
+} from "@/lib/order-log";
 import { buildBookingConfirmedText } from "@/lib/booking-messages";
 import { formatBaht, formatDateLong, formatDateTime, formatTime } from "@/lib/format";
 import { roomDisplayName, roomUnitDisplayName } from "@/lib/room-label";
@@ -26,7 +32,7 @@ import {
   lockAndCheckPackageUse,
   type BoardingPackageBalance,
 } from "@/lib/boarding-package";
-import { buildSlotDate, isValidDateStr, isValidTimeStr } from "@/lib/slots";
+import { buildSlotDate, isValidDateStr, isValidTimeStr, toThaiDateStr } from "@/lib/slots";
 import { REQUEST_PAYMENT_TTL_MS, syncBookingRequestForOrder, syncBookingRequestStatus } from "@/lib/booking-request";
 import type { Role } from "@/generated/prisma/enums";
 import type { ActionResult } from "./customers";
@@ -904,7 +910,17 @@ export async function expireStaleQueueHolds({ dryRun = false }: { dryRun?: boole
 
 export type UpdateOrderStatusResult = ActionResult & { cctvReminder?: boolean };
 
-export async function updateOrderStatusImpl(orderId: string, status: string): Promise<UpdateOrderStatusResult> {
+/** วัน-เวลาเช็คอิน/เช็คเอาท์จริงที่พนักงานเลือกในกล่องเล็กก่อนกดบันทึก (เวลาไทย) */
+export type StayTimeInput = { date: string; time: string };
+const stayTimeSchema = z.object({ date: z.string().refine(isValidDateStr), time: z.string().refine(isValidTimeStr) });
+/** เผื่อนาฬิกาเครื่องพนักงานเดินเร็วกว่าเซิร์ฟเวอร์เล็กน้อย */
+const STAY_TIME_FUTURE_TOLERANCE_MS = 5 * 60_000;
+
+export async function updateOrderStatusImpl(
+  orderId: string,
+  status: string,
+  stayTime?: StayTimeInput
+): Promise<UpdateOrderStatusResult> {
   const user = await requireUser();
   const parsed = statusSchema.safeParse(status);
   if (!parsed.success) return { ok: false, error: "สถานะไม่ถูกต้อง" };
@@ -961,11 +977,43 @@ export async function updateOrderStatusImpl(orderId: string, status: string): Pr
     }
   }
 
+  // ออเดอร์ห้องพัก: ลงวัน-เวลาเช็คอิน/เช็คเอาท์จริง — ไม่แตะเวลาที่จองไว้ (ปฏิทินกับการคิดเงินใช้เวลาจอง)
+  let stayLog: string | null = null;
+  if (stayTime && orderKind === "BOARDING" && (target === "IN_PROGRESS" || target === "COMPLETED")) {
+    const picked = stayTimeSchema.safeParse(stayTime);
+    const at = picked.success ? buildSlotDate(picked.data.date, picked.data.time) : null;
+    if (!picked.success || !at || Number.isNaN(at.getTime())) {
+      return { ok: false, error: "กรุณาเลือกวันที่และเวลาให้ครบ" };
+    }
+    if (at.getTime() > Date.now() + STAY_TIME_FUTURE_TOLERANCE_MS) {
+      return { ok: false, error: "เลือกวันที่และเวลาล่วงหน้าไม่ได้" };
+    }
+    if (order.checkInAt && picked.data.date < toThaiDateStr(order.checkInAt)) {
+      return { ok: false, error: "วันที่ต้องไม่ก่อนวันเช็คอินที่จองไว้" };
+    }
+    if (target === "COMPLETED") {
+      const logs = await prisma.orderActivityLog.findMany({
+        where: { orderId },
+        orderBy: { createdAt: "desc" },
+        select: { action: true },
+      });
+      const checkedInAt = latestActualStay(logs, "IN");
+      if (checkedInAt && at.getTime() <= checkedInAt.getTime()) {
+        return { ok: false, error: "เวลาเช็คเอาท์ต้องอยู่หลังเวลาเช็คอิน" };
+      }
+    }
+    stayLog = actualStayLog(target === "COMPLETED" ? "OUT" : "IN", picked.data.date, picked.data.time);
+  }
+
   const alreadyInProgress = order.status === "IN_PROGRESS";
 
-  const updated = await prisma.order.update({
-    where: { id: orderId },
-    data: { status: target, updatedById: user.id },
+  const updated = await prisma.$transaction(async (tx) => {
+    const row = await tx.order.update({
+      where: { id: orderId },
+      data: { status: target, updatedById: user.id },
+    });
+    if (stayLog) await tx.orderActivityLog.create({ data: { orderId, action: stayLog, createdById: user.id } });
+    return row;
   });
 
   let joinedOnly = false;
@@ -1001,8 +1049,12 @@ export async function updateOrderStatusImpl(orderId: string, status: string): Pr
   return { ok: true, message, ...(cctvReminder ? { cctvReminder: true } : {}) };
 }
 
-export async function updateOrderStatus(orderId: string, status: string): Promise<UpdateOrderStatusResult> {
-  return localizeActionResult(await updateOrderStatusImpl(orderId, status));
+export async function updateOrderStatus(
+  orderId: string,
+  status: string,
+  stayTime?: StayTimeInput
+): Promise<UpdateOrderStatusResult> {
+  return localizeActionResult(await updateOrderStatusImpl(orderId, status, stayTime));
 }
 
 /**

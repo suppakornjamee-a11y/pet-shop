@@ -31,6 +31,34 @@ export const appointmentReminderLog = (appointmentDate: string) =>
 /** ต่อท้ายบันทึกกิจกรรมเมื่อพนักงานเพิ่มบริการ/ค่าใช้จ่ายระหว่างทำงาน — ยืนยันว่าลูกค้ารับทราบและยินยอมแล้ว */
 export const CUSTOMER_CONFIRMED_LOG_SUFFIX = " — ลูกค้ายืนยันแล้ว";
 
+/**
+ * วัน-เวลาที่เช็คอิน/เช็คเอาท์จริงของออเดอร์ห้องพัก — พนักงานระบุเองตอนกดปุ่ม (แยกจากเวลาที่จองไว้ checkInAt/checkOutAt)
+ * เก็บเป็นบันทึกกิจกรรม จึงรู้ด้วยว่าใครเป็นคนลง · รูปแบบ "เช็คอินจริง: 2026-12-29 13:05" (เวลาไทย)
+ */
+const ACTUAL_STAY_LOG_PREFIX = { IN: "เช็คอินจริง: ", OUT: "เช็คเอาท์จริง: " } as const;
+export type ActualStayKind = keyof typeof ACTUAL_STAY_LOG_PREFIX;
+export const actualStayLog = (kind: ActualStayKind, date: string, time: string) =>
+  `${ACTUAL_STAY_LOG_PREFIX[kind]}${date} ${time}`;
+export function parseActualStayLog(action: string): { kind: ActualStayKind; at: Date } | null {
+  for (const kind of ["IN", "OUT"] as const) {
+    const prefix = ACTUAL_STAY_LOG_PREFIX[kind];
+    if (!action.startsWith(prefix)) continue;
+    const m = action.slice(prefix.length).match(/^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2})$/);
+    if (!m) return null;
+    const at = new Date(`${m[1]}T${m[2]}:00+07:00`);
+    return Number.isNaN(at.getTime()) ? null : { kind, at };
+  }
+  return null;
+}
+/** เวลาเช็คอิน/เช็คเอาท์จริงล่าสุดของออเดอร์ — logs ต้องเรียงใหม่ไปเก่า */
+export function latestActualStay(logs: { action: string }[], kind: ActualStayKind): Date | null {
+  for (const l of logs) {
+    const hit = parseActualStayLog(l.action);
+    if (hit?.kind === kind) return hit.at;
+  }
+  return null;
+}
+
 /** บันทึกกิจกรรมตอนระบบลบรูปตัวอย่างทรงขนที่ครบกำหนดเก็บ */
 export const STYLE_IMAGES_PURGED_LOG = "ลบรูปตัวอย่างทรงขนอัตโนมัติ (ครบ 30 วันนับจากวันที่ลูกค้าอัปโหลด)";
 

@@ -88,12 +88,10 @@ export function BoardingStatusTable({
   rows,
   fileDate,
   title,
-  subtitle,
 }: {
   rows: BoardingStatusRow[];
   fileDate: string;
   title: string;
-  subtitle: string;
 }) {
   const { t, locale } = useI18n();
   const en = locale === "en";
@@ -176,7 +174,6 @@ export function BoardingStatusTable({
       <div className="flex flex-col gap-3 border-b border-pink-200/60 bg-gradient-to-r from-[#ffd6e7] via-[#ffe3ef] to-[#ffedf5] dark:border-border dark:from-pink-500/20 dark:via-pink-500/15 dark:to-pink-500/10 px-5 py-4 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
         <div className="min-w-0">
           <h1 className="text-xl font-bold text-foreground">{title}</h1>
-          <p className="text-sm text-foreground/70">{subtitle}</p>
         </div>
 
         <div className="flex w-full flex-col gap-2.5 sm:flex-row sm:items-center lg:w-auto lg:shrink-0">
@@ -236,7 +233,11 @@ export function BoardingStatusTable({
                 return (
                   <TableRow key={r.id} className="border-pink-100/60 hover:bg-pink-50/30 dark:border-border dark:hover:bg-muted/30">
                     <TableCell className="px-4 py-2.5 @max-[73rem]:px-2.5 @max-[46rem]:px-2 font-medium tabular-nums">
-                      <Link href={`/orders/${r.id}`} className="hover:text-primary">
+                      {/* ตารางแคบ (แท็บเล็ตแนวตั้ง): เลขที่จองขึ้นบรรทัดใหม่ ให้ปุ่มดูรายละเอียดไม่ตกขอบ */}
+                      <Link
+                        href={`/orders/${r.id}`}
+                        className="hover:text-primary @max-[50rem]:inline-block @max-[50rem]:min-w-[7.5rem] @max-[50rem]:whitespace-normal"
+                      >
                         {r.code}
                       </Link>
                     </TableCell>

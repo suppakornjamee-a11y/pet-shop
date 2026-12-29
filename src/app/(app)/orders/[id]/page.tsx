@@ -47,7 +47,7 @@ import { OrderItemsRows } from "@/components/order-items-rows";
 import { OrderExportImageButton, type OrderExportData } from "@/components/order-export-image-button";
 import { StyleImagesViewer } from "@/components/style-images-viewer";
 import { FleaCheckPanel } from "@/components/flea-check-panel";
-import { FLEA_STAFF_CHECKED_LOG, parseFleaCheckLog } from "@/lib/order-log";
+import { FLEA_STAFF_CHECKED_LOG, latestActualStay, parseFleaCheckLog } from "@/lib/order-log";
 import { orderLogDisplayText } from "@/lib/order-log-display";
 import { fleaCheckDisplayText } from "@/lib/flea-tick-check";
 import { orderItemDisplayName } from "@/lib/order-item-label";
@@ -208,6 +208,9 @@ export default async function OrderDetailPage(props: PageProps<"/orders/[id]">) 
       petSpecies: order.pet.species,
       serviceDate: toThaiDateStr(order.appointmentAt ?? order.checkInAt ?? new Date()),
     }).kind === "COVERED";
+  // เวลาเช็คอิน/เช็คเอาท์จริงที่พนักงานลงไว้ตอนกดปุ่ม (ออเดอร์ห้องพัก)
+  const actualCheckInAt = latestActualStay(order.activityLogs, "IN");
+  const actualCheckOutAt = latestActualStay(order.activityLogs, "OUT");
   const backHref = order.roomId
     ? "/boarding"
     : order.queueType === "OTHER" || order.queueType === "PET_TAXI"
@@ -481,6 +484,11 @@ export default async function OrderDetailPage(props: PageProps<"/orders/[id]">) 
                   iHaveStartedNotFinished={iHaveStartedNotFinished}
                   badgeInfo={badgeInfo}
                   beforeServiceDay={isBeforeServiceDay(order)}
+                  bookedStay={
+                    order.checkInAt && order.checkOutAt
+                      ? { checkInAt: order.checkInAt.toISOString(), checkOutAt: order.checkOutAt.toISOString() }
+                      : null
+                  }
                 />}
               </div>
               {orderKind === "BATH" && activeWorkers.length > 0 && (
@@ -529,6 +537,22 @@ export default async function OrderDetailPage(props: PageProps<"/orders/[id]">) 
                         timeZone: "Asia/Bangkok",
                       }).format(order.checkOutAt)}
                     </div>
+                    {(actualCheckInAt || actualCheckOutAt) && (
+                      <>
+                        <div>
+                          {t.orders.actualCheckIn}:{" "}
+                          <span className="font-semibold text-foreground">
+                            {actualCheckInAt ? formatDateTime(actualCheckInAt, locale) : "-"}
+                          </span>
+                        </div>
+                        <div>
+                          {t.orders.actualCheckOut}:{" "}
+                          <span className="font-semibold text-foreground">
+                            {actualCheckOutAt ? formatDateTime(actualCheckOutAt, locale) : "-"}
+                          </span>
+                        </div>
+                      </>
+                    )}
                   </div>
                   <div className="flex flex-wrap gap-2 pt-1 text-xs">
                     {order.nannyType !== "NONE" && (

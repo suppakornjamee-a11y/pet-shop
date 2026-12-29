@@ -38,35 +38,113 @@ const EN_MONTHS = [
   "December",
 ];
 
-const THAI_WEEKDAYS = ["อา", "จ", "อ", "พ", "พฤ", "ศ", "ส"];
-const EN_WEEKDAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
+export const THAI_WEEKDAYS = ["อา", "จ", "อ", "พ", "พฤ", "ศ", "ส"];
+export const EN_WEEKDAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
 
-function parseIso(str?: string): { y: number; m: number; d: number } | null {
+export function parseIso(str?: string): { y: number; m: number; d: number } | null {
   if (!str || !/^\d{4}-\d{2}-\d{2}$/.test(str)) return null;
   const [y, m, d] = str.split("-").map(Number);
   if (m < 1 || m > 12 || d < 1 || d > 31) return null;
   return { y, m, d };
 }
 
-function toIso(y: number, m: number, d: number): string {
+export function toIso(y: number, m: number, d: number): string {
   return `${y}-${pad2(m)}-${pad2(d)}`;
 }
 
-function daysInMonth(y: number, m: number): number {
+export function daysInMonth(y: number, m: number): number {
   return new Date(Date.UTC(y, m, 0)).getUTCDate();
 }
 
-function firstWeekday(y: number, m: number): number {
+export function firstWeekday(y: number, m: number): number {
   return new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
 }
 
-function formatDisplay(str: string | undefined, th: boolean): string {
+export function formatDisplay(str: string | undefined, th: boolean): string {
   const p = parseIso(str);
   if (!p) return "";
   const year = th ? p.y + 543 : p.y;
   return `${pad2(p.d)}/${pad2(p.m)}/${year}`;
+}
+
+export type CalendarView = { y: number; m: number };
+
+/** หัวปฏิทิน: ปุ่มเลื่อนเดือน + เลือกเดือน/ปี พ.ศ. — ใช้ร่วมกันทั้งตัวเลือกวันเดียวและตัวเลือกช่วงวันที่ */
+export function CalendarMonthNav({
+  view,
+  onViewChange,
+  th,
+  min,
+  max,
+}: {
+  view: CalendarView;
+  onViewChange: (view: CalendarView) => void;
+  th: boolean;
+  min?: string;
+  max?: string;
+}) {
+  const months = th ? THAI_MONTHS : EN_MONTHS;
+  const thisYear = parseIso(todayThaiStr())!.y;
+  const minYear = Math.min(parseIso(min)?.y ?? thisYear, view.y, thisYear - 30);
+  const maxYear = Math.max(parseIso(max)?.y ?? thisYear, view.y, thisYear + 5);
+  const years: number[] = [];
+  for (let y = maxYear; y >= minYear; y--) years.push(y);
+
+  function shiftMonth(delta: number) {
+    const d = new Date(Date.UTC(view.y, view.m - 1 + delta, 1));
+    onViewChange({ y: d.getUTCFullYear(), m: d.getUTCMonth() + 1 });
+  }
+
+  return (
+    <div className="mb-2.5 flex items-center justify-between gap-2">
+      <button
+        type="button"
+        onClick={() => shiftMonth(-1)}
+        aria-label={th ? "เดือนก่อนหน้า" : "Previous month"}
+        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+      >
+        <ChevronLeft className="h-4 w-4" />
+      </button>
+
+      <div className="flex min-w-0 items-center gap-1.5">
+        <select
+          aria-label={th ? "เลือกเดือน" : "Select month"}
+          value={view.m}
+          onChange={(e) => onViewChange({ ...view, m: Number(e.target.value) })}
+          className="h-7 max-w-[120px] cursor-pointer rounded-md bg-transparent px-1.5 text-sm font-semibold text-foreground outline-none hover:bg-accent focus:bg-accent"
+        >
+          {months.map((label, idx) => (
+            <option key={label} value={idx + 1} className="bg-popover text-popover-foreground">
+              {label}
+            </option>
+          ))}
+        </select>
+        <select
+          aria-label={th ? "เลือกปี พ.ศ." : "Select year"}
+          value={view.y}
+          onChange={(e) => onViewChange({ ...view, y: Number(e.target.value) })}
+          className="h-7 cursor-pointer rounded-md bg-transparent px-1.5 text-sm font-semibold tabular-nums text-foreground outline-none hover:bg-accent focus:bg-accent"
+        >
+          {years.map((y) => (
+            <option key={y} value={y} className="bg-popover text-popover-foreground">
+              {th ? y + 543 : y}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <button
+        type="button"
+        onClick={() => shiftMonth(1)}
+        aria-label={th ? "เดือนถัดไป" : "Next month"}
+        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+      >
+        <ChevronRight className="h-4 w-4" />
+      </button>
+    </div>
+  );
 }
 
 export interface ThaiDatePickerProps {
@@ -126,7 +204,7 @@ export function ThaiDatePicker({
   const selectedParts = parseIso(currentValue);
 
   const [open, setOpen] = React.useState(false);
-  const [view, setView] = React.useState<{ y: number; m: number }>(() =>
+  const [view, setView] = React.useState<CalendarView>(() =>
     selectedParts ? { y: selectedParts.y, m: selectedParts.m } : { y: todayParts.y, m: todayParts.m }
   );
 
@@ -145,24 +223,9 @@ export function ThaiDatePicker({
     setOpen(false);
   }
 
-  function shiftMonth(delta: number) {
-    setView((prev) => {
-      const d = new Date(Date.UTC(prev.y, prev.m - 1 + delta, 1));
-      return { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1 };
-    });
-  }
-
   const totalDays = daysInMonth(view.y, view.m);
   const blanks = firstWeekday(view.y, view.m);
-  const months = th ? THAI_MONTHS : EN_MONTHS;
   const weekdays = th ? THAI_WEEKDAYS : EN_WEEKDAYS;
-
-  const minParts = parseIso(min);
-  const maxParts = parseIso(max);
-  const minYear = Math.min(minParts ? minParts.y : todayParts.y - 30, view.y, todayParts.y - 30);
-  const maxYear = Math.max(maxParts ? maxParts.y : todayParts.y + 5, view.y, todayParts.y + 5);
-  const years: number[] = [];
-  for (let y = maxYear; y >= minYear; y--) years.push(y);
 
   const canSelectToday = (!min || todayStr >= min) && (!max || todayStr <= max);
   const showClear = (clearable ?? !required) && Boolean(currentValue);
@@ -209,53 +272,7 @@ export function ThaiDatePicker({
         <Popover.Portal>
           <Popover.Positioner side="bottom" align={align} sideOffset={6} className="isolate z-50 outline-none">
             <Popover.Popup className="z-50 w-[308px] rounded-2xl border border-pink-100 bg-popover p-3 text-popover-foreground shadow-lg ring-1 ring-foreground/5 outline-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 dark:border-border">
-              {/* Header: Prev / Month + Buddhist Year selects / Next */}
-              <div className="mb-2.5 flex items-center justify-between gap-2">
-                <button
-                  type="button"
-                  onClick={() => shiftMonth(-1)}
-                  aria-label={th ? "เดือนก่อนหน้า" : "Previous month"}
-                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                </button>
-
-                <div className="flex min-w-0 items-center gap-1.5">
-                  <select
-                    aria-label={th ? "เลือกเดือน" : "Select month"}
-                    value={view.m}
-                    onChange={(e) => setView((v) => ({ ...v, m: Number(e.target.value) }))}
-                    className="h-7 max-w-[120px] cursor-pointer rounded-md bg-transparent px-1.5 text-sm font-semibold text-foreground outline-none hover:bg-accent focus:bg-accent"
-                  >
-                    {months.map((label, idx) => (
-                      <option key={label} value={idx + 1} className="bg-popover text-popover-foreground">
-                        {label}
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    aria-label={th ? "เลือกปี พ.ศ." : "Select year"}
-                    value={view.y}
-                    onChange={(e) => setView((v) => ({ ...v, y: Number(e.target.value) }))}
-                    className="h-7 cursor-pointer rounded-md bg-transparent px-1.5 text-sm font-semibold tabular-nums text-foreground outline-none hover:bg-accent focus:bg-accent"
-                  >
-                    {years.map((y) => (
-                      <option key={y} value={y} className="bg-popover text-popover-foreground">
-                        {th ? y + 543 : y}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => shiftMonth(1)}
-                  aria-label={th ? "เดือนถัดไป" : "Next month"}
-                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-                >
-                  <ChevronRight className="h-4 w-4" />
-                </button>
-              </div>
+              <CalendarMonthNav view={view} onViewChange={setView} th={th} min={min} max={max} />
 
               {/* Weekday labels */}
               <div className="mb-1 grid grid-cols-7 text-center text-[11px] font-medium text-muted-foreground">

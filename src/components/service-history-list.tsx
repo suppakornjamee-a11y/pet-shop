@@ -6,9 +6,10 @@ import { branchDisplayName, branchWhere, getBranchScope } from "@/lib/branch";
 import { BranchPageFilter } from "@/components/branch-page-filter";
 import { formatBaht, formatDateTime } from "@/lib/format";
 import { getStatusBadgeInfo, type StatusBadgeInfo } from "@/lib/order-kind";
-import { thaiDayRange, todayThaiStr, isValidDateStr } from "@/lib/slots";
+import { HISTORY_MAX_ROWS, historyFileDate, historyQueryRange, type HistoryRange } from "@/lib/history-range";
 import { ServiceHistoryTabs } from "@/components/service-history-tabs";
-import { DateFilter } from "@/components/date-filter";
+import { DateRangeFilter } from "@/components/date-range-filter";
+import { HistoryLimitNotice } from "@/components/history-limit-notice";
 import { PawPrint } from "@/components/dashboard-illustrations";
 import type { StatusTone } from "@/components/boarding-status-table";
 import { ServiceHistoryTable, type ServiceHistoryRow } from "@/components/service-history-table";
@@ -50,13 +51,13 @@ export async function ServiceHistoryList({
   queueType,
   basePath,
   status,
-  date,
+  range,
 }: {
   queueType: "BATH" | "OTHER";
   basePath: string;
   status: string;
-  /** วันที่ที่เลือก (YYYY-MM-DD) — ไม่ส่งมา = วันนี้ */
-  date?: string;
+  /** ช่วงวันที่ที่เลือก — ครั้งแรกที่เข้าหน้านี้คือวันนี้วันเดียว */
+  range: HistoryRange;
 }) {
   const user = await requireUser();
   const scope = await getBranchScope();
@@ -76,9 +77,7 @@ export async function ServiceHistoryList({
     { label: t.orders.filterCancelled, value: "CANCELLED" },
   ];
 
-  // ครั้งแรกที่เข้าหน้านี้ให้ดึงเฉพาะของวันนี้ก่อน
-  const selectedDate = date && isValidDateStr(date) ? date : todayThaiStr();
-  const { start, end } = thaiDayRange(selectedDate);
+  const { start, end } = historyQueryRange(range);
 
   const orders = await prisma.order.findMany({
     where: {
@@ -103,7 +102,7 @@ export async function ServiceHistoryList({
     },
     // ออเดอร์ใหม่ล่าสุดอยู่บนสุด
     orderBy: { createdAt: "desc" },
-    take: 100,
+    take: HISTORY_MAX_ROWS,
   });
 
   function statusLabel(info: StatusBadgeInfo): string {
@@ -155,18 +154,21 @@ export async function ServiceHistoryList({
         <PawPrint className="absolute top-8 right-32 h-5 w-5 -rotate-12 text-primary/10" />
       </div>
 
-      {/* แท็บจอง/ประวัติการจอง + ตัวเลือกวันที่ (ปฏิทิน พ.ศ.) */}
+      {/* แท็บจอง/ประวัติการจอง + ตัวเลือกช่วงวันที่ (ปฏิทิน พ.ศ.) */}
       <BranchPageFilter scope={scope} />
       <div className="relative mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <ServiceHistoryTabs kind={queueType} active="history" />
-        <div className="flex shrink-0 flex-wrap items-center gap-2 [&_button.rounded-lg]:h-10 [&_button.rounded-lg]:rounded-full [&_button.rounded-lg]:border-pink-100 [&_button.rounded-lg]:bg-white dark:[&_button.rounded-lg]:border-border dark:[&_button.rounded-lg]:bg-card [&_button.rounded-lg]:min-w-[210px] [&_button.rounded-lg]:px-5 [&_button.rounded-lg]:shadow-[0_2px_10px_rgba(236,72,153,0.06)]">
-          <DateFilter
-            value={selectedDate}
+        <div className="shrink-0">
+          <DateRangeFilter
+            from={range.from}
+            to={range.to}
             basePath={basePath}
             keepParams={{ status: activeStatus !== "all" ? activeStatus : undefined }}
           />
         </div>
       </div>
+
+      <HistoryLimitNotice count={orders.length} en={en} />
 
       {/* ตัวกรองสถานะ */}
       <div className="mb-6 flex flex-wrap gap-2">
@@ -177,7 +179,8 @@ export async function ServiceHistoryList({
               key={f.value}
               href={`${basePath}?${new URLSearchParams({
                 ...(f.value !== "all" ? { status: f.value } : {}),
-                date: selectedDate,
+                from: range.from,
+                to: range.to,
               }).toString()}`}
               aria-current={active ? "page" : undefined}
               className={cn(
@@ -199,17 +202,8 @@ export async function ServiceHistoryList({
           <ServiceHistoryTable
             rows={rows}
             kind={queueType}
-            fileDate={selectedDate}
+            fileDate={historyFileDate(range)}
             title={queueType === "BATH" ? t.orders.titleBath : t.orders.titleOther}
-            subtitle={
-              queueType === "BATH"
-                ? en
-                  ? "Check bath booking statuses and follow up on your bookings here"
-                  : "ตรวจสอบสถานะการจองอาบน้ำและติดตามรายการได้ที่นี่"
-                : en
-                    ? "Check service booking statuses and follow up on your bookings here"
-                    : "ตรวจสอบสถานะการจองบริการและติดตามรายการได้ที่นี่"
-            }
           />
         </div>
       </div>

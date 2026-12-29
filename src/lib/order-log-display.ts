@@ -10,8 +10,10 @@ import {
   QUEUE_REJECT_LOG_PREFIX,
   SCHEDULE_CHANGED_LOG,
   STYLE_IMAGES_PURGED_LOG,
+  parseActualStayLog,
   parseFleaCheckLog,
 } from "@/lib/order-log";
+import { formatDateTime } from "@/lib/format";
 import { fleaCheckDisplayText } from "@/lib/flea-tick-check";
 
 /**
@@ -46,6 +48,12 @@ const PREFIXES: [string, string][] = [
 ];
 
 export function orderLogDisplayText(action: string, locale: Locale): string {
+  // เก็บวันที่แบบ ค.ศ. ไว้ให้โค้ดอ่านกลับได้ — ตอนแสดงแปลงเป็นวันที่แบบเดียวกับทั้งหน้า
+  const stay = parseActualStayLog(action);
+  if (stay) {
+    const label = locale === "en" ? { IN: "Checked in: ", OUT: "Checked out: " } : { IN: "เช็คอินจริง: ", OUT: "เช็คเอาท์จริง: " };
+    return label[stay.kind] + formatDateTime(stay.at, locale);
+  }
   if (locale !== "en" || !action) return action;
   if (EXACT[action]) return EXACT[action];
 

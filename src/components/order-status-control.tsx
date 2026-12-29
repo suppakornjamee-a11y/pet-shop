@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Loader2, PlayCircle, CheckCircle2, Ban, CalendarCheck } from "lucide-react";
+import { Loader2, PlayCircle, CheckCircle2, Ban, CalendarCheck, LogIn, Save } from "lucide-react";
 import {
   updateOrderStatus,
   markGroomerFinished,
@@ -22,10 +22,14 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ThaiDatePicker } from "@/components/thai-date-picker";
 import { Textarea } from "@/components/ui/textarea";
 import { notifyStaffAlertsChanged } from "@/lib/staff-alerts-signal";
 import { useI18n } from "@/components/i18n-provider";
+import { formatDateTime } from "@/lib/format";
+import { toThaiDateStr, toThaiTimeStr } from "@/lib/slots";
 
 export function OrderStatusControl({
   orderId,
@@ -38,6 +42,7 @@ export function OrderStatusControl({
   badgeInfo,
   beforeServiceDay = false,
   isShopOrder = false,
+  bookedStay = null,
 }: {
   orderId: string;
   status: OrderStatus;
@@ -51,20 +56,37 @@ export function OrderStatusControl({
   beforeServiceDay?: boolean;
   /** บิลร้านอาหารไม่มีขั้นตอนดำเนินการ/เช็คเอ้าท์ — เหลือแค่ยกเลิกบิล */
   isShopOrder?: boolean;
+  /** ออเดอร์ห้องพัก: เวลาที่จองไว้ (ISO) — แสดงในกล่องลงเวลาเช็คอิน/เช็คเอาท์จริง */
+  bookedStay?: { checkInAt: string; checkOutAt: string } | null;
   /** ออเดอร์ที่อยู่ในคำขอจอง — อนุมัติ/แจ้งคิวไม่ว่างทำที่กล่องคำขอจองทั้งคำขอ ไม่ใช่ทีละใบ */
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [cctvOpen, setCctvOpen] = useState(false);
   const [rejectOpen, setRejectOpen] = useState(false);
   const [rejectReason, setRejectReason] = useState("");
 
-  function change(next: OrderStatus) {
+  // กล่องลงวัน-เวลาเช็คอิน/เช็คเอาท์จริง (เฉพาะห้องพัก) — ค่าตั้งต้นคือเวลาตอนกดปุ่ม
+  const [stayOpen, setStayOpen] = useState(false);
+  const [stayTarget, setStayTarget] = useState<"IN_PROGRESS" | "COMPLETED">("IN_PROGRESS");
+  const [stayDate, setStayDate] = useState("");
+  const [stayTime, setStayTime] = useState("");
+
+  function openStayDialog(target: "IN_PROGRESS" | "COMPLETED") {
+    const now = new Date();
+    setStayTarget(target);
+    setStayDate(toThaiDateStr(now));
+    setStayTime(toThaiTimeStr(now));
+    setStayOpen(true);
+  }
+
+  function change(next: OrderStatus, at?: { date: string; time: string }) {
     startTransition(async () => {
-      const res = await updateOrderStatus(orderId, next);
+      const res = await updateOrderStatus(orderId, next, at);
       if (!res.ok) toast.error(res.error);
       else {
+        setStayOpen(false);
         toast.success(res.message);
         if (res.cctvReminder) setCctvOpen(true);
         router.refresh();
@@ -138,7 +160,9 @@ export function OrderStatusControl({
   const hideActionsForFinishedGroomer = badgeInfo.kind === "GROOMER_FINISHED";
   const checkoutBlocked = badgeInfo.kind === "AWAITING_PAYMENT";
 
-  const startBlocked = showStart && orderKind === "BOARDING" && !isFullyPaid;
+  const isBoarding = orderKind === "BOARDING";
+  const startBlocked = showStart && isBoarding && !isFullyPaid;
+  const isCheckingOut = stayTarget === "COMPLETED";
 
   return (
     <>
@@ -167,9 +191,12 @@ export function OrderStatusControl({
           )}
           {showStart && (
             <div>
-              <Button onClick={() => change("IN_PROGRESS")} disabled={isPending || startBlocked || beforeServiceDay}>
-                {isPending ? <Loader2 className="animate-spin" /> : <PlayCircle />}
-                {t.orders.startWork}
+              <Button
+                onClick={() => (isBoarding ? openStayDialog("IN_PROGRESS") : change("IN_PROGRESS"))}
+                disabled={isPending || startBlocked || beforeServiceDay}
+              >
+                {isPending ? <Loader2 className="animate-spin" /> : isBoarding ? <LogIn /> : <PlayCircle />}
+                {isBoarding ? t.orders.boardingCheckIn : t.orders.startWork}
               </Button>
               {startBlocked && (
                 <p className="mt-1 text-xs text-muted-foreground">{t.orders.startBlockedNotFullyPaid}</p>
@@ -186,7 +213,17 @@ export function OrderStatusControl({
               {t.orders.finishMyWork}
             </Button>
           )}
-          {showCheckout && (
+          {showCheckout && isBoarding && (
+            <Button
+              className="bg-emerald-600 hover:bg-emerald-700"
+              onClick={() => openStayDialog("COMPLETED")}
+              disabled={isPending || checkoutBlocked || beforeServiceDay}
+            >
+              {isPending ? <Loader2 className="animate-spin" /> : <CheckCircle2 />}
+              {t.orders.finishWork}
+            </Button>
+          )}
+          {showCheckout && !isBoarding && (
             <ConfirmButton
               className="bg-emerald-600 hover:bg-emerald-700"
               title={t.orders.confirmFinishTitle}
@@ -243,6 +280,65 @@ export function OrderStatusControl({
             >
               {isPending ? <Loader2 className="animate-spin" /> : <Ban />}
               {t.orders.rejectQueue}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={stayOpen} onOpenChange={(open) => !isPending && setStayOpen(open)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{isCheckingOut ? t.orders.finishWork : t.orders.boardingCheckIn}</DialogTitle>
+            {bookedStay && (
+              <DialogDescription>
+                {t.orders.stayBookedAt(
+                  formatDateTime(isCheckingOut ? bookedStay.checkOutAt : bookedStay.checkInAt, locale)
+                )}
+              </DialogDescription>
+            )}
+          </DialogHeader>
+          <form
+            id="stay-time-form"
+            className="grid grid-cols-2 gap-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (stayDate && stayTime) change(stayTarget, { date: stayDate, time: stayTime });
+            }}
+          >
+            <div className="min-w-0 space-y-1.5">
+              <Label className="text-xs">{t.orders.stayDate}</Label>
+              <ThaiDatePicker
+                aria-label={t.orders.stayDate}
+                className="h-10"
+                value={stayDate}
+                min={bookedStay ? toThaiDateStr(new Date(bookedStay.checkInAt)) : undefined}
+                max={toThaiDateStr(new Date())}
+                clearable={false}
+                onChange={(v) => v && setStayDate(v)}
+              />
+            </div>
+            <div className="min-w-0 space-y-1.5">
+              <Label className="text-xs" htmlFor="stay-time">
+                {t.orders.stayTime}
+              </Label>
+              <Input
+                id="stay-time"
+                type="time"
+                required
+                className="h-10"
+                value={stayTime}
+                onChange={(e) => setStayTime(e.target.value)}
+              />
+            </div>
+          </form>
+          {isCheckingOut && <p className="text-xs text-muted-foreground">{t.orders.confirmFinishDescription}</p>}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setStayOpen(false)} disabled={isPending}>
+              {t.common.cancel}
+            </Button>
+            <Button type="submit" form="stay-time-form" disabled={isPending || !stayDate || !stayTime}>
+              {isPending ? <Loader2 className="animate-spin" /> : <Save />}
+              {t.common.save}
             </Button>
           </DialogFooter>
         </DialogContent>
