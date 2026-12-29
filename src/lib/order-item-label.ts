@@ -18,6 +18,13 @@ export function orderItemDisplayName(name: string, locale: Locale | string): str
   // รายการคิดราคาโรงแรมแบบใหม่ (ชนิดสัตว์/น้ำหนัก + แพ็คเกจ + บริการเสริม)
   const pkg = name.match(/^แพ็คเกจ (5 ฟรี 1|9 ฟรี 1) \(ฟรี (\d+) คืน\)$/);
   if (pkg) return "Package " + (pkg[1] === "5 ฟรี 1" ? "5+1 free" : "9+1 free") + " (" + nightsText(Number(pkg[2])) + " free)";
+  // แพ็คเกจแบบซื้อเหมา — "ห้อง A Size S (แพ็คเกจ 9 ฟรี 1)" / "(แพ็คเกจ 9 ฟรี 1 × 2)"
+  const roomPkg = name.match(/^(.*) \(แพ็คเกจ (5|9) ฟรี 1( × \d+)?\)$/);
+  if (roomPkg) return roomPkg[1] + " (Package " + roomPkg[2] + "+1 free" + (roomPkg[3] ?? "") + ")";
+  const roomUse = name.match(/^(.*) \(ใช้แพ็คเกจ (\d+) คืน\)$/);
+  if (roomUse) return roomUse[1] + " (" + nightsText(Number(roomUse[2])) + " from package)";
+  if (name === "ฝากเกินเวลา (ครึ่งวัน)") return "Late pick-up (half day)";
+  if (name === "ฝากเกินเวลา (เต็มวัน)") return "Late pick-up (full day)";
   const cctv = name.match(/^กล้องวงจรปิด \((\d+) คืน\)(.*)$/);
   if (cctv) return "CCTV (" + nightsText(Number(cctv[1])) + ")" + cctv[2];
   const unit = (n: string, one: string, many: string) => n + " " + (n === "1" ? one : many);
@@ -45,6 +52,14 @@ export function translateBoardingDetail(detail: string): string {
   return detail
     .replace(/ราคา Base/g, "Base")
     .replace(/ค่าห้อง/g, "Room")
+    .replace(/คืนที่เกินแพ็คเกจ /g, "Beyond package: ")
+    .replace(/พักได้ /g, "stay up to ")
+    .replace(/ตัดจาก /g, "From ")
+    .replace(/ เหลืออีก /g, " — remaining: ")
+    .replace(/ส่วนต่าง(?=ค่าห้อง|Room)/g, "extra ")
+    .replace(/รับช้า /g, "Late by ")
+    .replace(/(\d+) ชม\./g, (_m, n) => n + (n === "1" ? " hr" : " hrs"))
+    .replace(/(\d+) นาที/g, "$1 min")
     .replace(/(\d+) คืน/g, (_m, n) => n + (n === "1" ? " night" : " nights"))
     .replace(/(\d+) วัน/g, (_m, n) => n + (n === "1" ? " day" : " days"))
     .replace(/(\d+) ครั้ง/g, (_m, n) => n + (n === "1" ? " time" : " times"))

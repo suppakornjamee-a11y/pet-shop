@@ -261,7 +261,7 @@ function ProductGrid({
     );
   }
   return (
-    <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+    <div className="grid grid-cols-2 gap-3 xl:grid-cols-3 2xl:grid-cols-4">
       {products.map((p) => (
         <ProductCard
           key={p.id}
@@ -506,7 +506,7 @@ function OrderPanel({
 }) {
   const empty = lines.length === 0;
   return (
-    <aside className="flex flex-col self-start overflow-hidden rounded-3xl border border-border/70 bg-card shadow-[0_6px_24px_-12px_rgb(236_72_153/0.28)] lg:sticky lg:top-4 lg:min-h-[calc(100vh-9rem)]">
+    <aside className="flex flex-col self-start overflow-hidden rounded-3xl border border-border/70 bg-card shadow-[0_6px_24px_-12px_rgb(236_72_153/0.28)] md:sticky md:top-20 md:min-h-[calc(100vh-9rem)] xl:top-4">
       <div className="flex items-center justify-between gap-3 px-5 py-4">
         <div className="flex items-center gap-2.5 text-lg font-bold">
           <ShoppingCart className="h-6 w-6 text-primary" />
@@ -689,7 +689,7 @@ export function ShopMenu({
   return (
     <>
       {/* ซ้าย = เมนูอาหาร, ขวา = รายการสั่งซื้อ (จอเล็กวางต่อท้าย) */}
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_17rem] lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div ref={menuTop} className="min-w-0 scroll-mt-4">
           {header}
           <Tabs value={tab} onValueChange={(v) => setTab(v === "pet" ? "pet" : "human")}>

@@ -357,17 +357,17 @@ export default async function DashboardPage(props: PageProps<"/">) {
               href={filterHref(s.key)}
               aria-pressed={active}
               className={cn(
-                "group relative flex items-center gap-4 overflow-hidden rounded-3xl border border-pink-200/80 bg-gradient-to-br from-[#FDECF3] to-[#FBE1EC] px-6 py-6 shadow-[0_6px_24px_-12px_rgb(236_72_153/0.35)] transition-shadow hover:shadow-[0_10px_28px_-12px_rgb(236_72_153/0.55)] dark:border-border dark:from-card dark:to-card",
+                "group relative flex items-center gap-4 overflow-hidden rounded-3xl border border-pink-200/80 bg-gradient-to-br from-[#FDECF3] to-[#FBE1EC] px-6 py-6 md:max-xl:px-5 md:max-xl:py-4 shadow-[0_6px_24px_-12px_rgb(236_72_153/0.35)] transition-shadow hover:shadow-[0_10px_28px_-12px_rgb(236_72_153/0.55)] dark:border-border dark:from-card dark:to-card",
                 active && "ring-2 ring-primary"
               )}
             >
               <AccentStrokes className="absolute top-3 left-3 h-6 w-6 text-primary" />
-              <s.Illustration className="h-24 w-28 shrink-0" />
+              <s.Illustration className="h-24 w-28 shrink-0 md:max-xl:h-20 md:max-xl:w-24" />
               <div className="min-w-0 flex-1">
                 {/* ห้ามตัดบรรทัด — คำทับศัพท์อย่าง "เช็คเอ้าท์" ไม่มีในพจนานุกรมตัดคำ เบราว์เซอร์จะตัดกลางคำ */}
                 <div className="text-lg leading-snug font-semibold whitespace-nowrap sm:text-xl">{s.title}</div>
                 <div className="mt-1 flex items-baseline gap-2">
-                  <span className="text-6xl leading-none font-extrabold tracking-tight text-primary tabular-nums">
+                  <span className="text-6xl leading-none font-extrabold tracking-tight text-primary tabular-nums md:max-xl:text-5xl">
                     {s.value}
                   </span>
                   <span className="text-xl text-foreground/80">{t.dashboard.unitPets}</span>
@@ -384,24 +384,26 @@ export default async function DashboardPage(props: PageProps<"/">) {
       </div>
 
       {/* ทางลัด: จองโรงแรม / จองอาบน้ำ / จองเพ็ทแท็กซี่ / คาเฟ่และเพ็ทช็อป — การ์ดแนวนอนเตี้ยลงครึ่งหนึ่ง */}
-      <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      {/* 4 ปุ่มแถวเดียว: จอแคบกว่า 1800px ไอคอนอยู่บนชื่อ ชื่อจะได้ไม่โดนตัด · จอกว้างกว่านั้นเรียงแนวนอนมีลูกศร */}
+      <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-4 md:max-xl:gap-3">
         {quickActions.map((a) => (
           <Link
             key={a.href}
             href={a.href}
             className={cn(
               "group relative flex min-h-20 items-center gap-3 overflow-hidden rounded-3xl bg-gradient-to-br px-4 py-3.5 shadow-[0_8px_24px_-12px_rgb(236_72_153/0.5)] transition-transform hover:-translate-y-0.5 dark:border dark:from-card dark:to-card",
+              "md:max-[1800px]:flex-col md:max-[1800px]:justify-center md:max-[1800px]:gap-1.5 md:max-[1800px]:px-2 md:max-[1800px]:text-center",
               a.bg
             )}
           >
-            <PawPrint className="pointer-events-none absolute top-2.5 right-16 h-6 w-6 rotate-12 text-white/50" />
-            <PawPrint className="pointer-events-none absolute right-24 bottom-2 h-4 w-4 -rotate-12 text-white/40" />
-            <Sparkle className="pointer-events-none absolute top-3 right-28 h-3 w-3 text-white/80" />
+            <PawPrint className="pointer-events-none absolute top-2.5 right-16 h-6 w-6 rotate-12 text-white/50 md:max-[1800px]:right-3" />
+            <PawPrint className="pointer-events-none absolute right-24 bottom-2 h-4 w-4 -rotate-12 text-white/40 md:max-[1800px]:right-auto md:max-[1800px]:left-3" />
+            <Sparkle className="pointer-events-none absolute top-3 right-28 h-3 w-3 text-white/80 md:max-[1800px]:right-auto md:max-[1800px]:left-4" />
             <span className="relative flex h-12 w-[4.5rem] shrink-0 items-center justify-center">{a.icon}</span>
-            <span className="relative min-w-0 flex-1 truncate text-lg leading-tight font-bold text-[#3B1F2E] dark:text-foreground">
+            <span className="relative min-w-0 flex-1 truncate text-lg leading-tight font-bold text-[#3B1F2E] md:max-[1800px]:max-w-full md:max-[1800px]:flex-none md:max-xl:text-base md:max-xl:leading-6 dark:text-foreground">
               {a.label}
             </span>
-            <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white shadow-md transition-transform group-hover:translate-x-0.5 dark:bg-background">
+            <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white shadow-md md:max-[1800px]:hidden transition-transform group-hover:translate-x-0.5 dark:bg-background">
               <ChevronRight className="h-5 w-5" />
             </span>
           </Link>
@@ -409,9 +411,9 @@ export default async function DashboardPage(props: PageProps<"/">) {
       </div>
 
       {/* แถวล่าง: ตารางงานวันนี้ / การจองที่จะถึงนี้ / แจ้งเตือน */}
-      <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-2 2xl:grid-cols-[1fr_1.2fr_20rem]">
-        {/* ตารางงานของวัน — ไทม์ไลน์เรียงตามเวลา */}
-        <Card className="rounded-3xl">
+      <div className="mt-5 grid grid-cols-1 gap-5 md:grid-cols-2 2xl:grid-cols-[1fr_1.2fr_20rem]">
+        {/* ตารางงานของวัน — ไทม์ไลน์เรียงตามเวลา · ตอนเป็น 2 คอลัมน์ให้สูงเท่าการ์ดขวา 2 ใบ จะได้ไม่เหลือช่องว่าง */}
+        <Card className="rounded-3xl md:max-2xl:row-span-2">
           <CardHeader className="flex items-center gap-3">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-pink-100 text-primary dark:bg-pink-950">
               <CalendarDays className="h-5 w-5" />

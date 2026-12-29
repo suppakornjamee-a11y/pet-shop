@@ -3,7 +3,8 @@
 import type { ReactNode } from "react";
 import { Plus, Minus, Trash2, Gift, Check, X, Info, Heart } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { formatBaht } from "@/lib/format";
+import { formatBaht, formatDate } from "@/lib/format";
+import type { BoardingPackageBalance } from "@/lib/boarding-package";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -14,6 +15,7 @@ import {
   CCTV_RATE,
   MEDICATION_RATE,
   FACE_WASH_RATE,
+  rateKeyLabel,
   type BoardingBillingMode,
   type BoardingOptions,
   type BoardingPackage,
@@ -109,6 +111,10 @@ export function boardingText(locale: string) {
       ? "Check-out must be after check-in"
       : "วัน-เวลาเช็คเอาท์ต้องอยู่หลังวัน-เวลาเช็คอิน",
     hoursShort: en ? "hrs" : "ชม.",
+    lateNote: (late: "HALF" | "FULL", duration: string) =>
+      en
+        ? "Pick-up is " + duration + " late — " + (late === "FULL" ? "one extra full day" : "half the nightly rate") + " added"
+        : "รับช้า " + duration + " (เกิน 24 ชม.) — คิดเพิ่ม" + (late === "FULL" ? "เต็มวัน" : "ครึ่งราคา"),
     cctvName: en ? "CCTV" : "กล้องวงจรปิด",
     cctvPrice: en ? "฿100/night" : "฿100/คืน",
     medName: en ? "Medication" : "ป้อนยา",
@@ -117,6 +123,15 @@ export function boardingText(locale: string) {
     faceWashPrice: en ? "฿100/time" : "฿100/ครั้ง",
     addMedRow: en ? "Add medication" : "เพิ่มรายการยา",
     priceBaht: en ? "Price (฿)" : "ราคา (฿)",
+    ownedPackages: en ? "Packages the customer already has" : "แพ็คเกจที่ลูกค้ามีอยู่",
+    buyPackage: en ? "Buy a new package" : "ซื้อแพ็คเกจใหม่",
+    usePackage: en ? "Use" : "ใช้แพ็คเกจนี้",
+    usingPackage: en ? "Using" : "กำลังใช้",
+    nightsLeft: (n: number, total: number) => (en ? n + " of " + total + " nights left" : "เหลือ " + n + " จาก " + total + " คืน"),
+    packageExpires: (d: string) => (en ? "expires " + d : "หมดอายุ " + d),
+    packageUnpaid: en ? "Not fully paid yet" : "ยังชำระเงินไม่ครบ",
+    packageExpired: en ? "Expired" : "หมดอายุแล้ว",
+    packageOtherRate: en ? "Different weight range" : "คนละช่วงน้ำหนัก",
     pkgInfo: en ? "Package details" : "รายละเอียดแพ็คเกจ",
     pkg9InfoTitle: en ? "Package 9 + 1 free" : "แพ็กเกจ 9 ฟรี 1",
     pkg9Info: en
@@ -264,6 +279,20 @@ export function BoardingWeightSection({
   );
 }
 
+/** ใช้แพ็คเกจนี้กับการเข้าพักครั้งนี้ไม่ได้เพราะอะไร — null = ใช้ได้ (เงื่อนไขเดียวกับที่เซิร์ฟเวอร์เช็คตอนบันทึก) */
+export function packageBlockedReason(
+  p: BoardingPackageBalance,
+  ctx: { overnight: boolean; rateKey: string | null; checkInMs: number },
+  locale: string
+): string | null {
+  const t = boardingText(locale);
+  if (!p.paid) return t.packageUnpaid;
+  if (Date.parse(p.expiresAt) <= ctx.checkInMs) return t.packageExpired;
+  if (p.rateKey !== ctx.rateKey) return t.packageOtherRate;
+  if (!ctx.overnight) return t.pkgNeedsOvernight;
+  return null;
+}
+
 /** แพ็คเกจ 5 ฟรี 1 / 9 ฟรี 1 */
 export function BoardingPackagePicker({
   locale,
@@ -274,6 +303,9 @@ export function BoardingPackagePicker({
   overnight,
   freeUnits,
   shareBlocked = false,
+  owned,
+  usingOrderId,
+  onUse,
 }: {
   locale: string;
   value: BoardingPackage;
@@ -285,6 +317,10 @@ export function BoardingPackagePicker({
   freeUnits: number;
   /** สัตว์เลี้ยงหลายตัวอยู่คนละช่วงน้ำหนัก → ใช้แพ็คเกจร่วมกันไม่ได้ */
   shareBlocked?: boolean;
+  /** แพ็คเกจที่ซื้อไว้และยังมีคืนเหลือ + เหตุผลถ้าใช้กับครั้งนี้ไม่ได้ */
+  owned: { pkg: BoardingPackageBalance; blocked: string | null }[];
+  usingOrderId: string | null;
+  onUse: (orderId: string | null) => void;
 }) {
   const t = boardingText(locale);
   const fiveDisabled = !fiveEligible || !overnight || shareBlocked;
@@ -296,10 +332,13 @@ export function BoardingPackagePicker({
           <Gift className="h-4 w-4" /> {t.packages}
         </Label>
         <span className="text-xs text-muted-foreground">{t.stayedCount(pastStays)}</span>
-        {value !== "NONE" && (
+        {(value !== "NONE" || usingOrderId) && (
           <button
             type="button"
-            onClick={() => onChange("NONE")}
+            onClick={() => {
+              onChange("NONE");
+              onUse(null);
+            }}
             aria-label={t.clearPackage}
             title={t.clearPackage}
             className="ml-auto inline-flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-[#FFEBF2] hover:text-[#C84B7A] dark:hover:bg-primary/15 dark:hover:text-primary"
@@ -308,6 +347,44 @@ export function BoardingPackagePicker({
           </button>
         )}
       </div>
+      {owned.length > 0 && (
+        <div className="space-y-1.5">
+          <div className="text-xs font-medium text-muted-foreground">{t.ownedPackages}</div>
+          {owned.map(({ pkg, blocked }) => {
+            const using = usingOrderId === pkg.orderId && !blocked;
+            return (
+              <button
+                key={pkg.orderId}
+                type="button"
+                disabled={!!blocked}
+                aria-pressed={using}
+                onClick={() => onUse(using ? null : pkg.orderId)}
+                className={cn(
+                  "flex w-full flex-wrap items-center gap-x-3 gap-y-0.5 rounded-xl border px-4 py-2.5 text-left text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[#E0457B]/30 disabled:cursor-not-allowed disabled:opacity-60",
+                  blocked ? "border-border/60 bg-muted/30" : using ? pillOn : pillOff
+                )}
+              >
+                <span className="font-semibold">
+                  {(locale === "en" ? "Package " : "แพ็คเกจ ") + (pkg.package === "FIVE_FREE_ONE" ? t.pkg5 : t.pkg9)}
+                </span>
+                <span className="font-semibold text-primary tabular-nums">{t.nightsLeft(pkg.remaining, pkg.totalNights)}</span>
+                <span className="text-xs text-muted-foreground">
+                  {rateKeyLabel(pkg.rateKey, locale)} · {pkg.orderCode} · {t.packageExpires(formatDate(pkg.expiresAt, locale === "en" ? "en" : "th"))}
+                </span>
+                <span
+                  className={cn(
+                    "ml-auto text-xs font-semibold",
+                    blocked ? "text-amber-600 dark:text-amber-400" : "text-primary"
+                  )}
+                >
+                  {blocked ?? (using ? t.usingPackage : t.usePackage)}
+                </span>
+              </button>
+            );
+          })}
+          <div className="pt-1 text-xs font-medium text-muted-foreground">{t.buyPackage}</div>
+        </div>
+      )}
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1">
           <div

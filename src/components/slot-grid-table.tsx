@@ -21,9 +21,12 @@ export type SlotGridDay = {
   sub?: ReactNode;
 };
 
-/** ป้ายการจองในช่อง (Link หรือ button) — ต่อท้ายด้วยสีตามสถานะ */
+/**
+ * ป้ายการจองในช่อง (Link หรือ button) ชื่ออยู่กึ่งกลาง — ต่อท้ายด้วยสีตามสถานะ
+ * ห้ามใช้ leading-none: บรรทัดเตี้ยเกินไป วรรณยุกต์ที่ซ้อนบนสระ (พี่ เตี๋ยว) จะโดน truncate ตัดหาย
+ */
 export const slotChipClass =
-  "flex h-7 w-full min-w-0 items-center gap-1 overflow-hidden rounded-lg border px-2 text-left text-[11px] leading-none whitespace-nowrap shadow-xs transition-opacity hover:opacity-80";
+  "flex h-7 w-full min-w-0 items-center justify-center gap-1 overflow-hidden rounded-lg border px-1 text-center text-[11px] leading-[18px] whitespace-nowrap shadow-xs transition-opacity hover:opacity-80";
 
 /** ปุ่ม + จองช่องว่าง (เหมือนตารางห้องพัก) */
 export const slotAddClass =
@@ -55,7 +58,7 @@ export function SlotGridTable({
     <div className="mt-3 max-h-[calc(100vh-260px)] overflow-auto rounded-3xl border border-pink-100/90 bg-white shadow-[0_4px_20px_rgba(236,72,153,0.06)] dark:border-border dark:bg-card">
       {/* ทั้งเดือน: คอลัมน์วันกว้างเท่ามุมมอง 14 วัน แล้วเลื่อนไปทางขวา */}
       <table
-        className={cn("table-fixed border-separate border-spacing-0 text-sm", !monthMode && "w-full min-w-[1192px]")}
+        className={cn("table-fixed border-separate border-spacing-0 text-sm", !monthMode && "w-full min-w-[1122px]")}
         style={monthMode ? monthTableStyle(170, days.length) : undefined}
       >
         <colgroup>

@@ -154,7 +154,7 @@ export default async function BoardingPage(props: PageProps<"/boarding">) {
               orderId: seg.booking.orderId,
               status: seg.booking.status,
               name: seg.booking.petName ?? seg.booking.customerName,
-              statusLabel: t.labels.orderStatus[seg.booking.status],
+              statusLabel: t.labels.boardingOrderStatus[seg.booking.status],
               tags:
                 (seg.booking.nannyType === "REGULAR" ? t.boarding.nannyTag : "") +
                 (seg.booking.nannyType === "VIP" ? t.boarding.nannyVipTag : "") +

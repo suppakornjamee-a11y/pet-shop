@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth-helpers";
 import { prisma } from "@/lib/prisma";
-import { allergyText } from "@/lib/pet-notes";
+import { allergyText, speciesWithBreed } from "@/lib/pet-notes";
 import { getShopInfo } from "@/lib/settings";
 import { formatBaht, formatDateTime } from "@/lib/format";
 import { PrintButton } from "@/components/print-button";
@@ -252,8 +252,8 @@ export default async function PrintOrderPage(props: PageProps<"/print/orders/[id
             </div>
             {order.pet && (
               <div>
-                <span className="text-zinc-400">{t.print.speciesLabel}</span> {t.labels.species[order.pet.species]}
-                {order.pet.breed ? ` · ${order.pet.breed}` : ""}
+                <span className="text-zinc-400">{t.print.speciesLabel}</span>{" "}
+                {speciesWithBreed(t.labels.species[order.pet.species], order.pet.breed, locale)}
               </div>
             )}
             {order.room && (

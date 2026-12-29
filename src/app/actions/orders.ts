@@ -20,6 +20,12 @@ import { getOrderKind, isOrderFullyPaid, canCheckoutOrder, canStartOrder, isBefo
 import { buildOrderPlan, createOrderSchema, persistOrder, petFleaTickSnapshot } from "@/lib/order-plan";
 import { countPastBoardingStays } from "@/lib/order-plan";
 import { lockAndCheckRoomUnit, getBookedRoomUnitIds } from "@/lib/room-availability";
+import {
+  countPackageNightsUsedElsewhere,
+  listCustomerPackages,
+  lockAndCheckPackageUse,
+  type BoardingPackageBalance,
+} from "@/lib/boarding-package";
 import { buildSlotDate, isValidDateStr, isValidTimeStr } from "@/lib/slots";
 import { REQUEST_PAYMENT_TTL_MS, syncBookingRequestForOrder, syncBookingRequestStatus } from "@/lib/booking-request";
 import type { Role } from "@/generated/prisma/enums";
@@ -132,13 +138,25 @@ export async function createOrderImpl(input: unknown): Promise<ActionResult> {
   });
   if (!result.ok) return result;
 
-  await createInitialPayments(result.id, result.total, plan.depositAmount);
+  const coveredByPackage = result.total === 0 && !!plan.boardingOptions?.packageUse;
+  if (coveredByPackage) await markPaidByPackage(result.id, user.id);
+  else await createInitialPayments(result.id, result.total, plan.depositAmount);
 
   revalidatePath("/orders/bath");
   revalidatePath("/orders/other");
   revalidatePath("/orders/boarding");
   revalidatePath("/boarding");
-  return { ok: true, id: result.id, message: "สร้างออเดอร์เรียบร้อย" };
+  revalidatePath(`/customers/${data.customerId}`);
+  return {
+    ok: true,
+    id: result.id,
+    message: coveredByPackage ? "สร้างออเดอร์เรียบร้อย ใช้สิทธิ์แพ็คเกจ ไม่ต้องชำระเงินเพิ่ม" : "สร้างออเดอร์เรียบร้อย",
+  };
+}
+
+/** ออเดอร์ที่แพ็คเกจครอบคลุมทั้งหมด (ยอด 0 บาท) — ถือว่าชำระแล้วเลย ไม่ต้องสร้าง QR 0 บาท */
+async function markPaidByPackage(orderId: string, userId: string) {
+  await prisma.order.update({ where: { id: orderId }, data: { status: "PAID", updatedById: userId } });
 }
 
 export async function createOrder(input: unknown): Promise<ActionResult> {
@@ -176,6 +194,8 @@ export async function updateOrderImpl(orderId: string, input: unknown): Promise<
       unitConflictError = await lockAndCheckRoomUnit(tx, plan.room.id, plan.roomUnitId, plan.checkInAt, plan.checkOutAt, orderId);
       if (unitConflictError) return;
     }
+    unitConflictError = await lockAndCheckPackageUse(tx, existing.customerId ?? "", plan.boardingOptions?.packageUse, orderId);
+    if (unitConflictError) return;
     await tx.orderItem.deleteMany({ where: { orderId } });
     // สถานะยังเป็น PENDING_PAYMENT แน่นอน (เช็คไว้ข้างบน) จึงยังไม่มี payment ที่ VERIFIED
     await tx.payment.deleteMany({ where: { orderId, status: { not: "VERIFIED" } } });
@@ -218,7 +238,8 @@ export async function updateOrderImpl(orderId: string, input: unknown): Promise<
     });
   }
 
-  await createInitialPayments(orderId, total, plan.depositAmount);
+  if (total === 0 && plan.boardingOptions?.packageUse) await markPaidByPackage(orderId, user.id);
+  else await createInitialPayments(orderId, total, plan.depositAmount);
 
   revalidatePath(`/orders/${orderId}`);
   revalidatePath("/orders/bath");
@@ -930,6 +951,15 @@ export async function updateOrderStatusImpl(orderId: string, status: string): Pr
     return { ok: false, error: "ต้องชำระเงินให้ครบก่อนเช็คเอ้าท์" };
   }
   // orderKind === "OTHER": ไม่จำกัดเพิ่ม เหมือนเดิม
+  if (target === "CANCELLED" && orderKind === "BOARDING" && order.customerId) {
+    const usedNights = await countPackageNightsUsedElsewhere(orderId, order.customerId);
+    if (usedNights > 0) {
+      return {
+        ok: false,
+        error: `แพ็คเกจในออเดอร์นี้ถูกใช้ไปแล้ว ${usedNights} คืน กรุณายกเลิกออเดอร์ที่ใช้แพ็คเกจก่อน`,
+      };
+    }
+  }
 
   const alreadyInProgress = order.status === "IN_PROGRESS";
 
@@ -1319,4 +1349,14 @@ export async function getCustomerBoardingStayCountAction(
   await requireUser();
   if (!customerId) return 0;
   return countPastBoardingStays(customerId, excludeOrderId);
+}
+
+/** แพ็คเกจฝากค้างคืนที่ลูกค้ามีอยู่ พร้อมคืนคงเหลือ — ใช้ในฟอร์มสร้าง/แก้ไขออเดอร์ */
+export async function getCustomerBoardingPackagesAction(
+  customerId: string,
+  excludeOrderId?: string
+): Promise<BoardingPackageBalance[]> {
+  await requireUser();
+  if (!customerId) return [];
+  return listCustomerPackages(customerId, excludeOrderId);
 }

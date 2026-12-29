@@ -24,11 +24,12 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { searchCustomers } from "@/app/actions/customers";
-import { createOrder, updateOrder, getBookedRoomUnitIdsAction, getCustomerBoardingStayCountAction } from "@/app/actions/orders";
+import { createOrder, updateOrder, getBookedRoomUnitIdsAction, getCustomerBoardingPackagesAction, getCustomerBoardingStayCountAction } from "@/app/actions/orders";
 import {
   computeBoarding,
   defaultBoardingOptions,
   detectBoardingStay,
+  lateDurationText,
   dogTierFromWeight,
   normalizeBoardingOptions,
   boardingRateKey,
@@ -37,7 +38,9 @@ import {
   type BoardingExtraPet,
   type DogWeightTier,
 } from "@/lib/boarding-pricing";
+import type { BoardingPackageBalance } from "@/lib/boarding-package";
 import {
+  packageBlockedReason,
   BoardingAddonsSection,
   BoardingPackagePicker,
   BoardingWeightSection,
@@ -517,6 +520,20 @@ export function OrderForm({
     };
   }, [useNewBoarding, customerIdForStays, isEdit, orderId]);
   const pastBoardingStays = stayCounts[customerIdForStays] ?? 0;
+  // แพ็คเกจที่ลูกค้าซื้อไว้ (undefined = ยังโหลดไม่เสร็จ)
+  const [ownedPackages, setOwnedPackages] = useState<Record<string, BoardingPackageBalance[]>>({});
+  useEffect(() => {
+    if (!useNewBoarding || !customerIdForStays) return;
+    let cancelled = false;
+    getCustomerBoardingPackagesAction(customerIdForStays, isEdit ? orderId : undefined)
+      .then((list) => {
+        if (!cancelled) setOwnedPackages((prev) => ({ ...prev, [customerIdForStays]: list }));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [useNewBoarding, customerIdForStays, isEdit, orderId]);
   const [vaccineComplete, setVaccineComplete] = useState(initial?.vaccineComplete ?? false);
   const [productQty, setProductQty] = useState<Record<string, number>>(
     initial?.productQty ?? {}
@@ -552,11 +569,27 @@ export function OrderForm({
   const detectedMode = detectedStay?.ok ? detectedStay.billingMode : "OVERNIGHT";
   const stayUnitsForBoarding =
     detectedStay?.ok && detectedStay.billingMode === "OVERNIGHT" ? detectedStay.nights : Math.max(1, nights);
+  const effectiveTier = selectedPet?.species === "DOG" ? (boardingOpts.weightTier ?? autoTier) : null;
+  const customerPackages = ownedPackages[customerIdForStays];
+  const packageCtx = {
+    overnight: detectedMode === "OVERNIGHT",
+    rateKey: selectedPet ? boardingRateKey(selectedPet.species, selectedPet.weightKg ?? null, effectiveTier) : null,
+    checkInMs: Date.parse(`${checkInDate}T${checkInTime}:00+07:00`),
+  };
+  const ownedForPicker = (customerPackages ?? [])
+    .filter((p) => p.remaining > 0)
+    .map((pkg) => ({ pkg, blocked: packageBlockedReason(pkg, packageCtx, locale) }));
+  // แพ็คเกจที่เลือกใช้ — ถ้าเปลี่ยนสัตว์เลี้ยง/วันที่จนใช้ไม่ได้แล้วจะถอดออกจากราคาให้เอง
+  const packageInUse =
+    boardingOpts.packageUse && boardingOpts.package === "NONE"
+      ? (ownedForPicker.find((x) => x.pkg.orderId === boardingOpts.packageUse?.orderId && !x.blocked)?.pkg ?? null)
+      : null;
   const effectiveBoardingOpts: BoardingOptions = {
     ...boardingOpts,
     billingMode: detectedMode,
     hours: detectedStay?.ok && detectedStay.billingMode !== "OVERNIGHT" ? detectedStay.hours : boardingOpts.hours,
-    weightTier: selectedPet?.species === "DOG" ? (boardingOpts.weightTier ?? autoTier) : null,
+    weightTier: effectiveTier,
+    packageUse: customerPackages ? (packageInUse ? { orderId: packageInUse.orderId, nights: 0 } : null) : boardingOpts.packageUse,
   };
   const boardingCalc =
     boardingActive && selectedRoom
@@ -571,6 +604,9 @@ export function OrderForm({
           roomSurcharge: selectedRoom.pricePerNight,
           stayUnits: stayUnitsForBoarding,
           pastBoardingStays,
+          late: detectedStay?.ok ? detectedStay.late : "NONE",
+          lateMinutes: detectedStay?.ok ? detectedStay.lateMinutes : 0,
+          packageCredit: packageInUse,
         })
       : null;
 
@@ -735,7 +771,7 @@ export function OrderForm({
   function pickCustomer(c: CustomerWithPets) {
     setCustomer(c);
     setActivePetTab(0);
-    setBoardingOpts((prev) => (prev.extraPets.length ? { ...prev, extraPets: [] } : prev));
+    setBoardingOpts((prev) => (prev.extraPets.length || prev.packageUse ? { ...prev, extraPets: [], packageUse: null } : prev));
     const firstPet = c.pets[0];
     setPetId(firstPet?.id ?? "");
     prefillFromPet(firstPet);
@@ -989,7 +1025,7 @@ export function OrderForm({
       toast.error(bt.noWeightWarning);
       return;
     }
-    if (packageShareBlocked && boardingOpts.package !== "NONE") {
+    if (packageShareBlocked && (boardingOpts.package !== "NONE" || packageInUse)) {
       toast.error(bt.packageShareBlocked);
       return;
     }
@@ -1076,8 +1112,9 @@ export function OrderForm({
       : t.labels.serviceCategory[key as keyof typeof t.labels.serviceCategory];
 
   return (
-    <div className="grid gap-6 xl:grid-cols-3">
-      <div className="space-y-6 lg:col-span-2">
+    // แท็บเล็ต (768–1279px): ฟอร์มซ้าย สรุปออเดอร์ขวาความกว้างคงที่ เลื่อนตามตลอด · จอคอมแบ่ง 2:1 เหมือนเดิม
+    <div className="grid gap-6 md:max-xl:grid-cols-[minmax(0,1fr)_17.5rem] md:max-xl:gap-5 xl:grid-cols-3">
+      <div className="min-w-0 space-y-6 md:max-xl:space-y-5 xl:col-span-2">
         {/* วันและเวลาคิว — แก้ได้ ไม่ใช่แค่โชว์ค่าที่มาจากปฏิทิน */}
         {isQueueBooking && (
           <Card>
@@ -1127,7 +1164,7 @@ export function OrderForm({
                   <Button variant="ghost" size="sm" onClick={() => {
                     setCustomer(null);
                     setActivePetTab(0);
-                    setBoardingOpts((prev) => (prev.extraPets.length ? { ...prev, extraPets: [] } : prev));
+                    setBoardingOpts((prev) => (prev.extraPets.length || prev.packageUse ? { ...prev, extraPets: [], packageUse: null } : prev));
                   }}>
                     <X /> {t.orders.form.changeCustomer}
                   </Button>
@@ -1477,7 +1514,8 @@ export function OrderForm({
                     </span>
                     <span aria-hidden="true" className="hidden h-7 w-px shrink-0 bg-[#F2C3D4] sm:block" />
                     {useNewBoarding ? (
-                      <div className="grid min-w-0 flex-1 grid-cols-1 items-center gap-2 sm:grid-cols-[1fr_auto_1fr]">
+                      // เช็คอิน/เช็คเอาท์อยู่แถวเดียวเมื่อกล่องกว้างพอเท่านั้น (วัดจากกล่อง ไม่ใช่จอ) แคบกว่านั้นซ้อนกัน 2 บรรทัด
+                      <div className="grid min-w-0 flex-1 grid-cols-1 items-center gap-2 @max-[365px]:basis-full @[720px]:grid-cols-[1fr_auto_1fr]">
                         <div className="flex h-11 w-full items-center justify-between gap-2 rounded-full border border-[#F6CBDA] bg-white px-4 shadow-[0_1px_2px_rgba(200,75,122,0.08)] transition-colors focus-within:border-[#E0457B] focus-within:ring-3 focus-within:ring-[#E0457B]/15 dark:border-primary/30 dark:bg-background">
                           <span aria-hidden="true" className="shrink-0 text-[14px] font-medium text-[#C84B7A] dark:text-primary">
                             {t.orders.form.checkInLabel}
@@ -1500,7 +1538,7 @@ export function OrderForm({
                           </span>
                         </div>
                         <ArrowRight
-                          className="hidden h-4 w-4 shrink-0 text-[#C84B7A] sm:block dark:text-primary"
+                          className="hidden h-4 w-4 shrink-0 text-[#C84B7A] @[720px]:block dark:text-primary"
                           strokeWidth={2}
                           aria-hidden="true"
                         />
@@ -1608,14 +1646,40 @@ export function OrderForm({
                                 : formatBaht(boardingCalc.effectiveRate)}
                               {detectedMode === "HOURLY" ? null : bt.perUnit(detectedMode)}
                             </span>
+                            {boardingCalc.packagePaidNights > 0 && (
+                              <>
+                                <span className="text-muted-foreground tabular-nums">
+                                  × {boardingCalc.packagePaidNights} {bt.nightsUnit} =
+                                </span>
+                                <span className="font-bold text-primary tabular-nums">
+                                  {formatBaht(boardingCalc.effectiveRate * boardingCalc.packagePaidNights)}
+                                </span>
+                              </>
+                            )}
                           </>
                         )}
+                      </div>
+                    )}
+                    {boardingCalc && !boardingCalc.problem && boardingCalc.lateFee > 0 && detectedStay?.ok && detectedStay.late !== "NONE" && (
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2 text-xs text-amber-800 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-300">
+                        <span>
+                          {bt.lateNote(
+                            detectedStay.late,
+                            locale === "en"
+                              ? translateBoardingDetail(lateDurationText(detectedStay.lateMinutes))
+                              : lateDurationText(detectedStay.lateMinutes)
+                          )}
+                        </span>
+                        <span className="font-bold tabular-nums">+{formatBaht(boardingCalc.lateFee)}</span>
                       </div>
                     )}
                     <BoardingPackagePicker
                       locale={locale}
                       value={boardingOpts.package}
-                      onChange={(p) => patchBoarding({ package: p })}
+                      onChange={(p) => patchBoarding(p === "NONE" ? { package: p } : { package: p, packageUse: null })}
+                      owned={ownedForPicker}
+                      usingOrderId={packageInUse?.orderId ?? null}
+                      onUse={(id) => patchBoarding(id ? { package: "NONE", packageUse: { orderId: id, nights: 0 } } : { packageUse: null })}
                       pastStays={pastBoardingStays}
                       fiveEligible={(boardingCalc?.fiveFreeOneEligible ?? pastBoardingStays > 3)}
                       overnight={detectedMode === "OVERNIGHT"}
@@ -1806,8 +1870,9 @@ export function OrderForm({
       </div>
 
       {/* สรุป */}
-      <div className="lg:col-span-1">
-        <Card className="lg:sticky lg:top-20">
+      <div className="min-w-0">
+        {/* แท็บเล็ตจอเตี้ย: ถ้ารายการเยอะให้เลื่อนในการ์ด ปุ่มยืนยันจะได้ไม่ตกขอบจอ */}
+        <Card className="md:sticky md:top-20 md:max-xl:max-h-[calc(100dvh-6rem)] md:max-xl:overflow-y-auto">
           <CardHeader className="flex flex-row items-center justify-between gap-2">
             <CardTitle className="text-base">{t.orders.form.orderSummary}</CardTitle>
             {summaryKeys.length > 0 && (
@@ -1843,7 +1908,12 @@ export function OrderForm({
                         <span className={cn("tabular-nums", line.subtotal < 0 && "text-primary")}>
                           {line.subtotal < 0 ? "-" + formatBaht(-line.subtotal) : formatBaht(line.subtotal)}
                         </span>
-                        {renderRemoveButton(key)}
+                        {/* ค่าฝากเกินเวลา/คืนที่เกินแพ็คเกจ คิดจากวันเวลาเข้าพัก — แก้ที่เวลาเช็คเอาท์ ลบเองไม่ได้ */}
+                        {line.key === "late" || line.key === "room-extra" ? (
+                          <span aria-hidden="true" className="h-5 w-5 shrink-0" />
+                        ) : (
+                          renderRemoveButton(key)
+                        )}
                       </span>
                     </div>
                   );
@@ -2011,7 +2081,7 @@ export function OrderForm({
               className="w-full"
               size="lg"
               onClick={submit}
-              disabled={isPending || total === 0 || !customer || selectedUnitBooked || allUnitsBooked || stayInvalid}
+              disabled={isPending || (total === 0 && !packageInUse) || !customer || selectedUnitBooked || allUnitsBooked || stayInvalid}
             >
               {isPending ? <Loader2 className="animate-spin" /> : <ClipboardCheck />}
               {isEdit ? t.orders.form.submitEdit : t.orders.form.submitCreate}

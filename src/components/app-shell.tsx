@@ -310,7 +310,7 @@ function ShopPill({ name, canEdit }: { name: string; canEdit: boolean }) {
   const body = (
     <>
       <Store className="h-5 w-5 text-primary" />
-      <span className="max-w-56 truncate text-[15px] font-semibold">{name}</span>
+      <span className="max-w-56 truncate text-[15px] font-semibold md:max-w-64">{name}</span>
     </>
   );
   const pillClass =
@@ -335,7 +335,7 @@ function ShopPill({ name, canEdit }: { name: string; canEdit: boolean }) {
 }
 
 const NAV_LINK_BASE =
-  "flex items-center gap-3 rounded-xl px-3 py-1.5 text-[15px] transition-colors";
+  "flex items-center gap-3 rounded-xl px-3 py-1.5 text-[15px] transition-colors lg:max-xl:gap-2";
 const NAV_LINK_ACTIVE =
   "bg-gradient-to-r from-[#F06292] to-[#E84D91] font-semibold text-white shadow-[0_8px_18px_-8px] shadow-[#E84D91]";
 
@@ -422,7 +422,7 @@ function NavGroup({
         aria-expanded={open}
         aria-controls={panelId}
         className={cn(
-          "flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-1.5 text-[15px] font-medium transition-colors",
+          "flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-1.5 text-[15px] font-medium transition-colors lg:max-xl:gap-2",
           hasActive && !open
             ? "bg-gradient-to-r from-[#F06292] to-[#E84D91] font-semibold text-white shadow-[0_8px_18px_-8px] shadow-[#E84D91]"
             : "text-sidebar-foreground/85 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
@@ -604,7 +604,7 @@ export function AppShell({
       {/* Main */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Topbar */}
-        <header className="sticky top-0 z-30 flex h-20 items-center gap-3 bg-background/85 px-4 backdrop-blur lg:px-8">
+        <header className="sticky top-0 z-30 flex h-20 items-center gap-3 bg-background/85 px-4 backdrop-blur lg:px-6 xl:px-8">
           <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
             <SheetTrigger
               render={<Button variant="ghost" size="icon" className="lg:hidden" />}
@@ -637,7 +637,7 @@ export function AppShell({
           <TopbarProfile user={user} />
         </header>
 
-        <main className="flex-1 px-4 pt-2 pb-6 lg:px-8 lg:pb-8">{children}</main>
+        <main className="flex-1 px-4 pt-2 pb-6 lg:px-6 lg:pb-8 xl:px-8">{children}</main>
       </div>
     </div>
   );

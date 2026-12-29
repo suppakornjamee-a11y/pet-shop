@@ -22,6 +22,16 @@ export const orderStatusColor: Record<OrderStatus, string> = {
   CANCELLED: "bg-rose-100 text-rose-800 border-rose-200 dark:bg-rose-950 dark:text-rose-300 dark:border-rose-900",
 };
 
+/** สีรายการที่จบแล้วบนปฏิทินจองทุกหน้า (ห้องพัก/อาบน้ำ/บริการอื่นๆ/Pet Taxi) */
+export const calendarDoneTone =
+  "bg-red-600 text-white border-red-600 dark:bg-red-600 dark:text-white dark:border-red-600";
+
+/** สีสถานะบนปฏิทินจอง — เหมือนป้ายสถานะปกติ ยกเว้นรายการที่จบแล้วเป็นสีแดง */
+export const calendarOrderStatusColor: Record<OrderStatus, string> = {
+  ...orderStatusColor,
+  COMPLETED: calendarDoneTone,
+};
+
 export const paymentStatusColor: Record<PaymentStatus, string> = {
   PENDING: "bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-900",
   SUBMITTED: "bg-sky-100 text-sky-800 border-sky-200 dark:bg-sky-950 dark:text-sky-300 dark:border-sky-900",

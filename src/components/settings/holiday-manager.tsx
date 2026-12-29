@@ -237,15 +237,15 @@ export function HolidayManager({ holidays }: { holidays: Holiday[] }) {
     <div className="grid gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
       {/* ปฏิทิน */}
       <section className={cn(CARD, "relative self-start")}>
-        <PawPrint className="pointer-events-none absolute top-3 left-[46%] h-12 w-12 rotate-12 text-primary/15" />
+        <PawPrint className="pointer-events-none absolute top-3 left-[46%] h-12 w-12 rotate-12 text-primary/15 lg:max-xl:hidden" />
         <PawPrint className="pointer-events-none absolute right-6 bottom-4 h-12 w-12 -rotate-12 text-primary/15" />
         <div className="mb-4 flex items-center justify-between gap-3">
-          <h2 className="flex items-center gap-2 text-xl font-bold">
+          <h2 className="flex items-center gap-2 text-xl font-bold whitespace-nowrap lg:max-xl:text-[17px]">
             <CalendarDays className="h-5 w-5 text-primary" />
             {h.calendarTitle}
           </h2>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 lg:max-xl:gap-0.5">
             <button
               type="button"
               aria-label={h.prevMonth}
@@ -254,7 +254,7 @@ export function HolidayManager({ holidays }: { holidays: Holiday[] }) {
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
-            <span className="min-w-32 text-center font-semibold">
+            <span className="min-w-32 text-center font-semibold whitespace-nowrap lg:max-xl:min-w-[6.5rem] lg:max-xl:text-sm">
               {monthLabel}
             </span>
             <button
@@ -274,7 +274,7 @@ export function HolidayManager({ holidays }: { holidays: Holiday[] }) {
             <div
               key={w}
               className={cn(
-                "bg-primary/10 py-2.5 font-semibold text-primary",
+                "bg-primary/10 py-2.5 font-semibold text-primary lg:max-xl:text-xs lg:max-xl:leading-5",
                 i === 0 && "rounded-l-xl",
                 i === 6 && "rounded-r-xl",
                 i > 0 && "border-l border-primary/15",
@@ -300,7 +300,8 @@ export function HolidayManager({ holidays }: { holidays: Holiday[] }) {
                   {hol && (
                     <span
                       className={cn(
-                        "rounded-full px-1.5 text-[10px] leading-4",
+                        // แท็บเล็ตแนวนอน: ช่องแคบ คำจะตัดเป็น 2 บรรทัด ใช้สีช่องกับคำอธิบายใต้ปฏิทินแทน
+                        "rounded-full px-1.5 text-[10px] leading-4 lg:max-xl:hidden",
                         KIND_STYLE[hol.kind].chip,
                       )}
                     >

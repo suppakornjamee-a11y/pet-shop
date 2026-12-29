@@ -25,3 +25,13 @@ export function allergyText(value: string | null | undefined): string | null {
   if (NONE_WORDS.some((w) => normalized === w.toLowerCase().replace(/[\s.]/g, ""))) return null;
   return trimmed;
 }
+
+/**
+ * ชนิด + พันธุ์ เช่น "แมว พันธุ์สกอตติช" / "Cat (Scottish)" — ไม่มีพันธุ์แสดงแค่ชนิด
+ * ถ้าพิมพ์คำว่า "พันธุ์"/"สายพันธุ์" มาในช่องพันธุ์อยู่แล้ว ไม่เติมซ้ำ
+ */
+export function speciesWithBreed(speciesLabel: string, breed: string | null | undefined, locale: string): string {
+  const name = allergyText(breed)?.replace(/^(สาย)?พันธุ์\s*(?=\S)/, "");
+  if (!name) return speciesLabel;
+  return locale === "en" ? `${speciesLabel} (${name})` : `${speciesLabel} พันธุ์${name}`;
+}

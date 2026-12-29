@@ -149,7 +149,7 @@ export default async function ReportsPage(props: PageProps<"/reports">) {
         action={<ReportRangePicker from={from} to={to} />}
       />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-4 md:max-xl:gap-3">
         {summary.map((s) => (
           <Card key={s.label}>
             <CardContent className="py-4">
@@ -195,7 +195,7 @@ export default async function ReportsPage(props: PageProps<"/reports">) {
         </CardContent>
       </Card>
 
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-2">
         <TopTable title={t.reports.topServicesTitle} rows={topServices} t={t} />
         <TopTable title={t.reports.topProductsTitle} rows={topProducts} t={t} />
       </div>
@@ -281,7 +281,7 @@ function TopTable({
             <TableBody>
               {rows.map((r) => (
                 <TableRow key={r.name}>
-                  <TableCell className="max-w-[16rem] truncate px-4 py-2">{r.name}</TableCell>
+                  <TableCell className="min-w-[8rem] px-4 py-2 whitespace-normal">{r.name}</TableCell>
                   <TableCell className="px-4 py-2 text-center tabular-nums">{r.qty}</TableCell>
                   <TableCell className="px-4 py-2 text-right tabular-nums">
                     {formatBaht(r.value)}

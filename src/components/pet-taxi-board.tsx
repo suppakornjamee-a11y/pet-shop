@@ -6,9 +6,11 @@ import {
   AlertCircle,
   Cake,
   CalendarCheck,
-  CalendarDays,  Cat,
+  CalendarDays,
+  Cat,
   Check,
-  ChevronDown,  Clock,
+  ChevronDown,
+  Clock,
   Dog,
   MapPin,
   NotebookPen,
@@ -24,6 +26,7 @@ import {
   X,} from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { RangeView } from "@/lib/calendar-range";
+import { calendarDoneTone } from "@/lib/labels";
 import { useI18n } from "@/components/i18n-provider";
 import { useConfirm } from "@/components/confirm-provider";
 import { ThaiDatePicker } from "@/components/thai-date-picker";
@@ -146,6 +149,14 @@ function reminderPetLabel(r: PetTaxiReminderItem, th: boolean) {
   return r.customerName;
 }
 
+/** ชื่อบนตาราง ทีละตัว: แสดงชื่อสัตว์เลี้ยงล้วน ไม่มีคำว่า "น้อง" นำหน้า เพราะช่องแคบ ชื่อจะโดนตัด */
+function reminderChipNames(r: PetTaxiReminderItem): string[] {
+  const names = reminderPets(r).map((x) => x.name);
+  const list = names.length > 0 ? names : (r.petName ?? "").split(",");
+  const cleaned = list.map((n) => n.trim().replace(/^น้อง\s*(?=\S)/, "")).filter(Boolean);
+  return cleaned.length > 0 ? cleaned : [r.customerName];
+}
+
 type Dict = ReturnType<typeof useI18n>["t"]["petTaxi"];
 
 function ageText(birthDate: string | null, today: string, p: Dict) {
@@ -257,17 +268,16 @@ export function PetTaxiBoard({
     new Intl.DateTimeFormat(intlLocale, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(
       new Date(`${d}T00:00:00Z`)
     );
-  function openBooking(date: string, slot: string | null) {
+  function openBooking(date: string, slot: string) {
     // จองย้อนหลังไม่ได้ — ถ้าเป็นวันที่ผ่านมาแล้ว ให้เปิดฟอร์มของวันนี้แทน
     if (date < today) date = today;
-    // ไม่จำกัดจำนวนการจองต่อช่วงเวลา — ถ้าไม่ได้ระบุช่วง ให้ใช้ช่วงแรก
-    const s = slot ?? PET_TAXI_SLOTS[0];
+    // ไม่จำกัดจำนวนการจองต่อช่วงเวลา
     setDetailId(null);
     setBooking({
       mode: "create",
       editId: null,
       date,
-      time: s,
+      time: slot,
       customerId: null,
       petIds: [],
       legacyName: null,
@@ -382,7 +392,9 @@ export function PetTaxiBoard({
     };
   });
   const chipTone = (r: PetTaxiReminderItem) =>
-    r.date < today && !isDone(r)
+    isDone(r)
+      ? calendarDoneTone
+      : r.date < today
       ? "border-red-200 bg-red-50 text-red-700 dark:border-red-400/30 dark:bg-red-500/15 dark:text-red-300"
       : "border-[#F6C9DA] bg-[#FDE7EF] text-[#C2346A] dark:border-primary/30 dark:bg-primary/15 dark:text-primary";
 
@@ -391,19 +403,7 @@ export function PetTaxiBoard({
       <CalendarRangeToolbar
         locale={locale}
         basePath="/calendar-pet-taxi"
-        tabs={
-          <div className="flex flex-wrap items-center gap-4">
-            <h1 className="text-3xl font-bold tracking-tight">{p.title}</h1>
-            <button
-              type="button"
-              onClick={() => openBooking(start > today ? start : today, null)}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#E0457B] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#CC3A6E]"
-            >
-              <Plus className="h-4 w-4" />
-              {p.newBooking}
-            </button>
-          </div>
-        }
+        tabs={<h1 className="text-3xl font-bold tracking-tight">{p.title}</h1>}
         view={view}
         start={start}
         today={today}
@@ -424,7 +424,7 @@ export function PetTaxiBoard({
             {p.hasBooking}
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <Check className="h-3 w-3 text-emerald-500" />
+            <span className={cn("h-2.5 w-2.5 rounded-full border", calendarDoneTone)} />
             {p.done}
           </span>
           <span className="inline-flex items-center gap-1.5">
@@ -448,7 +448,8 @@ export function PetTaxiBoard({
           return (
             <>
               {list.map((r) => {
-                const label = reminderPetLabel(r, th);
+                const chipNames = reminderChipNames(r);
+                const label = chipNames.join(", ");
                 const overdue = r.date < today && !isDone(r);
                 return (
                   <button
@@ -456,14 +457,24 @@ export function PetTaxiBoard({
                     type="button"
                     onClick={() => setDetailId(r.id)}
                     title={overdue ? `${label} · ${p.overdueTitle(1)}` : label}
-                    className={cn(slotChipClass, "cursor-pointer", chipTone(r))}
+                    className={cn(
+                      slotChipClass,
+                      "relative h-auto min-h-7 cursor-pointer flex-col gap-0 overflow-visible py-1",
+                      chipTone(r)
+                    )}
                   >
-                    <span className="truncate font-bold">{label}</span>
-                    {isDone(r) ? (
-                      <Check className="ml-auto h-3 w-3 shrink-0 text-emerald-500" />
-                    ) : overdue ? (
-                      <AlertCircle className="ml-auto h-3 w-3 shrink-0 text-red-500" aria-hidden />
-                    ) : null}
+                    {/* หลายตัวขึ้นบรรทัดละชื่อ ให้เห็นครบ · เสร็จแล้วดูจากสีแดงพอ ไม่ใส่ไอคอน */}
+                    {chipNames.map((n, i) => (
+                      <span key={i} className="max-w-full truncate font-bold">
+                        {n}
+                      </span>
+                    ))}
+                    {overdue && (
+                      <AlertCircle
+                        className="absolute -top-1 -right-1 h-3.5 w-3.5 rounded-full bg-white text-red-500 dark:bg-card"
+                        aria-hidden
+                      />
+                    )}
                   </button>
                 );
               })}

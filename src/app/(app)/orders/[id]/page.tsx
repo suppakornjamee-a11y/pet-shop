@@ -15,7 +15,7 @@ import {
   Video,
 } from "lucide-react";
 import { prisma } from "@/lib/prisma";
-import { allergyText } from "@/lib/pet-notes";
+import { allergyText, speciesWithBreed } from "@/lib/pet-notes";
 import { normalizeBoardingOptions } from "@/lib/boarding-pricing";
 import { requireUser } from "@/lib/auth-helpers";
 import { branchDisplayName, canMutateBranchRecord } from "@/lib/branch";
@@ -198,6 +198,7 @@ export default async function OrderDetailPage(props: PageProps<"/orders/[id]">) 
   const fleaStatusShown =
     !!order.pet && (!!(order.pet.lastFleaTickAt || order.pet.fleaTickMedicine || order.pet.fleaTickProduct) || fleaAlwaysShow);
   const showFleaSection = fleaStatusShown || !!fleaCheck;
+  const ownerPetPaired = !showFleaSection;
   // ตราไอคอนยืนยันที่หัวข้อ "ยาเห็บหมัด" — ขึ้นเมื่อสถานะยาของสัตว์ตัวนี้ครอบคลุมถึงวันบริการ (ข้อความเดียวกับป้าย "ผ่านการตรวจสอบ")
   const fleaPassed =
     !!order.pet &&
@@ -274,7 +275,7 @@ export default async function OrderDetailPage(props: PageProps<"/orders/[id]">) 
         const rows: NonNullable<OrderExportData["pet"]> = [
           {
             label: locale === "en" ? "Name" : "ชื่อ",
-            value: [pet.name, t.labels.species[pet.species], pet.breed].filter(Boolean).join(" · "),
+            value: [pet.name, speciesWithBreed(t.labels.species[pet.species], pet.breed, locale)].join(" · "),
           },
         ];
         if (pet.gender !== "UNKNOWN") rows.push({ label: locale === "en" ? "Gender" : "เพศ", value: t.labels.gender[pet.gender] });
@@ -457,8 +458,9 @@ export default async function OrderDetailPage(props: PageProps<"/orders/[id]">) 
         }
       />
 
-      <div className={cn("grid gap-6", !isGroomer && "xl:grid-cols-3")}>
-        <div className={cn("space-y-6", !isGroomer && "lg:col-span-2")}>
+      {/* แท็บเล็ต (768–1279px): รายละเอียดซ้าย การชำระเงินขวาความกว้างคงที่ · จอคอมแบ่ง 2:1 เหมือนเดิม */}
+      <div className={cn("grid gap-6 md:gap-5 xl:gap-6", !isGroomer && "md:grid-cols-[minmax(0,1fr)_17.5rem] xl:grid-cols-3")}>
+        <div className={cn("min-w-0 space-y-6 md:space-y-5 xl:space-y-6", !isGroomer && "xl:col-span-2")}>
           {requestView && <BookingRequestPanel request={requestView} canManage={!isGroomer && canMutateOrder} />}
           <Card className="rounded-3xl border-pink-100 dark:border-pink-900/40">
             <CardHeader>
@@ -552,9 +554,15 @@ export default async function OrderDetailPage(props: PageProps<"/orders/[id]">) 
               )}
               {/* บิลร้านอาหารเป็น walk-in ไม่ผูกลูกค้า/สัตว์เลี้ยง จึงไม่ต้องมีบล็อกนี้ */}
               {!isShopOrder && (
-                <>
+                // แท็บเล็ต: เจ้าของกับสัตว์เลี้ยงอยู่คู่กัน — ยกเว้นมีเรื่องยาเห็บหมัด ซึ่งต้องใช้เต็มความกว้าง
+                <div className={cn("space-y-4", ownerPetPaired && "md:grid md:grid-cols-2 md:gap-4 md:space-y-0 xl:block xl:space-y-4")}>
                   <DetailSection title={t.orders.owner} icon={UserRound}>
-                    <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
+                    <dl
+                      className={cn(
+                        "grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2",
+                        ownerPetPaired && "md:grid-cols-1 xl:grid-cols-2"
+                      )}
+                    >
                       <div>
                         <dt className="text-xs font-light text-foreground/80">{t.orders.ownerName}</dt>
                         <dd className="mt-0.5 font-semibold">{order.customer?.name ?? "-"}</dd>
@@ -575,7 +583,7 @@ export default async function OrderDetailPage(props: PageProps<"/orders/[id]">) 
                   {/* สัตว์เลี้ยง + ยาเห็บหมัดอยู่ส่วนเดียวกัน: ซ้ายข้อมูลสัตว์ ขวาเรื่องยาเห็บหมัด (จอแคบเรียงต่อกัน) */}
                   <DetailSection title={t.orders.pet} icon={PawPrint}>
                     {order.pet ? (
-                      <div className={cn("grid gap-4", showFleaSection && "md:grid-cols-2")}>
+                      <div className={cn("grid gap-4", showFleaSection && "xl:grid-cols-2")}>
                         <div>
                           <div className="flex flex-wrap items-center gap-1.5 text-sm font-medium">
                             <SpeciesIcon species={order.pet.species} className="h-4 w-4" /> {order.pet.name}
@@ -622,7 +630,7 @@ export default async function OrderDetailPage(props: PageProps<"/orders/[id]">) 
                         </div>
 
                         {showFleaSection && (
-                          <div className="space-y-2 border-t pt-4 md:border-l md:border-t-0 md:pl-4 md:pt-0">
+                          <div className="space-y-2 border-t pt-4 xl:border-l xl:border-t-0 xl:pl-4 xl:pt-0">
                             <div className="flex flex-wrap items-center gap-2">
                               <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
                                 <Bug className="h-3.5 w-3.5" />
@@ -656,7 +664,7 @@ export default async function OrderDetailPage(props: PageProps<"/orders/[id]">) 
                       <div className="text-sm">-</div>
                     )}
                   </DetailSection>
-                </>
+                </div>
               )}
 
               {/* ทรงที่ลูกค้าต้องการ (จองอาบน้ำผ่าน LINE) — ข้อความ + ภาพตัวอย่างที่แนบมา */}
@@ -796,7 +804,7 @@ export default async function OrderDetailPage(props: PageProps<"/orders/[id]">) 
         </div>
 
         {!isGroomer && canMutateOrder && (
-          <div className="lg:col-span-1">
+          <div className="min-w-0">
             {order.payments.length > 0 ? (
               <PaymentPanel
                 orderId={order.id}

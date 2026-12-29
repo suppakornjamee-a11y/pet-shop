@@ -22,6 +22,7 @@ import {
 } from "@/lib/boarding-pricing";
 import { Prisma } from "@/generated/prisma/client";
 import { isOrderFullyPaid } from "@/lib/order-kind";
+import { listCustomerPackages, lockAndCheckPackageUse, type BoardingPackageBalance } from "@/lib/boarding-package";
 
 // ตรรกะคำนวณราคา + ตรวจสอบคิว/ห้องว่าง ใช้ร่วมกันทั้งฝั่งพนักงาน (src/app/actions/orders.ts)
 // และฝั่งลูกค้าเองผ่าน LINE LIFF (src/app/actions/liff.ts) — ห้ามแยกกฎเป็นคนละชุด
@@ -317,6 +318,22 @@ export async function buildOrderPlan(
     if (!pet) return { ok: false, error: 'กรุณาเลือกสัตว์เลี้ยงเพื่อคิดราคาห้องพัก' };
     if (pet.customerId !== data.customerId) return { ok: false, error: 'สัตว์เลี้ยงที่เลือกไม่ใช่ของลูกค้ารายนี้' };
     const pastBoardingStays = await countPastBoardingStays(data.customerId, excludeOrderId);
+    const mainRateKey = boardingRateKey(pet.species, pet.weightKg, pet.species === 'DOG' ? opts.weightTier : null);
+    // ใช้คืนจากแพ็คเกจที่ซื้อไว้ — หน้าจอส่งมาแค่ว่าเลือกแพ็คเกจไหน ยอดคงเหลือ/สิทธิ์เช็คจากฐานข้อมูลที่นี่เสมอ
+    let credit: BoardingPackageBalance | null = null;
+    if (opts.packageUse && opts.package === 'NONE' && stay.billingMode === 'OVERNIGHT') {
+      const useId = opts.packageUse.orderId;
+      credit = (await listCustomerPackages(data.customerId, excludeOrderId)).find((p) => p.orderId === useId) ?? null;
+      if (!credit) return { ok: false, error: 'ไม่พบแพ็คเกจที่เลือก กรุณาเลือกใหม่' };
+      if (!credit.paid) return { ok: false, error: 'แพ็คเกจนี้ยังชำระเงินไม่ครบ จึงยังใช้ไม่ได้' };
+      if (credit.remaining <= 0) return { ok: false, error: 'แพ็คเกจนี้ใช้ครบทุกคืนแล้ว' };
+      if (checkInAt && checkInAt.getTime() >= Date.parse(credit.expiresAt)) {
+        return { ok: false, error: 'วันเช็คอินเลยวันหมดอายุของแพ็คเกจแล้ว' };
+      }
+      if (credit.rateKey !== mainRateKey) {
+        return { ok: false, error: 'แพ็คเกจนี้ใช้ได้เฉพาะสัตว์เลี้ยงในช่วงน้ำหนักเดียวกับตอนที่ซื้อ' };
+      }
+    }
     const calc = computeBoarding({
       species: pet.species,
       petWeightKg: pet.weightKg,
@@ -328,6 +345,9 @@ export async function buildOrderPlan(
       roomSurcharge: room.pricePerNight,
       stayUnits,
       pastBoardingStays,
+      late: stay.late,
+      lateMinutes: stay.lateMinutes,
+      packageCredit: credit,
     });
     if (calc.problem === 'NO_WEIGHT_TIER') {
       return { ok: false, error: 'กรุณาเลือกช่วงน้ำหนักของสุนัขเพื่อคิดราคาห้องพัก' };
@@ -359,7 +379,7 @@ export async function buildOrderPlan(
         rateKeys.push(boardingRateKey(row.species, row.weightKg, extraPets[i].weightTier));
       }
     }
-    if (extraPets.length > 0 && opts.package !== 'NONE' && !sameBoardingRateTier(rateKeys)) {
+    if (extraPets.length > 0 && (opts.package !== 'NONE' || credit) && !sameBoardingRateTier(rateKeys)) {
       return { ok: false, error: 'สัตว์เลี้ยงต้องอยู่ในช่วงน้ำหนักเดียวกันจึงจะใช้แพ็คเกจร่วมกันได้' };
     }
     for (const line of calc.lines) {
@@ -375,8 +395,13 @@ export async function buildOrderPlan(
     boardingOptions = {
       ...opts,
       weightTier: pet.species === 'DOG' ? calc.tier : null,
-      package: opts.package,
+      package: calc.packageApplied,
       extraPets,
+      packageSale:
+        calc.packageApplied !== 'NONE' && mainRateKey
+          ? { nights: calc.packagePaidNights + calc.freeUnits, rateKey: mainRateKey, surcharge: calc.surcharge }
+          : null,
+      packageUse: credit ? { orderId: credit.orderId, nights: calc.packageUsedNights } : null,
     };
   } else if (room) {
       const qty = nights > 0 ? nights : 1;
@@ -545,6 +570,8 @@ export async function persistOrder(
           const conflictError = await lockAndCheckRoomUnit(tx, plan.room.id, plan.roomUnitId, plan.checkInAt, plan.checkOutAt);
           if (conflictError) throw new RoomUnitConflictError(conflictError);
         }
+        const packageError = await lockAndCheckPackageUse(tx, data.customerId, plan.boardingOptions?.packageUse);
+        if (packageError) throw new RoomUnitConflictError(packageError);
         return tx.order.create({
         data: {
           code,

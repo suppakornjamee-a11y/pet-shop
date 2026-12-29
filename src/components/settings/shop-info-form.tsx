@@ -33,13 +33,13 @@ export function ShopInfoForm({ shopInfo }: { shopInfo: ShopInfo }) {
   }
 
   return (
-    <Card className="max-w-lg">
-      <CardContent className="space-y-4">
-        <div className="space-y-1.5">
+    <Card className="max-w-lg md:max-xl:max-w-none">
+      <CardContent className="space-y-4 md:max-xl:grid md:max-xl:grid-cols-2 md:max-xl:gap-4 md:max-xl:space-y-0">
+        <div className="space-y-1.5 md:max-xl:col-span-2">
           <Label>{t.settings.shopInfo.nameLabel}</Label>
           <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
         </div>
-        <div className="space-y-1.5">
+        <div className="space-y-1.5 md:max-xl:col-span-2">
           <Label>{t.settings.shopInfo.addressLabel}</Label>
           <Textarea
             rows={3}
@@ -75,7 +75,7 @@ export function ShopInfoForm({ shopInfo }: { shopInfo: ShopInfo }) {
             placeholder={locale === "en" ? "10:00 - 20:00 daily" : "10:00 - 20:00 ทุกวัน"}
           />
         </div>
-        <div className="flex justify-end">
+        <div className="flex justify-end md:max-xl:col-span-2">
           <Button onClick={save} disabled={isPending}>
             {isPending ? <Loader2 className="animate-spin" /> : <Save />}
             {t.settings.shopInfo.saveButton}

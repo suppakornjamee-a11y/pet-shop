@@ -207,14 +207,14 @@ export function ServiceManager({ services }: { services: ServiceRow[] }) {
               <Plus className="h-3.5 w-3.5" /> {t.settings.services.addToGroup}
             </Button>
           </div>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
             {list.map((s) => (
               <Card key={s.id} className={!s.active ? "opacity-50" : undefined}>
                 <CardContent className="py-2.5">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0 flex-1">
                       <div className="flex items-baseline justify-between gap-2">
-                        <span className="truncate font-medium">{s.name}</span>
+                        <span className="min-w-0 leading-snug font-medium break-words">{s.name}</span>
                         {s.price > 0 ? (
                           <span className="shrink-0 text-sm font-semibold text-primary">
                             {formatBaht(s.price)}

@@ -168,6 +168,13 @@ const EN: Record<string, string> = {
   "สัตว์เลี้ยงที่เลือกไม่ใช่ของลูกค้ารายนี้": "The selected pet does not belong to this customer",
   "กรุณาเลือกช่วงน้ำหนักของสุนัขเพื่อคิดราคาห้องพัก": "Please choose the dog weight tier to calculate the room price",
   "แพ็คเกจ 5 ฟรี 1 ใช้ได้เฉพาะลูกค้าที่เข้าพักเกิน 3 ครั้งขึ้นไป": "The 5+1 free package is only available to customers with more than 3 previous stays",
+  "ไม่พบแพ็คเกจที่เลือก กรุณาเลือกใหม่": "The selected package was not found. Please choose again",
+  "แพ็คเกจนี้ยังชำระเงินไม่ครบ จึงยังใช้ไม่ได้": "This package is not fully paid yet, so it cannot be used",
+  "แพ็คเกจนี้ใช้ครบทุกคืนแล้ว": "All nights in this package have been used",
+  "วันเช็คอินเลยวันหมดอายุของแพ็คเกจแล้ว": "The check-in date is after the package expiry date",
+  "แพ็คเกจนี้ใช้ได้เฉพาะสัตว์เลี้ยงในช่วงน้ำหนักเดียวกับตอนที่ซื้อ": "This package can only be used for pets in the same weight range as when it was purchased",
+  "คืนคงเหลือในแพ็คเกจไม่พอแล้ว กรุณาตรวจสอบแล้วลองใหม่": "Not enough nights left in the package. Please check and try again",
+  "สร้างออเดอร์เรียบร้อย ใช้สิทธิ์แพ็คเกจ ไม่ต้องชำระเงินเพิ่ม": "Order created using the package. No payment needed",
   "กรุณาเลือกวันและเวลาคิวจากปฏิทินก่อนสร้างออเดอร์": "Please select a queue date and time from the calendar before creating the order",
   "ไม่สามารถจองคิวย้อนหลังได้ กรุณาเลือกเวลาในอนาคต": "Past queue times cannot be booked. Please choose a future time",
   "ไม่สามารถจองคิวย้อนหลังได้ กรุณาเลือกวันนี้หรือวันถัดไป": "Past dates cannot be booked. Please choose today or a later date",
@@ -228,6 +235,8 @@ export function translateServerMessage(message: string, locale: Locale): string 
   }
   let m = message.match(/^(.+) มีคงเหลือ (\d+) (.+) ไม่พอกับที่สั่ง$/);
   if (m) return m[1] + " has only " + m[2] + " " + m[3] + " left, which is not enough for this order";
+  m = message.match(/^แพ็คเกจในออเดอร์นี้ถูกใช้ไปแล้ว (\d+) คืน กรุณายกเลิกออเดอร์ที่ใช้แพ็คเกจก่อน$/);
+  if (m) return "This order's package has already been used for " + m[1] + " night(s). Cancel the orders using it first";
   m = message.match(/^บันทึกแล้ว: (.+) เข้าร่วมงานนี้ด้วย$/);
   if (m) return "Saved: " + m[1] + " also joined this job";
   m = message.match(/^บันทึกแล้ว: (.+) ทำรายการเสร็จสิ้น$/);

@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import type { OrderStatus } from "@/generated/prisma/enums";
-import { orderStatusColor } from "@/lib/labels";
+import { calendarOrderStatusColor } from "@/lib/labels";
 import type { RangeView } from "@/lib/calendar-range";
 import { cn } from "@/lib/utils";
 import { PawPrint, Sparkle } from "@/components/dashboard-illustrations";
@@ -248,14 +248,21 @@ const ORDER_LEGEND_LABELS: Record<"th" | "en", Partial<Record<OrderStatus, strin
   },
 };
 
+/** หน้าจองห้องพักใช้คำของโรงแรมแทน "กำลังดำเนินการ" / "รายการเสร็จสิ้น" (ชุดเดียวกับ labels.boardingOrderStatus) */
+const BOARDING_LEGEND_LABELS: typeof ORDER_LEGEND_LABELS = {
+  th: { ...ORDER_LEGEND_LABELS.th, IN_PROGRESS: "เข้าพักอยู่", COMPLETED: "เช็กเอ้าท์" },
+  en: { ...ORDER_LEGEND_LABELS.en, IN_PROGRESS: "Staying", COMPLETED: "Checked out" },
+};
+
 /** คำอธิบายสีสถานะออเดอร์ (มุมขวาเหนือตาราง) */
-export function OrderStatusLegend({ locale }: { locale: "th" | "en" }) {
+export function OrderStatusLegend({ locale, boarding = false }: { locale: "th" | "en"; boarding?: boolean }) {
+  const labels = boarding ? BOARDING_LEGEND_LABELS : ORDER_LEGEND_LABELS;
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
       {ORDER_LEGEND.map((s) => (
         <span key={s} className="inline-flex items-center gap-1.5">
-          <span className={cn("h-2.5 w-2.5 rounded-full border", orderStatusColor[s])} />
-          {ORDER_LEGEND_LABELS[locale][s]}
+          <span className={cn("h-2.5 w-2.5 rounded-full border", calendarOrderStatusColor[s])} />
+          {labels[locale][s]}
         </span>
       ))}
     </div>

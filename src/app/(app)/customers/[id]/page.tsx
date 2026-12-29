@@ -1,10 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Wallet, ReceiptText, CalendarClock, Pencil, History, Smartphone } from "lucide-react";
+import { Wallet, ReceiptText, CalendarClock, Gift, Pencil, History, Smartphone } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { formatBaht, formatDate, formatDateTime } from "@/lib/format";
 import { isFleaTickCheckStale } from "@/lib/labels";
 import { getStatusBadgeInfo } from "@/lib/order-kind";
+import { computePackageBalances } from "@/lib/boarding-package";
+import { rateKeyLabel } from "@/lib/boarding-pricing";
+import { cn } from "@/lib/utils";
 import { toThaiDateStr } from "@/lib/slots";
 import { PageHeader } from "@/components/page-header";
 import { SpeciesIcon } from "@/components/species-icon";
@@ -53,6 +56,9 @@ export default async function CustomerDetailPage(props: PageProps<"/customers/[i
   const lastVisit = completedOrders[0]?.createdAt;
   const locale = await getLocale();
   const t = getDictionary(locale);
+
+  // แพ็คเกจฝากค้างคืนที่ซื้อไว้ + คืนคงเหลือ
+  const packages = computePackageBalances(customer.orders, new Date());
 
   // เตือนตรวจเห็บ/หมัดก่อนจอง
   const petsNeedingFleaCheck = customer.pets.filter((pet) => isFleaTickCheckStale(pet.lastFleaTickAt));
@@ -179,6 +185,54 @@ export default async function CustomerDetailPage(props: PageProps<"/customers/[i
                 </CardContent>
               </Card>
             </div>
+
+            {/* ===== แพ็คเกจฝากค้างคืนคงเหลือ ===== */}
+            {packages.length > 0 && (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2 text-base">
+                    <Gift className="h-4 w-4 text-primary" /> {t.customers.packagesTitle}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="p-0">
+                  <div className="divide-y">
+                    {packages.map((p) => {
+                      const usable = p.paid && !p.expired && p.remaining > 0;
+                      return (
+                        <Link
+                          key={p.orderId}
+                          href={`/orders/${p.orderId}`}
+                          className="flex items-center justify-between gap-3 p-4 transition-colors hover:bg-accent/50"
+                        >
+                          <div className="min-w-0">
+                            <div className="font-medium">
+                              {t.customers.packageName(p.package === "FIVE_FREE_ONE" ? 5 : 9)}
+                              <span className="text-muted-foreground"> · {rateKeyLabel(p.rateKey, locale)}</span>
+                            </div>
+                            <div className="text-xs text-muted-foreground">
+                              {p.orderCode} · {t.customers.packageBought(formatDate(p.purchasedAt, locale))} ·{" "}
+                              {t.customers.packageExpires(formatDate(p.expiresAt, locale))}
+                            </div>
+                          </div>
+                          <div className="shrink-0 text-right">
+                            <div className={cn("font-semibold tabular-nums", usable ? "text-primary" : "text-muted-foreground")}>
+                              {t.customers.packageLeft(p.remaining, p.totalNights)}
+                            </div>
+                            <div className="text-xs text-muted-foreground">
+                              {!p.paid
+                                ? t.customers.packageUnpaid
+                                : p.expired
+                                  ? t.customers.packageExpired
+                                  : t.customers.packageUsed(p.usedNights)}
+                            </div>
+                          </div>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </CardContent>
+              </Card>
+            )}
 
             {/* ===== ประวัติการใช้บริการ ===== */}
             <Card>

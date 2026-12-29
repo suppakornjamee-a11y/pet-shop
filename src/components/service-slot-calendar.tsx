@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Plus } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { isSlotHolding } from "@/lib/booking";
-import { orderStatusColor } from "@/lib/labels";
+import { calendarOrderStatusColor } from "@/lib/labels";
 import { SLOT_CAPACITY, TIME_SLOTS, isPastSlot, thaiDayRange, toThaiDateStr, toThaiTimeStr, todayThaiStr } from "@/lib/slots";
 import { rangeLabel, resolveRange, yearOptions } from "@/lib/calendar-range";
 import { branchWhere, getBranchScope, requestedBranchParam } from "@/lib/branch";
@@ -168,10 +168,11 @@ export async function ServiceSlotCalendar({
                     key={b.id}
                     href={`/orders/${b.id}`}
                     title={[customer, b.pet?.name, t.labels.orderStatus[b.status]].filter(Boolean).join(" · ")}
-                    className={cn(slotChipClass, orderStatusColor[b.status])}
+                    className={cn(slotChipClass, "h-auto min-h-7 flex-col gap-0 py-1", calendarOrderStatusColor[b.status])}
                   >
-                    {b.pet && <SpeciesIcon species={b.pet.species} className="h-3 w-3 shrink-0" />}
-                    <span className="truncate font-bold">{b.pet?.name ?? customer}</span>
+                    {/* ไอคอนหมา/แมวอยู่เหนือชื่อ ไม่ใช่ข้างหน้า ชื่อสัตว์จะได้มีที่แสดงเต็ม */}
+                    {b.pet && <SpeciesIcon species={b.pet.species} className="h-3.5 w-3.5 shrink-0" />}
+                    <span className="max-w-full truncate font-bold">{b.pet?.name ?? customer}</span>
                   </Link>
                 );
               })}

@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import type { OrderStatus } from "@/generated/prisma/enums";
-import { orderStatusColor } from "@/lib/labels";
+import { calendarOrderStatusColor } from "@/lib/labels";
 import { monthTableStyle, type RangeView } from "@/lib/calendar-range";
 import { cn } from "@/lib/utils";
 import { HotelTabs } from "@/components/hotel-tabs";
@@ -141,14 +141,14 @@ export function BoardingCalendar(p: Props) {
             );
           })}
         </div>
-        <OrderStatusLegend locale={p.locale} />
+        <OrderStatusLegend locale={p.locale} boarding />
       </div>
 
       {/* ตารางคิวห้องพัก */}
       <div className="mt-3 max-h-[calc(100vh-260px)] min-h-[420px] overflow-auto rounded-3xl border border-pink-100/90 bg-white shadow-[0_4px_20px_rgba(236,72,153,0.06)] dark:border-border dark:bg-card">
         {/* ทั้งเดือน: คอลัมน์วันกว้างเท่ามุมมอง 14 วัน แล้วเลื่อนไปทางขวา */}
         <table
-          className={cn("table-fixed border-separate border-spacing-0 text-sm", !monthMode && "w-full min-w-[1192px]")}
+          className={cn("table-fixed border-separate border-spacing-0 text-sm", !monthMode && "w-full min-w-[1118px]")}
           style={monthMode ? monthTableStyle(240, p.days.length) : undefined}
         >
           <colgroup>
@@ -346,19 +346,17 @@ function SectionRows({
                       href={`/orders/${seg.orderId}`}
                       title={`${seg.name} · ${seg.statusLabel}${seg.tags}`}
                       className={cn(
-                        "flex h-7 items-center gap-1.5 overflow-hidden rounded-lg border px-2 text-[11px] leading-none whitespace-nowrap shadow-xs transition-opacity hover:opacity-80",
-                        orderStatusColor[seg.status]
+                        "flex h-7 items-center justify-center gap-1.5 overflow-hidden rounded-lg border px-1.5 text-[11px] leading-[18px] whitespace-nowrap shadow-xs transition-opacity hover:opacity-80",
+                        calendarOrderStatusColor[seg.status]
                       )}
                     >
-                      <span className="truncate font-bold">
+                      <span className="max-w-full shrink-0 truncate font-bold">
                         {seg.continuesFromBefore && seg.status !== "COMPLETED" && "← "}
                         {seg.name}
                         {seg.continuesAfter && seg.status !== "COMPLETED" && " →"}
                       </span>
-                      <span className="hidden truncate opacity-80 sm:inline">
-                        {seg.statusLabel}
-                        {seg.tags}
-                      </span>
+                      {/* แสดงแค่ชื่อสัตว์กับสถานะ — พี่เลี้ยง/บริการเสริมดูได้ตอนชี้หรือกดเข้าออเดอร์ */}
+                      <span className="hidden min-w-0 truncate opacity-80 sm:inline">{seg.statusLabel}</span>
                     </Link>
                   </td>
                 )

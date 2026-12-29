@@ -221,14 +221,14 @@ export function RoomManager({ categories, rooms }: { categories: Category[]; roo
               <Plus className="h-3.5 w-3.5" /> {t.settings.rooms.addRoomInCategory}
             </Button>
           </div>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
             {roomsInCategory.map((r) => (
               <Card key={r.id} className={!r.active ? "opacity-50" : undefined}>
                 <CardContent className="space-y-2 py-2.5">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0 flex-1">
                       <div className="flex items-baseline justify-between gap-2">
-                        <span className="truncate font-semibold">{r.name}</span>
+                        <span className="min-w-0 leading-snug font-semibold break-words">{r.name}</span>
                         <span className="shrink-0 text-sm font-semibold text-primary">
                           {formatBaht(r.pricePerNight)}
                           <span className="ml-1 text-[10px] font-normal text-muted-foreground">

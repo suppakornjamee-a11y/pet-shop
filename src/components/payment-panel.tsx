@@ -117,7 +117,8 @@ export function PaymentPanel({
 
   return (
     // น้องหมาแมวโผล่เหนือขอบบนขวาของการ์ด — วางไว้นอก Card เพราะ Card ตัด overflow
-    <div className="relative mt-12 lg:mt-10 lg:sticky lg:top-20">
+    // แท็บเล็ต: การ์ดเลื่อนตามโดยเว้นที่ให้น้องหมาแมวไม่โดนแถบบนบัง · ถ้ามี QR/สลิปรออยู่ การ์ดสูงเกินจอ จึงปล่อยให้เลื่อนตามปกติ
+    <div className={cn("relative mt-12 md:mt-10 xl:sticky xl:top-20", !activePayment && "md:sticky md:top-36")}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src="/images/peeking-pets.png"

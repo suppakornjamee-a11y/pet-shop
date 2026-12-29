@@ -172,7 +172,7 @@ export function ServiceHistoryTable({
   }
 
   const headClass =
-    "h-11 bg-[#fff3f7] px-4 text-sm font-semibold text-foreground first:rounded-l-2xl last:rounded-r-2xl dark:bg-muted/50";
+    "h-11 bg-[#fff3f7] px-4 @max-[73rem]:px-2.5 @max-[46rem]:px-2 text-sm font-semibold text-foreground first:rounded-l-2xl last:rounded-r-2xl dark:bg-muted/50";
 
   return (
     <>
@@ -208,16 +208,17 @@ export function ServiceHistoryTable({
         </div>
       </div>
 
-      <div className="px-3 pt-4 sm:px-4">
+      <div className="@container px-3 pt-4 sm:px-4">
         {/* เลื่อนข้อมูลในกรอบตาราง หัวคอลัมน์ล็อกค้างไว้ด้านบน */}
         <Table containerClassName="max-h-[65vh] overflow-y-auto">
           <TableHeader className="sticky top-0 z-10 bg-white dark:bg-card [&_tr]:border-b-0">
             <TableRow className="hover:bg-transparent">
               <TableHead className={headClass}>{L.colCode}</TableHead>
               <TableHead className={headClass}>{L.colCustomer}</TableHead>
-              <TableHead className={headClass}>{L.colService}</TableHead>
+              {/* วัดจากความกว้างตาราง ไม่ใช่ขนาดจอ: ถ้าไม่พอ ซ่อนคอลัมน์บริการ (ทุกแถวเป็นคำเดียวกัน) ให้ยอดรวมกับปุ่มดูรายละเอียดไม่ล้น */}
+              <TableHead className={cn(headClass, "@max-[73rem]:hidden")}>{L.colService}</TableHead>
               <TableHead className={cn(headClass, "text-center")}>{L.colAppointment}</TableHead>
-              <TableHead className={cn(headClass, "text-center")}>{L.colCreated}</TableHead>
+              <TableHead className={cn(headClass, "text-center @min-[40rem]:@max-[50rem]:hidden")}>{L.colCreated}</TableHead>
               <TableHead className={cn(headClass, "text-center")}>{L.colStatus}</TableHead>
               <TableHead className={cn(headClass, "text-right")}>{L.colTotal}</TableHead>
               <TableHead className={cn(headClass, "text-center")}>{L.colActions}</TableHead>
@@ -238,7 +239,7 @@ export function ServiceHistoryTable({
                 const tone = toneClass[r.statusTone];
                 return (
                   <TableRow key={r.id} className="border-pink-100/60 hover:bg-pink-50/30 dark:border-border dark:hover:bg-muted/30">
-                    <TableCell className="px-4 py-2.5 font-medium tabular-nums">
+                    <TableCell className="px-4 py-2.5 @max-[73rem]:px-2.5 @max-[46rem]:px-2 font-medium tabular-nums">
                       <Link href={`/orders/${r.id}`} className="hover:text-primary">
                         <span className="inline-flex items-center gap-1.5">
                           {r.code}
@@ -246,7 +247,7 @@ export function ServiceHistoryTable({
                         </span>
                       </Link>
                     </TableCell>
-                    <TableCell className="px-4 py-2.5">
+                    <TableCell className="px-4 py-2.5 @max-[73rem]:px-2.5 @max-[46rem]:px-2">
                       <div className="min-w-0">
                         <div className="font-medium">
                           {r.customerName ? t.orders.customerLine(r.customerName) : "—"}
@@ -258,7 +259,7 @@ export function ServiceHistoryTable({
                         )}
                       </div>
                     </TableCell>
-                    <TableCell className="px-4 py-2.5">
+                    <TableCell className="px-4 py-2.5 @max-[73rem]:hidden">
                       {/* แสดงชิปเดียวตามประเภทรายการ ไม่แตกเป็นรายการบริการย่อยทุกตัว */}
                       <span
                         className={cn(
@@ -276,9 +277,9 @@ export function ServiceHistoryTable({
                         {kind === "OTHER" ? L.catOther : L.catBath}
                       </span>
                     </TableCell>
-                    <TableCell className="px-4 py-2.5 text-center whitespace-nowrap tabular-nums">{r.appointment}</TableCell>
-                    <TableCell className="px-4 py-2.5 text-center whitespace-nowrap tabular-nums">{r.created}</TableCell>
-                    <TableCell className="px-4 py-2.5 text-center">
+                    <TableCell className="px-4 py-2.5 @max-[73rem]:px-2.5 @max-[46rem]:px-2 text-center whitespace-nowrap tabular-nums @max-[73rem]:min-w-[6.5rem] @max-[73rem]:whitespace-normal">{r.appointment}</TableCell>
+                    <TableCell className="px-4 py-2.5 @max-[73rem]:px-2.5 @max-[46rem]:px-2 text-center whitespace-nowrap tabular-nums @max-[73rem]:min-w-[6.5rem] @max-[73rem]:whitespace-normal @min-[40rem]:@max-[50rem]:hidden">{r.created}</TableCell>
+                    <TableCell className="px-4 py-2.5 @max-[73rem]:px-2.5 @max-[46rem]:px-2 text-center">
                       <span
                         className={cn(
                           "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium",
@@ -289,16 +290,16 @@ export function ServiceHistoryTable({
                         {r.statusLabel}
                       </span>
                     </TableCell>
-                    <TableCell className="px-4 py-2.5 text-right font-bold tabular-nums">
+                    <TableCell className="px-4 py-2.5 @max-[73rem]:px-2.5 @max-[46rem]:px-2 text-right font-bold tabular-nums">
                       {r.totalLabel}
                     </TableCell>
-                    <TableCell className="px-4 py-2.5 text-center">
+                    <TableCell className="px-4 py-2.5 @max-[73rem]:px-2.5 @max-[46rem]:px-2 text-center">
                       <Link
                         href={`/orders/${r.id}`}
                         className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-pink-200 bg-pink-50/60 px-3 py-1 text-xs font-medium text-[#e1307c] transition-colors hover:bg-pink-100 dark:border-pink-500/30 dark:bg-pink-500/10 dark:text-pink-300 dark:hover:bg-pink-500/20"
                       >
-                        <Eye className="h-3.5 w-3.5" aria-hidden />
-                        {t.dashboard.viewDetails}
+                        <Eye className="h-3.5 w-3.5 @max-[56rem]:h-4 @max-[56rem]:w-4" aria-hidden />
+                        <span className="@max-[56rem]:sr-only">{t.dashboard.viewDetails}</span>
                       </Link>
                     </TableCell>
                   </TableRow>
