@@ -34,6 +34,7 @@ import { createShopOrder } from "@/app/actions/shop";
 import type { Dictionary } from "@/i18n/dictionaries/th";
 import { formatBaht } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { Sticker } from "@/components/sticker";
 import { useI18n } from "@/components/i18n-provider";
 import { catalogLabel } from "@/lib/catalog-label";
 import { Badge } from "@/components/ui/badge";
@@ -479,7 +480,6 @@ function MenuSection({
 }
 
 function OrderPanel({
-  mode,
   lines,
   total,
   locale,
@@ -491,8 +491,6 @@ function OrderPanel({
   onCheckout,
   onAddMore,
 }: {
-  /** แท็บที่เลือกอยู่ — กำหนดภาพประกอบตอนยังไม่มีรายการ */
-  mode: "human" | "pet";
   lines: { product: ShopProduct; quantity: number }[];
   total: number;
   locale: string;
@@ -526,12 +524,7 @@ function OrderPanel({
       <div className="min-h-64 flex-1 px-4">
         {empty ? (
           <div className="flex flex-col items-center px-2 py-6 text-center">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={mode === "human" ? "/images/food-human.webp" : "/images/food-pets.webp"}
-              alt=""
-              className="h-40 w-auto"
-            />
+            <Sticker name="shopping-list" className="h-36 w-48" />
             <div className="mt-3 font-bold">{t.shop.orderEmptyTitle}</div>
             <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
               {t.shop.orderEmptyHint}
@@ -730,7 +723,6 @@ export function ShopMenu({
         </div>
 
         <OrderPanel
-          mode={tab}
           lines={selectedLines}
           total={summary.total}
           locale={locale}

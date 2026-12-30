@@ -7,6 +7,7 @@ import type { OrderStatus } from "@/generated/prisma/enums";
 import { calendarOrderStatusColor } from "@/lib/labels";
 import type { RangeView } from "@/lib/calendar-range";
 import { cn } from "@/lib/utils";
+import { Sticker } from "@/components/sticker";
 import { PawPrint, Sparkle } from "@/components/dashboard-illustrations";
 import {
   DropdownMenu,
@@ -95,12 +96,9 @@ export function CalendarRangeToolbar(p: {
 
       {/* แถบเลือกปี + เดือน + น้องหมาและแมวโผล่พิงขอบบนฝั่งขวา */}
       <div className="relative flex flex-col gap-3 rounded-3xl border border-pink-100/80 bg-white px-3 py-2 shadow-[0_2px_10px_rgba(236,72,153,0.05)] dark:border-border dark:bg-card md:flex-row md:items-center md:gap-3 md:rounded-full">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src="/images/boarding-status-pets.png"
-          alt=""
-          aria-hidden
-          className="pointer-events-none absolute right-8 bottom-full z-10 hidden w-[9.5rem] translate-y-[3px] select-none md:block lg:right-12 lg:w-[11rem]"
+        <Sticker
+          name="dog-and-cat"
+          className="absolute right-8 bottom-full z-10 hidden h-[4.5rem] w-[7.75rem] translate-y-2 md:block lg:right-12 lg:h-20 lg:w-[8.5rem]"
         />
         <div className="flex shrink-0 items-center gap-0.5 self-start rounded-full border border-pink-200/80 bg-white p-0.5 dark:border-border dark:bg-background md:self-auto">
           <Link href={yearHref(p.year - 1)} aria-label={L.prevYear} className={navBtn}>

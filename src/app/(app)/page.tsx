@@ -14,17 +14,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { DashboardDatePicker } from "@/components/dashboard-date-picker";
-import {
-  AccentStrokes,
-  BedIllustration,
-  DoorDogIllustration,
-  PawPrint,
-  QuickBedIcon,
-  QuickCarIcon,
-  QuickCupIcon,
-  QuickScissorsIcon,
-  Sparkle,
-} from "@/components/dashboard-illustrations";
+import { PawPrint, Sparkle } from "@/components/dashboard-illustrations";
+import { Sticker } from "@/components/sticker";
 import { requireStaffUser } from "@/lib/auth-helpers";
 import { branchWhere, getBranchScope, requestedBranchParam } from "@/lib/branch";
 import { BranchPageFilter } from "@/components/branch-page-filter";
@@ -237,13 +228,13 @@ export default async function DashboardPage(props: PageProps<"/">) {
       key: "checkin" as const,
       title: isToday ? t.dashboard.heroCheckInToday : t.dashboard.statCheckInsToday,
       value: checkInsToday,
-      Illustration: BedIllustration,
+      sticker: "check-in" as const,
     },
     {
       key: "checkout" as const,
       title: isToday ? t.dashboard.heroCheckOutToday : t.dashboard.statCheckOutsToday,
       value: checkOutsToday,
-      Illustration: DoorDogIllustration,
+      sticker: "check-out" as const,
     },
   ];
 
@@ -258,25 +249,25 @@ export default async function DashboardPage(props: PageProps<"/">) {
     {
       href: "/boarding",
       label: t.nav.boardingCalendar,
-      icon: <QuickBedIcon className="h-11 w-16" />,
+      sticker: "hotel" as const,
       bg: "from-[#FAD0DF] to-[#F5B0C9]",
     },
     {
       href: "/calendar",
       label: t.nav.queueCalendar,
-      icon: <QuickScissorsIcon className="h-11 w-16" />,
+      sticker: "grooming" as const,
       bg: "from-[#F4DAF7] to-[#E8BCEF]",
     },
     {
       href: "/calendar-pet-taxi",
       label: t.dashboard.quickPetTaxi,
-      icon: <QuickCarIcon className="h-11 w-11" />,
+      sticker: "pet-taxi" as const,
       bg: "from-[#FBD8E4] to-[#F7C0D4]",
     },
     {
       href: "/shop",
       label: t.dashboard.quickCafeShop,
-      icon: <QuickCupIcon className="h-11 w-11" />,
+      sticker: "pet-shop" as const,
       bg: "from-[#FDE7EE] to-[#F9D0DD]",
     },
   ];
@@ -361,8 +352,7 @@ export default async function DashboardPage(props: PageProps<"/">) {
                 active && "ring-2 ring-primary"
               )}
             >
-              <AccentStrokes className="absolute top-3 left-3 h-6 w-6 text-primary" />
-              <s.Illustration className="h-24 w-28 shrink-0 md:max-xl:h-20 md:max-xl:w-24" />
+              <Sticker name={s.sticker} className="h-28 w-32 md:max-xl:h-24 md:max-xl:w-28" />
               <div className="min-w-0 flex-1">
                 {/* ห้ามตัดบรรทัด — คำทับศัพท์อย่าง "เช็คเอ้าท์" ไม่มีในพจนานุกรมตัดคำ เบราว์เซอร์จะตัดกลางคำ */}
                 <div className="text-lg leading-snug font-semibold whitespace-nowrap sm:text-xl">{s.title}</div>
@@ -399,7 +389,7 @@ export default async function DashboardPage(props: PageProps<"/">) {
             <PawPrint className="pointer-events-none absolute top-2.5 right-16 h-6 w-6 rotate-12 text-white/50 md:max-[1800px]:right-3" />
             <PawPrint className="pointer-events-none absolute right-24 bottom-2 h-4 w-4 -rotate-12 text-white/40 md:max-[1800px]:right-auto md:max-[1800px]:left-3" />
             <Sparkle className="pointer-events-none absolute top-3 right-28 h-3 w-3 text-white/80 md:max-[1800px]:right-auto md:max-[1800px]:left-4" />
-            <span className="relative flex h-12 w-[4.5rem] shrink-0 items-center justify-center">{a.icon}</span>
+            <Sticker name={a.sticker} className="relative h-16 w-[4.75rem]" />
             <span className="relative min-w-0 flex-1 truncate text-lg leading-tight font-bold text-[#3B1F2E] md:max-[1800px]:max-w-full md:max-[1800px]:flex-none md:max-xl:text-base md:max-xl:leading-6 dark:text-foreground">
               {a.label}
             </span>
