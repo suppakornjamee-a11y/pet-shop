@@ -671,6 +671,15 @@ function BookingDialog({
     setDate(d);
   }
   const fare = fareFromDraft(fareDraft, time);
+  // ต้องเลือกสัตว์เลี้ยงก่อนคิดราคา — ไม่งั้นกรอกราคาเสร็จ กดบันทึกแล้วจะถูกพากลับมาหน้าแรก
+  function openCostTab() {
+    if (selectedPets.length === 0) {
+      setError(p.petRequired);
+      return;
+    }
+    setTab("cost");
+  }
+  const petMissing = error === p.petRequired;
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     const legacy = state.mode === "edit" && !customerId && !!state.legacyName;
@@ -730,7 +739,8 @@ function BookingDialog({
   })();
   const petAgeOf = (x: PetTaxiPetInfo) => ageText(x.birthDate, today, p);
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
+    // แตะนอกกรอบ (เช่น แตะเพื่อเก็บแป้นพิมพ์บนแท็บเล็ต) ต้องไม่ปิดฟอร์มทิ้ง — ปิดด้วยปุ่ม X หรือ "ยกเลิก" เท่านั้น
+    <Dialog open disablePointerDismissal onOpenChange={(o) => !o && onClose()}>
       <DialogContent
         showCloseButton={false}
         className="max-h-[92vh] gap-0 overflow-y-auto overflow-x-hidden [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden rounded-[28px] border-0 bg-white p-0 shadow-[0_20px_60px_rgba(230,90,150,0.25)] ring-1 ring-[#F8DCE8] sm:max-w-[600px] dark:bg-card dark:ring-border"
@@ -799,7 +809,7 @@ function BookingDialog({
                   type="button"
                   role="tab"
                   aria-selected={tab === x.key}
-                  onClick={() => setTab(x.key)}
+                  onClick={() => (x.key === "cost" ? openCostTab() : setTab(x.key))}
                   className={cn(
                     "flex h-11 min-w-0 items-center justify-center gap-2 rounded-full px-2 text-[15px] font-semibold transition-colors",
                     tab === x.key
@@ -916,7 +926,12 @@ function BookingDialog({
           {customer && tab === "info" && (
             <>
               {/* ---------- สัตว์เลี้ยง ---------- */}
-              <div className="relative space-y-2.5">
+              <div
+                className={cn(
+                  "relative space-y-2.5",
+                  petMissing && "rounded-2xl bg-rose-50 p-3 ring-2 ring-rose-400 dark:bg-rose-950/30 dark:ring-rose-800"
+                )}
+              >
                 <div className="flex items-center gap-2">
                   <PawPrint className="h-5 w-5 text-[#F0357F]" />
                   <p className="text-base font-bold text-[#2B2230] dark:text-foreground">{p.selectPet}</p>

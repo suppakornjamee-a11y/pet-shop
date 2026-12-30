@@ -1049,7 +1049,7 @@ const th = {
     cancelled: "ยกเลิกการจอง Pet Taxi แล้ว",
     savedBooking: "บันทึกการจอง Pet Taxi แล้ว",
     customerRequiredNew: "กรุณาเลือกลูกค้า",
-    petRequired: "กรุณาเลือกสัตว์เลี้ยง",
+    petRequired: "กรุณาเลือกสัตว์เลี้ยงก่อน",
     noSlotsLeft: "วันนี้ไม่มีช่วงเวลาว่างแล้ว",
     pastDateNotAllowed: "ไม่สามารถจองคิวย้อนหลังได้ กรุณาเลือกวันนี้หรือวันถัดไป",
     oclock: "น.",
