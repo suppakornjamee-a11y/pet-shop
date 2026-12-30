@@ -1115,7 +1115,7 @@ function BookingDialog({
           {customer && (
             <>
               {/* ---------- Footer: ตรึงขอบล่าง เห็นยอดกับปุ่มบันทึกตลอดทั้งสองแท็บ ---------- */}
-              <div className="sticky bottom-0 z-20 -mx-6 -mb-4 border-t border-[#F8DCE8] bg-white px-6 pt-3 pb-4 max-sm:px-4 dark:border-border dark:bg-card">
+              <div className="sticky -bottom-1 z-20 -mx-6 -mb-4 border-t border-[#F8DCE8] bg-white px-6 pt-3 pb-5 max-sm:px-4 dark:border-border dark:bg-card">
               {error && <p className="mb-2.5 text-sm text-destructive">{error}</p>}
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
