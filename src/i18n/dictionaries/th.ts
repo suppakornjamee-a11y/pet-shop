@@ -152,6 +152,7 @@ const th = {
     alertsEmpty: "ไม่มีการแจ้งเตือนในขณะนี้",
     quickPetTaxi: "จองเพ็ทแท็กซี่",
     quickCafeShop: "คาเฟ่และเพ็ทช็อป",
+    unitPets: "ตัว",
     heroDogs: "หมา",
     heroCats: "แมว",
     heroRabbits: "กระต่าย",

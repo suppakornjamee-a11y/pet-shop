@@ -139,6 +139,7 @@ const en: Dictionary = {
     alertsEmpty: "No notifications right now",
     quickPetTaxi: "Book Pet Taxi",
     quickCafeShop: "Cafe & Pet Shop",
+    unitPets: "pets",
     heroDogs: "Dogs",
     heroCats: "Cats",
     heroRabbits: "Rabbits",

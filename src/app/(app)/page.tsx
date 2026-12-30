@@ -1,4 +1,3 @@
-import { Fragment } from "react";
 import Link from "next/link";
 import { ArrowRight, Bell, Cake, CalendarClock, CalendarDays, ChevronRight, Pill, Receipt, ReceiptText, VideoOff } from "lucide-react";
 import { prisma } from "@/lib/prisma";
@@ -17,7 +16,6 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { DashboardDatePicker } from "@/components/dashboard-date-picker";
 import { PawPrint, Sparkle } from "@/components/dashboard-illustrations";
 import { Sticker } from "@/components/sticker";
-import { PetFace } from "@/components/pet-face";
 import { CameraRemovedButton } from "@/components/camera-removed-button";
 import { roomSentenceLabel } from "@/lib/room-label";
 import { requireStaffUser } from "@/lib/auth-helpers";
@@ -254,10 +252,10 @@ export default async function DashboardPage(props: PageProps<"/">) {
       }
     }
     return [
-      { species: "DOG" as const, label: t.dashboard.heroDogs, value: n.DOG },
-      { species: "CAT" as const, label: t.dashboard.heroCats, value: n.CAT },
+      { label: t.dashboard.heroDogs, value: n.DOG },
+      { label: t.dashboard.heroCats, value: n.CAT },
       // กระต่ายมีไม่บ่อย — แสดงเฉพาะวันที่มี จะได้ไม่หายไปจากยอด
-      ...(n.SMALL_PET > 0 ? [{ species: "SMALL_PET" as const, label: t.dashboard.heroRabbits, value: n.SMALL_PET }] : []),
+      ...(n.SMALL_PET > 0 ? [{ label: t.dashboard.heroRabbits, value: n.SMALL_PET }] : []),
     ];
   };
 
@@ -402,36 +400,15 @@ export default async function DashboardPage(props: PageProps<"/">) {
               <div className="min-w-0 flex-1">
                 {/* ห้ามตัดบรรทัด — คำทับศัพท์อย่าง "เช็คเอ้าท์" ไม่มีในพจนานุกรมตัดคำ เบราว์เซอร์จะตัดกลางคำ */}
                 <div className="text-lg leading-snug font-semibold whitespace-nowrap sm:text-xl">{s.title}</div>
-                {/* หน้าสัตว์ + จำนวน + ชื่อชนิด — ย่อลงบนมือถือ/แท็บเล็ตแนวตั้ง/จอที่มีปุ่มดูรายละเอียด ให้อยู่บรรทัดเดียว */}
-                <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-2 max-sm:gap-x-2 md:max-[1100px]:gap-x-3 min-[1536px]:max-[1800px]:gap-x-2">
-                  {s.counts.map((c, i) => (
-                    <Fragment key={c.species}>
-                      {i === 1 && s.counts.length === 2 && (
-                        <span aria-hidden className="h-9 w-px shrink-0 bg-pink-200 dark:bg-border" />
-                      )}
-                      <span
-                        className={cn(
-                          "flex items-center gap-2.5 max-sm:gap-1.5 md:max-[1100px]:gap-2 min-[1536px]:max-[1800px]:gap-1.5",
-                          c.value === 0 && "opacity-45"
-                        )}
-                      >
-                        {c.species === "SMALL_PET" ? (
-                          <PawPrint className="h-7 w-7 shrink-0 text-pink-400 max-sm:h-5 max-sm:w-5" />
-                        ) : (
-                          <PetFace
-                            species={c.species}
-                            className="h-11 w-11 max-sm:h-6 max-sm:w-6 md:max-[1100px]:h-9 md:max-[1100px]:w-9 min-[1536px]:max-[1800px]:h-8 min-[1536px]:max-[1800px]:w-8"
-                          />
-                        )}
-                        <span>
-                          <span className="block text-4xl leading-none font-extrabold text-primary tabular-nums max-sm:text-2xl md:max-[1100px]:text-3xl min-[1536px]:max-[1800px]:text-3xl">
-                            {c.value}
-                          </span>
-                          <span className="mt-1 block text-xs leading-none text-foreground/70">{c.label}</span>
-                        </span>
-                      </span>
-                    </Fragment>
-                  ))}
+                {/* ยอดรวมทุกตัว แล้วแยกหมา/แมวเป็นบรรทัดเล็กข้างใต้ */}
+                <div className="mt-1 flex items-baseline gap-1.5">
+                  <span className="text-4xl leading-none font-semibold text-primary tabular-nums">
+                    {s.counts.reduce((sum, c) => sum + c.value, 0)}
+                  </span>
+                  <span className="text-base text-foreground/75">{t.dashboard.unitPets}</span>
+                </div>
+                <div className="mt-1.5 text-sm text-muted-foreground tabular-nums">
+                  {s.counts.map((c) => `${c.label} ${c.value}`).join(" · ")}
                 </div>
               </div>
               <div className="hidden h-16 w-px shrink-0 bg-pink-200 2xl:block dark:bg-border" />
