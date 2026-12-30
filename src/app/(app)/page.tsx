@@ -21,6 +21,8 @@ import { branchWhere, getBranchScope, requestedBranchParam } from "@/lib/branch"
 import { BranchPageFilter } from "@/components/branch-page-filter";
 import { loadStaffAlerts, type StaffAlert } from "@/lib/staff-alerts";
 import { isValidDateStr, thaiDayRange, toThaiDateStr } from "@/lib/slots";
+import { normalizeBoardingOptions } from "@/lib/boarding-pricing";
+import type { Species } from "@/generated/prisma/enums";
 
 /** ข้อความ/ไอคอนของแต่ละรายการแจ้งเตือนบนการ์ด "แจ้งเตือน" */
 function alertView(t: Dictionary, it: StaffAlert, locale: Locale) {
@@ -105,6 +107,10 @@ function petPhoto(pet: { photoUrl: string | null; photoUrls: string[] } | null) 
   return pet?.photoUrls[0] ?? pet?.photoUrl ?? null;
 }
 
+/** ข้อมูลที่ใช้นับจำนวนสัตว์ในการ์ดเช็คอิน/เช็คเอ้าท์ */
+const STAY_PETS_SELECT = { boardingOptions: true, pet: { select: { species: true } } } as const;
+type StayPetsOrder = { boardingOptions: unknown; pet: { species: Species } | null };
+
 export default async function DashboardPage(props: PageProps<"/">) {
   const user = await requireStaffUser();
   const locale = await getLocale();
@@ -161,8 +167,8 @@ export default async function DashboardPage(props: PageProps<"/">) {
   const futureWhere = { ...scoped, status: notCancelled };
   const [
     dayOrderList,
-    checkInsToday,
-    checkOutsToday,
+    checkInOrders,
+    checkOutOrders,
     groomingQueueToday,
     cafeBillsToday,
     todayEventOrders,
@@ -183,8 +189,8 @@ export default async function DashboardPage(props: PageProps<"/">) {
         activityLogs: { select: { action: true, createdById: true } },
       },
     }),
-    prisma.order.count({ where: STAT_FILTERS.checkin }),
-    prisma.order.count({ where: STAT_FILTERS.checkout }),
+    prisma.order.findMany({ where: STAT_FILTERS.checkin, select: STAY_PETS_SELECT }),
+    prisma.order.findMany({ where: STAT_FILTERS.checkout, select: STAY_PETS_SELECT }),
     prisma.order.count({ where: STAT_FILTERS.grooming }),
     // บิลร้านอาหาร/คาเฟ่ที่เปิดในวันนั้น (ไม่นับบิลที่ถูกยกเลิก)
     prisma.order.count({ where: STAT_FILTERS.cafe }),
@@ -214,6 +220,33 @@ export default async function DashboardPage(props: PageProps<"/">) {
     loadStaffAlerts(user, scope.filterBranchId),
   ]);
   const alerts = staffAlerts.items;
+  const checkInsToday = checkInOrders.length;
+  const checkOutsToday = checkOutOrders.length;
+
+  // นับเป็นรายตัวแยกหมา/แมว — รวมตัวที่ 2 ขึ้นไปที่พักห้องเดียวกัน (เก็บเป็น id ไว้ใน boardingOptions.extraPets)
+  const extraPetIdsOf = (o: StayPetsOrder) =>
+    o.boardingOptions ? normalizeBoardingOptions(o.boardingOptions).extraPets.map((e) => e.petId) : [];
+  const sharedPetIds = [...new Set([...checkInOrders, ...checkOutOrders].flatMap(extraPetIdsOf))];
+  const sharedPets = sharedPetIds.length
+    ? await prisma.pet.findMany({ where: { id: { in: sharedPetIds } }, select: { id: true, species: true } })
+    : [];
+  const speciesById = new Map(sharedPets.map((p) => [p.id, p.species]));
+  const countBySpecies = (orders: StayPetsOrder[]) => {
+    const n = { DOG: 0, CAT: 0, SMALL_PET: 0 };
+    for (const o of orders) {
+      if (o.pet) n[o.pet.species]++;
+      for (const id of extraPetIdsOf(o)) {
+        const species = speciesById.get(id);
+        if (species) n[species]++;
+      }
+    }
+    return [
+      { label: t.dashboard.heroDogs, value: n.DOG },
+      { label: t.dashboard.heroCats, value: n.CAT },
+      // กระต่ายมีไม่บ่อย — แสดงเฉพาะวันที่มี จะได้ไม่หายไปจากยอด
+      ...(n.SMALL_PET > 0 ? [{ label: t.dashboard.heroRabbits, value: n.SMALL_PET }] : []),
+    ];
+  };
 
   const dateLabel = formatDate(startOfDay, locale);
   const shortDay = new Intl.DateTimeFormat(locale === "th" ? "th-TH" : "en-US", {
@@ -227,13 +260,13 @@ export default async function DashboardPage(props: PageProps<"/">) {
     {
       key: "checkin" as const,
       title: isToday ? t.dashboard.heroCheckInToday : t.dashboard.statCheckInsToday,
-      value: checkInsToday,
+      counts: countBySpecies(checkInOrders),
       sticker: "check-in" as const,
     },
     {
       key: "checkout" as const,
       title: isToday ? t.dashboard.heroCheckOutToday : t.dashboard.statCheckOutsToday,
-      value: checkOutsToday,
+      counts: countBySpecies(checkOutOrders),
       sticker: "check-out" as const,
     },
   ];
@@ -356,11 +389,15 @@ export default async function DashboardPage(props: PageProps<"/">) {
               <div className="min-w-0 flex-1">
                 {/* ห้ามตัดบรรทัด — คำทับศัพท์อย่าง "เช็คเอ้าท์" ไม่มีในพจนานุกรมตัดคำ เบราว์เซอร์จะตัดกลางคำ */}
                 <div className="text-lg leading-snug font-semibold whitespace-nowrap sm:text-xl">{s.title}</div>
-                <div className="mt-1 flex items-baseline gap-2">
-                  <span className="text-6xl leading-none font-extrabold tracking-tight text-primary tabular-nums md:max-xl:text-5xl">
-                    {s.value}
-                  </span>
-                  <span className="text-xl text-foreground/80">{t.dashboard.unitPets}</span>
+                <div className="mt-1 flex flex-wrap items-baseline gap-x-4 gap-y-1 max-sm:gap-x-3 min-[1800px]:gap-x-5">
+                  {s.counts.map((c) => (
+                    <span key={c.label} className="flex items-baseline gap-2 whitespace-nowrap max-sm:gap-1.5">
+                      <span className="text-lg text-foreground/80 max-sm:text-base min-[1800px]:text-xl">{c.label}</span>
+                      <span className="text-5xl leading-none font-extrabold tracking-tight text-primary tabular-nums max-sm:text-4xl min-[1800px]:text-6xl">
+                        {c.value}
+                      </span>
+                    </span>
+                  ))}
                 </div>
               </div>
               <div className="hidden h-16 w-px shrink-0 bg-pink-200 2xl:block dark:bg-border" />

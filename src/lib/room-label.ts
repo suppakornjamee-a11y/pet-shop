@@ -8,6 +8,30 @@ export function roomDisplayName(categoryName: string, roomName: string): string 
   return roomName.startsWith("ห้อง ") ? roomName : categoryName + " " + roomName;
 }
 
+/** ตัวอักษรกลุ่มห้องที่นำหน้าชื่อ เช่น "ห้อง A " ใน "ห้อง A Size S คอกกระจก" */
+const ROOM_LETTER = /^(?:ห้อง|Room)\s+[A-G]\s+(?=\S)/i;
+
+/** ตัด "ห้อง A" ที่นำหน้าออก → "Size S คอกกระจก" (ชื่อที่ไม่มีตัวอักษรกลุ่มคงเดิม) */
+export function stripRoomLetter(name: string): string {
+  return name.replace(ROOM_LETTER, "");
+}
+
+/** ชื่อห้องในหน้าออเดอร์: "Size S คอกกระจก · ห้อง 6" — ห้องที่ไม่มีตัวอักษรกลุ่มยังนำหน้าด้วยชื่อหมวดเหมือนเดิม */
+export function roomTitle(
+  room: { name: string; category: { name: string } },
+  unitName: string | null | undefined,
+  locale: Locale = "th"
+): string {
+  const base = ROOM_LETTER.test(room.name) ? stripRoomLetter(room.name) : room.category.name + " · " + room.name;
+  return roomWithUnitLabel(base, unitName, locale);
+}
+
+/** ชื่อห้องแบบประโยคเดียว ขึ้นต้นด้วยชนิดคอก: "คอกกระจก Size S ห้อง 5" — ใช้ในข้อความเตือนยกเลิกแชร์กล้อง */
+export function roomSentenceLabel(roomName: string, unitName: string | null | undefined, locale: Locale = "th"): string {
+  const base = stripRoomLetter(roomName).replace(/^(Size \S+)\s+(คอก\S+)$/i, "$2 $1");
+  return unitName ? base + " " + roomUnitDisplayName(unitName, locale) : base;
+}
+
 /**
  * ขนาดห้องแบบสั้นจากป้าย equipment เช่น "ขนาด 91x85x87 CM" → "91x85x87 CM" (ใช้แสดงในตัวเลือกห้อง)
  * คืน null ถ้าห้องนั้นไม่มีป้ายขนาด

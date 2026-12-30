@@ -152,7 +152,9 @@ const th = {
     alertsEmpty: "ไม่มีการแจ้งเตือนในขณะนี้",
     quickPetTaxi: "จองเพ็ทแท็กซี่",
     quickCafeShop: "คาเฟ่และเพ็ทช็อป",
-    unitPets: "ตัว",
+    heroDogs: "หมา",
+    heroCats: "แมว",
+    heroRabbits: "กระต่าย",
   },
   login: {
     title: "ยินดีต้อนรับกลับ 👋",
@@ -499,8 +501,8 @@ const th = {
     shopPaidBadge: "ชำระเงินแล้ว",
     slipPendingReviewBadge: "รอตรวจสอบสลิป",
     cctvReminderTitle: "อย่าลืมยกเลิกแชร์กล้อง Xiaomi",
-    cctvReminderDescription: (room: string) =>
-      `ห้อง ${room} มีการขอกล้องวงจรปิด กรุณายกเลิกการแชร์กล้อง Xiaomi ของห้องนี้ก่อนรับแขกท่านต่อไป`,
+    cctvReminderDescription: (pets: string, room: string) =>
+      `${[pets && (pets.startsWith("น้อง") ? pets : `น้อง ${pets}`), room].filter(Boolean).join(" ")}\nกรุณายกเลิกการแชร์กล้องของห้องนี้ก่อนรับลูกค้าท่านถัดไป`,
     cctvReminderAck: "รับทราบแล้ว",
     payment: {
       title: "รายการชำระเงิน",

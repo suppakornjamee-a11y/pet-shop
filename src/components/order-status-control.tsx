@@ -38,6 +38,7 @@ export function OrderStatusControl({
   orderKind,
   isFullyPaid,
   roomLabel,
+  petNames,
   iHaveStartedNotFinished,
   badgeInfo,
   beforeServiceDay = false,
@@ -50,6 +51,8 @@ export function OrderStatusControl({
   orderKind: OrderKind;
   isFullyPaid: boolean;
   roomLabel: string | null;
+  /** ชื่อสัตว์ที่พักในห้อง — ใช้ในข้อความเตือนยกเลิกแชร์กล้อง */
+  petNames: string;
   iHaveStartedNotFinished: boolean;
   badgeInfo: StatusBadgeInfo;
   /** ยังไม่ถึงวันคิว/วันเช็คอิน — ทุกตำแหน่งกดเริ่ม/เสร็จสิ้นไม่ได้ (ยกเลิกยังกดได้) */
@@ -348,7 +351,9 @@ export function OrderStatusControl({
         <DialogContent showCloseButton={false}>
           <DialogHeader>
             <DialogTitle>{t.orders.cctvReminderTitle}</DialogTitle>
-            <DialogDescription>{t.orders.cctvReminderDescription(roomLabel ?? "-")}</DialogDescription>
+            <DialogDescription className="whitespace-pre-line">
+              {t.orders.cctvReminderDescription(petNames, roomLabel ?? "")}
+            </DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button onClick={() => setCctvOpen(false)}>{t.orders.cctvReminderAck}</Button>

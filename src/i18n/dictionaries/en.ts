@@ -139,7 +139,9 @@ const en: Dictionary = {
     alertsEmpty: "No notifications right now",
     quickPetTaxi: "Book Pet Taxi",
     quickCafeShop: "Cafe & Pet Shop",
-    unitPets: "pets",
+    heroDogs: "Dogs",
+    heroCats: "Cats",
+    heroRabbits: "Rabbits",
   },
   login: {
     title: "Welcome back 👋",
@@ -484,8 +486,8 @@ const en: Dictionary = {
     shopPaidBadge: "Paid",
     slipPendingReviewBadge: "Slip Pending Review",
     cctvReminderTitle: "Don't forget to cancel the Xiaomi camera share",
-    cctvReminderDescription: (room: string) =>
-      `Room ${room} has CCTV requested. Please cancel the Xiaomi camera share for this room before the next guest.`,
+    cctvReminderDescription: (pets: string, room: string) =>
+      `${[pets, room].filter(Boolean).join(" · ")}\nPlease cancel the camera share for this room before the next customer.`,
     cctvReminderAck: "Got it",
     payment: {
       title: "Payment",

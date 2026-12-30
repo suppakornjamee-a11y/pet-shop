@@ -1,4 +1,5 @@
 import type { Locale } from "@/i18n/config";
+import { stripRoomLetter } from "@/lib/room-label";
 
 /**
  * ชื่อรายการในออเดอร์ที่ระบบสร้างเอง (บันทึกลง OrderItem.name เป็นภาษาไทย) — แปลเฉพาะตอนแสดงผลเมื่อเลือกภาษาอังกฤษ
@@ -11,7 +12,9 @@ function nightsText(n: number): string {
   return n === 1 ? "1 night" : n + " nights";
 }
 
-export function orderItemDisplayName(name: string, locale: Locale | string): string {
+export function orderItemDisplayName(rawName: string, locale: Locale | string): string {
+  // "ห้อง A Size S คอกกระจก (2 ชั่วโมง)" → "Size S คอกกระจก (2 ชั่วโมง)"
+  const name = rawName ? stripRoomLetter(rawName) : rawName;
   if (locale !== "en" || !name) return name;
   if (name === "ห้องกล้องวงจรปิด") return "CCTV Room";
 

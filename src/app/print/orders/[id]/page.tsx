@@ -9,6 +9,7 @@ import { ReceiptEmailButton } from "@/components/receipt-email-button";
 import { getDictionary } from "@/i18n/get-dictionary";
 import { getLocale } from "@/i18n/get-locale";
 import { orderItemDisplayName } from "@/lib/order-item-label";
+import { stripRoomLetter } from "@/lib/room-label";
 
 export default async function PrintOrderPage(props: PageProps<"/print/orders/[id]">) {
   await requireUser();
@@ -258,7 +259,7 @@ export default async function PrintOrderPage(props: PageProps<"/print/orders/[id
             )}
             {order.room && (
               <div>
-                <span className="text-zinc-400">{t.print.roomLabel}</span> {order.room.name}
+                <span className="text-zinc-400">{t.print.roomLabel}</span> {stripRoomLetter(order.room.name)}
                 {order.nights ? t.print.nightsSuffix(order.nights) : ""}
               </div>
             )}

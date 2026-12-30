@@ -1,5 +1,6 @@
 "use server";
 
+import { stripRoomLetter } from "@/lib/room-label";
 import { localizeActionResult } from "@/lib/server-messages";
 
 import { z } from "zod";
@@ -37,7 +38,7 @@ function buildReceiptHtml(params: {
   const itemRows = params.items
     .map((it) =>
       row(
-        `${escapeHtml(it.name)} <span style="color:#71717a">x${it.quantity}</span>`,
+        `${escapeHtml(stripRoomLetter(it.name))} <span style="color:#71717a">x${it.quantity}</span>`,
         formatBaht(it.subtotal)
       )
     )

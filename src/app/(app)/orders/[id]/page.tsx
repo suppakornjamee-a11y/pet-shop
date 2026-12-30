@@ -22,7 +22,7 @@ import { branchDisplayName, canMutateBranchRecord } from "@/lib/branch";
 import { BranchBadge } from "@/components/branch-badge";
 import { MULTI_BRANCH_ENABLED } from "@/lib/branch-flag";
 import { formatBaht, formatDate, formatDateTime } from "@/lib/format";
-import { roomUnitDisplayName } from "@/lib/room-label";
+import { roomSentenceLabel, roomTitle } from "@/lib/room-label";
 import { getOrderKind, getMyGroomerPhase, getStatusBadgeInfo, isBeforeServiceDay } from "@/lib/order-kind";
 import { cn } from "@/lib/utils";
 import { PageHeader } from "@/components/page-header";
@@ -174,7 +174,7 @@ export default async function OrderDetailPage(props: PageProps<"/orders/[id]">) 
             isCurrent: o.id === order.id,
             petName: o.pet?.name ?? null,
             species: o.pet?.species ?? null,
-            summary: [o.room ? `${o.room.category.name} · ${o.room.name}` + (o.roomUnit ? ` · ${roomUnitDisplayName(o.roomUnit.name, locale)}` : "") : null, ...o.items.map((i) => orderItemDisplayName(i.name, locale))]
+            summary: [o.room ? roomTitle(o.room, o.roomUnit?.name, locale) : null, ...o.items.map((i) => orderItemDisplayName(i.name, locale))]
               .filter(Boolean)
               .join(" · "),
             when: o.appointmentAt
@@ -252,10 +252,7 @@ export default async function OrderDetailPage(props: PageProps<"/orders/[id]">) 
     exportBooking.push({
       label: locale === "en" ? "Room" : "ห้องพัก",
       value:
-        order.room.category.name +
-        " · " +
-        order.room.name +
-        (order.roomUnit ? " · " + roomUnitDisplayName(order.roomUnit.name, locale) : "") +
+        roomTitle(order.room, order.roomUnit?.name, locale) +
         (order.nights > 0 ? " · " + t.orders.nightsLabel(order.nights) : ""),
     });
     exportBooking.push({ label: t.orders.checkIn, value: formatDateTime(order.checkInAt, locale) });
@@ -480,7 +477,10 @@ export default async function OrderDetailPage(props: PageProps<"/orders/[id]">) 
                   role={user.role}
                   orderKind={orderKind}
                   isFullyPaid={isFullyPaid}
-                  roomLabel={order.room ? `${order.room.category.name} · ${order.room.name}` + (order.roomUnit ? ` · ${roomUnitDisplayName(order.roomUnit.name, locale)}` : "") : null}
+                  roomLabel={order.room ? roomSentenceLabel(order.room.name, order.roomUnit?.name, locale) : null}
+                  petNames={[order.pet?.name, ...extraPetIds.map((id) => extraPets.find((x) => x.id === id)?.name)]
+                    .filter(Boolean)
+                    .join(", ")}
                   iHaveStartedNotFinished={iHaveStartedNotFinished}
                   badgeInfo={badgeInfo}
                   beforeServiceDay={isBeforeServiceDay(order)}
@@ -516,8 +516,7 @@ export default async function OrderDetailPage(props: PageProps<"/orders/[id]">) 
                 <div className="space-y-2 rounded-2xl border border-pink-100 bg-[#FFF8FB] p-3 text-sm dark:border-pink-900/40 dark:bg-pink-950/20">
                   <div className="flex items-center gap-2 font-medium">
                     <BedDouble className="h-4 w-4 text-[#E93E8A]" />
-                    {order.room.category.name} · {order.room.name}
-                    {order.roomUnit && ` · ${roomUnitDisplayName(order.roomUnit.name, locale)}`}
+                    {roomTitle(order.room, order.roomUnit?.name, locale)}
                     {order.nights > 0 && ` · ${t.orders.nightsLabel(order.nights)}`}
                   </div>
                   <div className="grid gap-1 text-xs text-muted-foreground sm:grid-cols-2">
