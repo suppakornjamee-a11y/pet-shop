@@ -16,6 +16,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { DashboardDatePicker } from "@/components/dashboard-date-picker";
 import { PawPrint, Sparkle } from "@/components/dashboard-illustrations";
 import { Sticker } from "@/components/sticker";
+import { SpeciesSolidIcon } from "@/components/species-solid-icon";
 import { CameraRemovedButton } from "@/components/camera-removed-button";
 import { roomSentenceLabel } from "@/lib/room-label";
 import { requireStaffUser } from "@/lib/auth-helpers";
@@ -252,10 +253,10 @@ export default async function DashboardPage(props: PageProps<"/">) {
       }
     }
     return [
-      { label: t.dashboard.heroDogs, value: n.DOG },
-      { label: t.dashboard.heroCats, value: n.CAT },
+      { species: "DOG" as const, label: t.dashboard.heroDogs, value: n.DOG },
+      { species: "CAT" as const, label: t.dashboard.heroCats, value: n.CAT },
       // กระต่ายมีไม่บ่อย — แสดงเฉพาะวันที่มี จะได้ไม่หายไปจากยอด
-      ...(n.SMALL_PET > 0 ? [{ label: t.dashboard.heroRabbits, value: n.SMALL_PET }] : []),
+      ...(n.SMALL_PET > 0 ? [{ species: "SMALL_PET" as const, label: t.dashboard.heroRabbits, value: n.SMALL_PET }] : []),
     ];
   };
 
@@ -400,15 +401,25 @@ export default async function DashboardPage(props: PageProps<"/">) {
               <div className="min-w-0 flex-1">
                 {/* ห้ามตัดบรรทัด — คำทับศัพท์อย่าง "เช็คเอ้าท์" ไม่มีในพจนานุกรมตัดคำ เบราว์เซอร์จะตัดกลางคำ */}
                 <div className="text-lg leading-snug font-semibold whitespace-nowrap sm:text-xl">{s.title}</div>
-                {/* ยอดรวมทุกตัว แล้วแยกหมา/แมวเป็นบรรทัดเล็กข้างใต้ */}
+                {/* ยอดรวมทุกตัว แล้วแยกหมา/แมวเป็นป้ายไอคอนเล็กข้างใต้ */}
                 <div className="mt-1 flex items-baseline gap-1.5">
                   <span className="text-4xl leading-none font-semibold text-primary tabular-nums">
                     {s.counts.reduce((sum, c) => sum + c.value, 0)}
                   </span>
                   <span className="text-base text-foreground/75">{t.dashboard.unitPets}</span>
                 </div>
-                <div className="mt-1.5 text-sm text-muted-foreground tabular-nums">
-                  {s.counts.map((c) => `${c.label} ${c.value}`).join(" · ")}
+                <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                  {s.counts.map((c) => (
+                    <span
+                      key={c.species}
+                      title={c.label}
+                      className="flex h-[27px] items-center gap-1.5 rounded-full bg-white/85 pr-2.5 pl-1.5 dark:bg-background/60"
+                    >
+                      <SpeciesSolidIcon species={c.species} className="h-[21px] w-[21px]" />
+                      <span className="sr-only">{c.label}</span>
+                      <span className="text-sm leading-none font-medium text-foreground/80 tabular-nums">{c.value}</span>
+                    </span>
+                  ))}
                 </div>
               </div>
               <div className="hidden h-16 w-px shrink-0 bg-pink-200 2xl:block dark:bg-border" />
