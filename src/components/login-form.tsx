@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 // สีชุดเดียวกับหน้า login — ตรึงโทนสว่างไว้โทนเดียว ไม่ตามธีมมืดของแอป จึงต้องเขียน dark:
 // ทับทุกจุดที่ component พื้นฐานตั้งค่าไว้ ไม่งั้นสีจะเพี้ยนเมื่อผู้ใช้เปิดธีมมืด
 const FIELD =
-  "h-[57px] rounded-full border-[#f0c4d4] bg-white pr-4 pl-[54px] text-base text-[#3a2c32] " +
+  "h-[57px] login-compact:h-[52px] rounded-full border-[#f0c4d4] bg-white pr-4 pl-[54px] text-base text-[#3a2c32] " +
   "shadow-[0_1px_2px_rgba(186,92,128,0.06)] placeholder:text-[#c2a3af] " +
   "focus-visible:border-[#ee8eae] focus-visible:ring-[#ee8eae]/25 " +
   "dark:border-[#f0d5de] dark:bg-white dark:text-[#3a2c32]";
@@ -70,7 +70,7 @@ export function LoginForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="space-y-[17px] text-left">
+    <form onSubmit={handleSubmit} noValidate className="space-y-[17px] text-left login-compact:space-y-[14px]">
       {formError && (
         <div className="flex items-start gap-2 rounded-2xl border border-[#f0c9c9] bg-[#fdf0f0] px-4 py-2.5 text-sm text-[#a32f2f]">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -146,7 +146,7 @@ export function LoginForm() {
       <button
         type="submit"
         disabled={isPending}
-        className="relative mt-[25px] flex h-[57px] w-full items-center justify-center rounded-full bg-[linear-gradient(90deg,#f4a0b8_0%,#ee7fa3_48%,#e56b96_100%)] text-[17px] font-semibold text-white shadow-[0_10px_24px_rgba(229,107,150,0.32)] transition-[filter,transform,opacity] hover:brightness-[1.03] active:translate-y-px disabled:pointer-events-none disabled:opacity-70"
+        className="relative mt-[25px] flex h-[57px] w-full login-compact:mt-[20px] login-compact:h-[52px] items-center justify-center rounded-full bg-[linear-gradient(90deg,#f4a0b8_0%,#ee7fa3_48%,#e56b96_100%)] text-[17px] font-semibold text-white shadow-[0_10px_24px_rgba(229,107,150,0.32)] transition-[filter,transform,opacity] hover:brightness-[1.03] active:translate-y-px disabled:pointer-events-none disabled:opacity-70"
       >
         {isPending ? (
           <span className="inline-flex items-center gap-2">
@@ -156,7 +156,7 @@ export function LoginForm() {
         ) : (
           t.login.submit
         )}
-        <span className="absolute top-1/2 right-[7px] flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white text-[#e56b96] shadow-sm">
+        <span className="absolute top-1/2 right-[7px] flex h-11 w-11 -translate-y-1/2 login-compact:right-[6px] login-compact:h-10 login-compact:w-10 items-center justify-center rounded-full bg-white text-[#e56b96] shadow-sm">
           {isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4" />}
         </span>
       </button>

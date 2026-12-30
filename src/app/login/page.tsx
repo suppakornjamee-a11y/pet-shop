@@ -22,14 +22,20 @@ export default async function LoginPage() {
   if (user) redirect("/");
 
   return (
-    <main className="relative flex min-h-dvh w-full items-center justify-center overflow-hidden bg-[#fbe4ea] px-3 py-10 text-[#3d2433] lg:justify-end lg:px-0 lg:pr-[4.7%]">
+    <main className="relative flex min-h-dvh w-full items-center justify-center overflow-hidden bg-[#fbe4ea] px-3 py-10 text-[#3d2433] login-wide:justify-end login-wide:px-0 login-wide:pr-[4.7%] login-compact:py-4 login-tall:items-start login-tall:pt-0 login-tall:pb-6">
       {/* รูปล็อบบี้ขยายและดันไปทางซ้าย ให้เคาน์เตอร์อยู่ฝั่งซ้ายของการ์ด */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src="/images/login-lobby.png"
         alt=""
         aria-hidden
-        className="absolute inset-0 h-full w-full origin-[100%_49%] scale-[1.235] object-cover object-center"
+        className="absolute inset-0 h-full w-full origin-[100%_49%] scale-[1.235] object-cover object-center login-tall:origin-top login-tall:scale-[1.327] login-tall:object-[46.6%_50%]"
+      />
+
+      {/* แท็บเล็ตแนวตั้ง: การ์ดบังตัวหมาในรูปไว้ครึ่งตัว จึงไล่สีกลบพื้นด้านล่างให้เรียบ */}
+      <div
+        aria-hidden
+        className="absolute inset-x-0 bottom-0 hidden h-[42%] bg-[linear-gradient(to_top,#f9d9e1_0%,#f9d9e1_55%,rgba(249,217,225,0)_100%)] login-tall:block"
       />
 
       <div className="absolute top-5 right-5 z-20 rounded-full bg-white/90 shadow-sm">
@@ -38,19 +44,19 @@ export default async function LoginPage() {
 
       {/* กล่องนอกกำหนดขนาดและตำแหน่ง ส่วนการ์ดข้างในตัดมุมด้วย overflow-hidden
           น้องหมาจึงต้องอยู่นอกการ์ด ไม่งั้นหัวและอุ้งเท้าจะโดนตัด */}
-      <div className="relative z-10 mt-[130px] w-full max-w-[591px] lg:mt-[156px] lg:h-[628px]">
-        <div className="relative h-full overflow-hidden rounded-[40px] bg-[#fff6f9] px-6 py-[56px] text-center shadow-[0_20px_60px_rgba(180,83,122,0.15)] sm:px-[48px] lg:py-0 lg:pt-[116px]">
+      <div className="relative z-10 mt-[130px] w-full max-w-[591px] login-wide:mt-[156px] login-wide:h-[628px] login-compact:mt-[104px] login-compact:h-auto login-compact:max-w-[440px] login-tall:mt-[54svh]">
+        <div className="relative h-full overflow-hidden rounded-[40px] bg-[#fff6f9] px-6 py-[56px] text-center shadow-[0_20px_60px_rgba(180,83,122,0.15)] sm:px-[48px] login-wide:py-0 login-wide:pt-[116px] login-compact:rounded-[32px] login-compact:px-[36px] login-compact:pt-[44px] login-compact:pb-[36px]">
           <PawPrint className="pointer-events-none absolute top-[-4px] left-[-2px] h-[76px] w-[76px] -rotate-12 text-[#f8c8d8]" />
           <PawPrint className="pointer-events-none absolute top-[42px] -right-4 h-[52px] w-[52px] rotate-12 text-[#f8c8d8]" />
-          <PawPrint className="pointer-events-none absolute bottom-[-4px] left-[-2px] h-[92px] w-[92px] -rotate-12 text-[#f8c8d8]" />
-          <PawPrint className="pointer-events-none absolute right-[28px] bottom-[22px] h-[46px] w-[46px] -rotate-12 text-[#f8c8d8]" />
+          <PawPrint className="pointer-events-none absolute bottom-[-4px] left-[-2px] h-[92px] w-[92px] -rotate-12 text-[#f8c8d8] login-compact:h-[46px] login-compact:w-[46px]" />
+          <PawPrint className="pointer-events-none absolute right-[28px] bottom-[22px] h-[46px] w-[46px] -rotate-12 text-[#f8c8d8] login-compact:hidden" />
 
           <div className="relative">
-            <PawPrint className="mx-auto h-[55px] w-[55px] text-[#f08aaa]" />
-            <h1 className="mt-[9px] font-brand text-[41px] leading-none font-semibold tracking-tight text-[#3d2433]">
+            <PawPrint className="mx-auto h-[55px] w-[55px] text-[#f08aaa] login-compact:h-[40px] login-compact:w-[40px]" />
+            <h1 className="mt-[9px] font-brand text-[41px] leading-none font-semibold tracking-tight text-[#3d2433] login-compact:mt-[6px] login-compact:text-[34px]">
               Pawsome Space
             </h1>
-            <div className="mx-auto mt-4 mb-[42px] flex max-w-[286px] items-center gap-3.5">
+            <div className="mx-auto mt-4 mb-[42px] flex max-w-[286px] items-center gap-3.5 login-compact:mt-3 login-compact:mb-[24px]">
               <span aria-hidden className="h-px flex-1 bg-[#efc3d2]" />
               <p className="text-[13px] leading-[14px] font-medium tracking-wide text-[#8d6f7d]">
                 Hotel &amp; Grooming
@@ -64,7 +70,7 @@ export default async function LoginPage() {
 
         {/* คอร์กี้เกาะขอบการ์ด — จุดอ้างอิง (0,0) คือกึ่งกลางขอบบนของการ์ด
             รูปวางให้ขอบการ์ดตรงเส้น y=122px ของรูป ส่วนอุ้งเท้าและลิ้นจึงห้อยลงมาทับหน้าการ์ด */}
-        <div aria-hidden className="pointer-events-none absolute top-0 left-1/2 z-20 h-0 w-0 scale-[1.12]">
+        <div aria-hidden className="pointer-events-none absolute top-0 left-1/2 z-20 h-0 w-0 scale-[1.12] login-compact:scale-[0.85]">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src="/images/login-corgi.webp"
