@@ -1,10 +1,12 @@
 import { prisma } from "@/lib/prisma";
 import { computeFleaTickStatus, type FleaTickProductInfo } from "@/lib/flea-tick";
+import { ACTUAL_CHECKOUT_LOG_PREFIX, CAMERA_REMOVED_LOG, latestActualStay } from "@/lib/order-log";
 import { daysBetween, thaiDayRange, toThaiDateStr } from "@/lib/slots";
 
 /** งานที่รอพนักงานลงมือ — คิวใหม่ที่ต้องยืนยัน กับสลิปที่ลูกค้าส่งมาแล้วต้องตรวจ
+ *  + ห้องกล้องที่ลูกค้าเช็คเอ้าท์แล้วแต่ยังไม่ได้ยกเลิกแชร์กล้อง
  *  + การแจ้งเตือนของสัตว์เลี้ยง — ถึงกำหนดยาเห็บหมัด และวันเกิดวันนี้ */
-export type StaffAlertKind = "QUEUE" | "SLIP" | "FLEA_TICK" | "BIRTHDAY";
+export type StaffAlertKind = "CAMERA" | "QUEUE" | "SLIP" | "FLEA_TICK" | "BIRTHDAY";
 
 type StaffAlertBase = {
   /** คีย์ที่ไม่ซ้ำของแต่ละรายการ (ออเดอร์เดียวมีได้ทั้งคิวและสลิป) */
@@ -18,6 +20,15 @@ type StaffAlertBase = {
 };
 
 export type StaffAlert =
+  | (StaffAlertBase & {
+      kind: "CAMERA";
+      orderId: string;
+      roomName: string;
+      /** ห้องย่อย เช่น "5" — null = ไม่ได้ระบุ */
+      unitName: string | null;
+      /** เวลาเช็คเอาท์จริงที่พนักงานลงไว้ */
+      checkedOutAt: string;
+    })
   | (StaffAlertBase & {
       kind: "QUEUE" | "SLIP";
       /** id ของออเดอร์ — ใช้ลิงก์เข้าไปจัดการ */
@@ -59,7 +70,7 @@ function isBirthdayToday(birthDate: Date, today: string): boolean {
 
 /**
  * รายการแจ้งเตือนของพนักงาน — ใช้ร่วมกันทั้งกระดิ่งมุมขวาบนและการ์ด "แจ้งเตือน" บนหน้าแรก
- * ลำดับ: ยาเห็บหมัดถึงกำหนด → วันเกิดวันนี้ → คิวใหม่/สลิป (ใหม่สุดก่อน)
+ * ลำดับ: ลบกล้องห้องที่เช็คเอ้าท์แล้ว → ยาเห็บหมัดถึงกำหนด → วันเกิดวันนี้ → คิวใหม่/สลิป (ใหม่สุดก่อน)
  */
 export async function loadStaffAlerts(
   user: {
@@ -77,7 +88,36 @@ export async function loadStaffAlerts(
   const today = toThaiDateStr(new Date());
   const todayStart = thaiDayRange(today).start.toISOString();
 
-  const [queues, slips, pets] = await Promise.all([
+  const [cameras, queues, slips, pets] = await Promise.all([
+    // ห้องกล้องที่เช็คเอ้าท์แล้ว แต่ยังไม่มีใครกดยืนยันว่ายกเลิกแชร์กล้อง — เตือนค้างไว้จนกว่าจะกด
+    prisma.order.findMany({
+      where: {
+        status: "COMPLETED",
+        cctvRequested: true,
+        roomId: { not: null },
+        activityLogs: {
+          some: { action: { startsWith: ACTUAL_CHECKOUT_LOG_PREFIX } },
+          none: { action: CAMERA_REMOVED_LOG },
+        },
+        ...(scopedBranchId ? { branchId: scopedBranchId } : {}),
+      },
+      orderBy: { updatedAt: "desc" },
+      take: 10,
+      select: {
+        id: true,
+        updatedAt: true,
+        customer: { select: { name: true } },
+        pet: { select: { name: true } },
+        room: { select: { name: true } },
+        roomUnit: { select: { name: true } },
+        activityLogs: {
+          where: { action: { startsWith: ACTUAL_CHECKOUT_LOG_PREFIX } },
+          orderBy: { createdAt: "desc" },
+          take: 1,
+          select: { action: true, createdAt: true },
+        },
+      },
+    }),
     // ออเดอร์ที่รอเช็คคิว — รวมรายการในคำขอจองจาก LINE ด้วย (แอดมินอนุมัติทีละรายการ)
     prisma.order.findMany({
       where: {
@@ -179,6 +219,23 @@ export async function loadStaffAlerts(
   fleaAlerts.sort((a, b) => a.overdueDays - b.overdueDays || (a.petName ?? "").localeCompare(b.petName ?? "", "th"));
   birthdayAlerts.sort((a, b) => (a.petName ?? "").localeCompare(b.petName ?? "", "th"));
 
+  const cameraAlerts: StaffAlert[] = cameras.map((o) => {
+    // เวลาที่ใช้นับ "ยังไม่เคยเปิดดู" คือเวลาที่กดเช็คเอ้าท์ ไม่ใช่เวลาที่พนักงานเลือกย้อนหลัง
+    const at = o.activityLogs[0]?.createdAt ?? o.updatedAt;
+    return {
+      kind: "CAMERA" as const,
+      orderId: o.id,
+      key: `camera-${o.id}`,
+      href: `/orders/${o.id}`,
+      customerName: o.customer?.name ?? "",
+      petName: o.pet?.name ?? null,
+      roomName: o.room?.name ?? "",
+      unitName: o.roomUnit?.name ?? null,
+      checkedOutAt: (latestActualStay(o.activityLogs, "OUT") ?? at).toISOString(),
+      at: at.toISOString(),
+    };
+  });
+
   const orderAlerts: StaffAlert[] = [
     ...queues.map((o) => ({
       kind: "QUEUE" as const,
@@ -205,6 +262,7 @@ export async function loadStaffAlerts(
   ].sort((a, b) => b.at.localeCompare(a.at));
 
   const items: StaffAlert[] = [
+    ...cameraAlerts,
     ...fleaAlerts.slice(0, PET_ALERT_LIMIT),
     ...birthdayAlerts.slice(0, PET_ALERT_LIMIT),
     ...orderAlerts.slice(0, 10),

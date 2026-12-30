@@ -2,10 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Bell, BellRing, CalendarClock, Cake, Pill, Receipt } from "lucide-react";
+import { Bell, BellRing, CalendarClock, Cake, Pill, Receipt, VideoOff } from "lucide-react";
 import { getStaffAlerts, type StaffAlert } from "@/app/actions/notifications";
 import { onStaffAlertsChanged } from "@/lib/staff-alerts-signal";
 import { formatDate, formatDateTime } from "@/lib/format";
+import { roomSentenceLabel } from "@/lib/room-label";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/components/i18n-provider";
 import { Button } from "@/components/ui/button";
@@ -137,6 +138,27 @@ export function NotificationBell() {
           </p>
         ) : (
           items.map((it) => {
+            if (it.kind === "CAMERA") {
+              return (
+                <DropdownMenuItem
+                  key={it.key}
+                  render={<Link href={it.href} />}
+                  className="items-start gap-2 py-2"
+                >
+                  <VideoOff className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+                  <span className="flex min-w-0 flex-col gap-0.5">
+                    <span className="text-xs font-medium text-muted-foreground">{t.notifications.cameraLabel}</span>
+                    <span className="text-sm font-medium">
+                      {[it.petName, roomSentenceLabel(it.roomName, it.unitName, locale)].filter(Boolean).join(" · ")}
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      {t.notifications.cameraCheckedOut(formatDateTime(new Date(it.checkedOutAt), locale))}
+                    </span>
+                  </span>
+                </DropdownMenuItem>
+              );
+            }
+
             if (it.kind === "FLEA_TICK" || it.kind === "BIRTHDAY") {
               const isFlea = it.kind === "FLEA_TICK";
               const RowIcon = isFlea ? Pill : Cake;

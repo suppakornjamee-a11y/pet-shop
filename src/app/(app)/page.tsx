@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Bell, Cake, CalendarClock, CalendarDays, ChevronRight, Pill, Receipt, ReceiptText } from "lucide-react";
+import { ArrowRight, Bell, Cake, CalendarClock, CalendarDays, ChevronRight, Pill, Receipt, ReceiptText, VideoOff } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { cn } from "@/lib/utils";
 import { formatDate, formatBaht, formatDateTime, formatTime } from "@/lib/format";
@@ -16,6 +16,8 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { DashboardDatePicker } from "@/components/dashboard-date-picker";
 import { PawPrint, Sparkle } from "@/components/dashboard-illustrations";
 import { Sticker } from "@/components/sticker";
+import { CameraRemovedButton } from "@/components/camera-removed-button";
+import { roomSentenceLabel } from "@/lib/room-label";
 import { requireStaffUser } from "@/lib/auth-helpers";
 import { branchWhere, getBranchScope, requestedBranchParam } from "@/lib/branch";
 import { BranchPageFilter } from "@/components/branch-page-filter";
@@ -27,6 +29,15 @@ import type { Species } from "@/generated/prisma/enums";
 /** ข้อความ/ไอคอนของแต่ละรายการแจ้งเตือนบนการ์ด "แจ้งเตือน" */
 function alertView(t: Dictionary, it: StaffAlert, locale: Locale) {
   switch (it.kind) {
+    case "CAMERA":
+      return {
+        icon: VideoOff,
+        iconBg: "bg-rose-100 dark:bg-rose-950",
+        iconColor: "text-rose-600",
+        label: t.notifications.cameraLabel,
+        title: [it.petName, roomSentenceLabel(it.roomName, it.unitName, locale)].filter(Boolean).join(" · "),
+        detail: t.notifications.cameraCheckedOut(formatDateTime(new Date(it.checkedOutAt), locale)),
+      };
     case "FLEA_TICK":
       return {
         icon: Pill,
@@ -564,7 +575,7 @@ export default async function DashboardPage(props: PageProps<"/">) {
           </CardContent>
         </Card>
 
-        {/* แจ้งเตือน — ใช้ข้อมูลชุดเดียวกับกระดิ่งมุมขวาบน (คิวใหม่/สลิป/ยาเห็บหมัด/วันเกิด) */}
+        {/* แจ้งเตือน — ใช้ข้อมูลชุดเดียวกับกระดิ่งมุมขวาบน (ลบกล้อง/คิวใหม่/สลิป/ยาเห็บหมัด/วันเกิด) */}
         <Card className="rounded-3xl">
           <CardHeader className="flex items-center justify-between gap-3 border-b border-pink-100 dark:border-border">
             <div className="flex items-center gap-3">
@@ -610,6 +621,10 @@ export default async function DashboardPage(props: PageProps<"/">) {
                         </div>
                         <ChevronRight className="mt-2 h-4 w-4 shrink-0 text-muted-foreground" />
                       </Link>
+                      {/* ปุ่มอยู่นอกลิงก์ — กดแล้วรายการหายไปโดยไม่ต้องเข้าไปในออเดอร์ */}
+                      {it.kind === "CAMERA" && (
+                        <CameraRemovedButton orderId={it.orderId} className="mb-3 ml-12 h-8 rounded-full" />
+                      )}
                     </li>
                   );
                 })}

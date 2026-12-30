@@ -1,6 +1,7 @@
 import type { Locale } from "@/i18n/config";
 import {
   APPOINTMENT_REMINDER_LOG_PREFIX,
+  CAMERA_REMOVED_LOG,
   CHECKIN_REMINDER_LOG,
   CHECKOUT_REMINDER_LOG,
   CUSTOMER_CONFIRMED_LOG_SUFFIX,
@@ -27,6 +28,7 @@ const EXACT: Record<string, string> = {
   [SCHEDULE_CHANGED_LOG]: "Appointment/stay dates changed — advance reminder not sent automatically",
   [STYLE_IMAGES_PURGED_LOG]: "Automatically deleted grooming style photos (30 days after customer upload)",
   [FLEA_STAFF_CHECKED_LOG]: "Staff checked the flea & tick medicine information",
+  [CAMERA_REMOVED_LOG]: "Camera share cancelled",
   "ยืนยันคิว": "Queue approved",
   "ลูกค้ายกเลิกการจองเองผ่าน LINE": "Customer cancelled the booking via LINE",
   "ลูกค้าเลือกวันเวลาใหม่ ส่งให้ตรวจสอบคิวอีกครั้ง": "Customer chose a new date/time and resubmitted for queue review",

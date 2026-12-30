@@ -36,6 +36,8 @@ export const CUSTOMER_CONFIRMED_LOG_SUFFIX = " — ลูกค้ายืน�
  * เก็บเป็นบันทึกกิจกรรม จึงรู้ด้วยว่าใครเป็นคนลง · รูปแบบ "เช็คอินจริง: 2026-12-29 13:05" (เวลาไทย)
  */
 const ACTUAL_STAY_LOG_PREFIX = { IN: "เช็คอินจริง: ", OUT: "เช็คเอาท์จริง: " } as const;
+/** คำขึ้นต้นของบันทึกเช็คเอาท์จริง — ใช้หาออเดอร์ที่เช็คเอ้าท์ผ่านปุ่มแล้ว */
+export const ACTUAL_CHECKOUT_LOG_PREFIX = ACTUAL_STAY_LOG_PREFIX.OUT;
 export type ActualStayKind = keyof typeof ACTUAL_STAY_LOG_PREFIX;
 export const actualStayLog = (kind: ActualStayKind, date: string, time: string) =>
   `${ACTUAL_STAY_LOG_PREFIX[kind]}${date} ${time}`;
@@ -58,6 +60,12 @@ export function latestActualStay(logs: { action: string }[], kind: ActualStayKin
   }
   return null;
 }
+
+/**
+ * พนักงานยืนยันว่ายกเลิกการแชร์กล้องของห้องนี้แล้วหลังลูกค้าเช็คเอ้าท์
+ * การ์ดแจ้งเตือนเช็คคำนี้ — ออเดอร์ห้องกล้องที่เช็คเอ้าท์แล้วแต่ยังไม่มีบันทึกนี้จะเตือนค้างไว้
+ */
+export const CAMERA_REMOVED_LOG = "ยกเลิกการแชร์กล้องแล้ว";
 
 /** บันทึกกิจกรรมตอนระบบลบรูปตัวอย่างทรงขนที่ครบกำหนดเก็บ */
 export const STYLE_IMAGES_PURGED_LOG = "ลบรูปตัวอย่างทรงขนอัตโนมัติ (ครบ 30 วันนับจากวันที่ลูกค้าอัปโหลด)";

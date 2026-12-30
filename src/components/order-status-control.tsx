@@ -136,8 +136,26 @@ export function OrderStatusControl({
     });
   }
 
+  const cctvDialog = (
+    // key คงที่ — ย้ายตำแหน่งตอนสถานะเปลี่ยนแล้วกล่องไม่ปิดเปิดใหม่ให้กระพริบ
+    <Dialog key="cctv-reminder" open={cctvOpen} onOpenChange={setCctvOpen}>
+      <DialogContent showCloseButton={false}>
+        <DialogHeader>
+          <DialogTitle>{t.orders.cctvReminderTitle}</DialogTitle>
+          <DialogDescription className="whitespace-pre-line">
+            {t.orders.cctvReminderDescription(petNames, roomLabel ?? "")}
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button onClick={() => setCctvOpen(false)}>{t.orders.cctvReminderAck}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+
   if (status === "COMPLETED" || status === "CANCELLED") {
-    return null;
+    // เช็คเอ้าท์เสร็จแล้วปุ่มทั้งหมดหายไป แต่กล่องเตือนลบกล้องต้องค้างไว้จนกว่าพนักงานจะกดรับทราบ
+    return <>{cctvDialog}</>;
   }
 
   // รอเช็คคิว = ยังไม่ผ่านการยืนยัน ห้ามข้ามไปเริ่มงาน/เช็คเอ้าท์ ต้องกดยืนยันคิวก่อนเท่านั้น
@@ -347,19 +365,7 @@ export function OrderStatusControl({
         </DialogContent>
       </Dialog>
 
-      <Dialog open={cctvOpen} onOpenChange={setCctvOpen}>
-        <DialogContent showCloseButton={false}>
-          <DialogHeader>
-            <DialogTitle>{t.orders.cctvReminderTitle}</DialogTitle>
-            <DialogDescription className="whitespace-pre-line">
-              {t.orders.cctvReminderDescription(petNames, roomLabel ?? "")}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button onClick={() => setCctvOpen(false)}>{t.orders.cctvReminderAck}</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {cctvDialog}
     </>
   );
 }

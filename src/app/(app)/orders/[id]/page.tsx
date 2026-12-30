@@ -13,6 +13,7 @@ import {
   UserCheck,
   UserRound,
   Video,
+  VideoOff,
 } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { allergyText, speciesWithBreed } from "@/lib/pet-notes";
@@ -46,8 +47,9 @@ import { AddOrderItemForm } from "@/components/add-order-item-form";
 import { OrderItemsRows } from "@/components/order-items-rows";
 import { OrderExportImageButton, type OrderExportData } from "@/components/order-export-image-button";
 import { StyleImagesViewer } from "@/components/style-images-viewer";
+import { CameraRemovedButton } from "@/components/camera-removed-button";
 import { FleaCheckPanel } from "@/components/flea-check-panel";
-import { FLEA_STAFF_CHECKED_LOG, latestActualStay, parseFleaCheckLog } from "@/lib/order-log";
+import { CAMERA_REMOVED_LOG, FLEA_STAFF_CHECKED_LOG, latestActualStay, parseFleaCheckLog } from "@/lib/order-log";
 import { orderLogDisplayText } from "@/lib/order-log-display";
 import { fleaCheckDisplayText } from "@/lib/flea-tick-check";
 import { orderItemDisplayName } from "@/lib/order-item-label";
@@ -211,6 +213,12 @@ export default async function OrderDetailPage(props: PageProps<"/orders/[id]">) 
   // เวลาเช็คอิน/เช็คเอาท์จริงที่พนักงานลงไว้ตอนกดปุ่ม (ออเดอร์ห้องพัก)
   const actualCheckInAt = latestActualStay(order.activityLogs, "IN");
   const actualCheckOutAt = latestActualStay(order.activityLogs, "OUT");
+  // ห้องกล้องที่เช็คเอ้าท์แล้วแต่ยังไม่ได้ยืนยันว่ายกเลิกแชร์กล้อง — เงื่อนไขเดียวกับการ์ดแจ้งเตือนหน้าแรก
+  const cameraPending =
+    order.cctvRequested &&
+    order.status === "COMPLETED" &&
+    actualCheckOutAt !== null &&
+    !order.activityLogs.some((l) => l.action === CAMERA_REMOVED_LOG);
   const backHref = order.roomId
     ? "/boarding"
     : order.queueType === "OTHER" || order.queueType === "PET_TAXI"
@@ -573,6 +581,15 @@ export default async function OrderDetailPage(props: PageProps<"/orders/[id]">) 
                       <Badge variant="outline">{t.orders.depositBadge(formatBaht(order.depositAmount))}</Badge>
                     )}
                   </div>
+                  {cameraPending && canMutateOrder && !isGroomer && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-rose-50 px-3 py-2 text-xs dark:bg-rose-950/40">
+                      <span className="flex items-center gap-1.5 font-medium text-rose-700 dark:text-rose-300">
+                        <VideoOff className="h-4 w-4 shrink-0" />
+                        {t.notifications.cameraLabel}
+                      </span>
+                      <CameraRemovedButton orderId={order.id} className="h-8 rounded-full" />
+                    </div>
+                  )}
                 </div>
               )}
               {/* บิลร้านอาหารเป็น walk-in ไม่ผูกลูกค้า/สัตว์เลี้ยง จึงไม่ต้องมีบล็อกนี้ */}

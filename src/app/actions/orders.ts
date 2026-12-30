@@ -13,6 +13,7 @@ import { isAdminLikeRole } from "@/lib/roles";
 import { buildPromptPayPayload } from "@/lib/promptpay";
 import { sendLinePush, buildLiffDeepLink } from "@/lib/line";
 import {
+  CAMERA_REMOVED_LOG,
   actualStayLog,
   CUSTOMER_CONFIRMED_LOG_SUFFIX,
   latestActualStay,
@@ -1055,6 +1056,40 @@ export async function updateOrderStatus(
   stayTime?: StayTimeInput
 ): Promise<UpdateOrderStatusResult> {
   return localizeActionResult(await updateOrderStatusImpl(orderId, status, stayTime));
+}
+
+/** พนักงานยืนยันว่ายกเลิกการแชร์กล้องของห้องแล้วหลังเช็คเอ้าท์ — รายการเตือนจะหายไปของทุกคน */
+async function markCameraRemovedImpl(orderId: string): Promise<ActionResult> {
+  const user = await requireUser();
+  if (user.role === "GROOMER") return { ok: false, error: "ไม่มีสิทธิ์จัดการกล้องของออเดอร์นี้" };
+  const order = await prisma.order.findUnique({
+    where: { id: orderId },
+    select: {
+      branchId: true,
+      status: true,
+      cctvRequested: true,
+      activityLogs: { where: { action: CAMERA_REMOVED_LOG }, select: { id: true }, take: 1 },
+    },
+  });
+  if (!order) return { ok: false, error: "ไม่พบออเดอร์" };
+  const access = await assertOrderBranchAccess(user, order);
+  if (!access.ok) return access;
+  if (!order.cctvRequested || order.status !== "COMPLETED") {
+    return { ok: false, error: "ออเดอร์นี้ไม่มีกล้องที่ต้องลบ" };
+  }
+  // มีคนกดไปก่อนแล้ว (เปิดค้างไว้หลายเครื่อง) — ไม่ต้องบันทึกซ้ำ
+  if (order.activityLogs.length === 0) {
+    await prisma.orderActivityLog.create({
+      data: { orderId, action: CAMERA_REMOVED_LOG, createdById: user.id },
+    });
+  }
+  revalidatePath("/");
+  revalidatePath(`/orders/${orderId}`);
+  return { ok: true, message: "บันทึกแล้วว่าลบกล้องเรียบร้อย" };
+}
+
+export async function markCameraRemoved(orderId: string): Promise<ActionResult> {
+  return localizeActionResult(await markCameraRemovedImpl(orderId));
 }
 
 /**
