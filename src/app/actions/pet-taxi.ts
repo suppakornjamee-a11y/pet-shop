@@ -6,15 +6,36 @@ import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth-helpers";
 import { canMutateBranchRecord, requireWriteBranch } from "@/lib/branch";
 import { localizeActionResult } from "@/lib/server-messages";
+import { Prisma } from "@/generated/prisma/client";
+import {
+  PET_TAXI_MAX_AMOUNT,
+  PET_TAXI_MAX_KM,
+  computePetTaxiFare,
+  parsePetTaxiFare,
+  petTaxiPaymentInfo,
+  type PetTaxiFare,
+  type PetTaxiPaymentInfo,
+} from "@/lib/pet-taxi-fare";
+import { PetTaxiSlipPendingError, petTaxiPromptPayAccount, syncPetTaxiPayment } from "@/lib/pet-taxi-payment";
 import { buildSlotDate, isValidDateStr, isValidTimeStr, toThaiDateStr, todayThaiStr, toThaiTimeStr } from "@/lib/slots";
 import type { ActionResult } from "./customers";
 
 /**
- * นัดคิวเรียกรถ Pet Taxi — เป็นแค่การเตือนนัด ไม่มีออเดอร์/การเงิน
+ * นัดคิวเรียกรถ Pet Taxi — ไม่สร้างออเดอร์ · ค่าใช้จ่ายและการชำระเงินแยกของตัวเอง (ดู actions/pet-taxi-payments.ts)
  * ทุกคนที่ล็อกอินและเปิดปฏิทินได้ (รวมช่าง) จัดการนัดได้
  */
 
 /** ช่วงเวลาจอง Pet Taxi (ชั่วโมงละคิว) — 12:00-13:00 เป็นช่วงพัก */
+
+const amount = z.number().int().min(0).max(PET_TAXI_MAX_AMOUNT, "จำนวนเงินมากเกินไป");
+const tripSchema = z.object({
+  time: z.string().refine(isValidTimeStr, "กรุณาเลือกเวลา"),
+  km: z.number().positive("กรุณาใส่ระยะทาง").max(PET_TAXI_MAX_KM, "ระยะทางมากเกินไป"),
+  toll: amount,
+  traffic: amount,
+});
+/** ค่าใช้จ่าย — รับเฉพาะตัวเลขที่กรอก ค่ารถและยอดรวมเซิร์ฟเวอร์คิดเองเสมอ */
+const fareSchema = z.object({ pickup: tripSchema.nullable(), dropoff: tripSchema.nullable(), mess: amount });
 
 const reminderSchema = z.object({
   date: z.string().refine(isValidDateStr, "กรุณาเลือกวันที่"),
@@ -28,6 +49,8 @@ const reminderSchema = z.object({
   phone: z.string().trim().max(50).optional().nullable(),
   pickupLocation: z.string().trim().max(500).optional().nullable(),
   note: z.string().trim().max(2000).optional().nullable(),
+  /** null = ไม่คิดค่าใช้จ่าย · ไม่ส่งมา = คงของเดิม */
+  fare: fareSchema.nullable().optional(),
 });
 
 export type PetTaxiReminderInput = z.input<typeof reminderSchema>;
@@ -64,6 +87,8 @@ export type PetTaxiSavedReminder = {
   pet: PetTaxiSavedPet | null;
   /** ข้อมูลสัตว์เลี้ยงทั้งหมดของนัดนี้ (เฉพาะตัวที่ยังอยู่ในระบบ) */
   pets: PetTaxiSavedPet[];
+  fare: PetTaxiFare | null;
+  payment: PetTaxiPaymentInfo | null;
 };
 
 export type PetTaxiSaveResult =
@@ -185,6 +210,7 @@ const savedInclude = {
   pet: { select: petSelect },
   createdBy: { select: { name: true } },
   customer: { select: { nickname: true } },
+  payments: { orderBy: { createdAt: "asc" }, select: { status: true, amount: true } },
 } as const;
 
 type PetRow = {
@@ -215,6 +241,7 @@ async function loadSaved(id: string): Promise<PetTaxiSavedReminder> {
     ids.length > 0 ? await prisma.pet.findMany({ where: { id: { in: ids } }, select: petSelect }) : [];
   const byId = new Map(rows.map((x) => [x.id, x]));
   const pets = ids.map((pid) => byId.get(pid)).filter((x): x is PetRow => Boolean(x)).map(toSavedPet);
+  const fare = parsePetTaxiFare(r.fare);
   return {
     id: r.id,
     date: toThaiDateStr(r.scheduledAt),
@@ -232,8 +259,24 @@ async function loadSaved(id: string): Promise<PetTaxiSavedReminder> {
     createdByName: r.createdByName ?? r.createdBy?.name ?? null,
     pet: pets[0] ?? (r.pet ? toSavedPet(r.pet) : null),
     pets,
+    fare,
+    payment: petTaxiPaymentInfo(fare?.total ?? 0, r.payments),
   };
 }
+
+/** คิดยอดจากตัวเลขที่กรอก — เที่ยวหลัก (ไปรับ หรือไปส่งเมื่อมีเที่ยวเดียว) ใช้เวลาเดียวกับการจองเสมอ */
+function resolveFare(d: z.output<typeof reminderSchema>): PetTaxiFare | null {
+  if (!d.fare) return null;
+  const { pickup, dropoff, mess } = d.fare;
+  return computePetTaxiFare({
+    pickup: pickup && { ...pickup, time: d.time },
+    dropoff: dropoff && (pickup ? dropoff : { ...dropoff, time: d.time }),
+    mess,
+  });
+}
+
+const fareColumn = (fare: PetTaxiFare | null) =>
+  fare ? (fare as unknown as Prisma.InputJsonValue) : Prisma.DbNull;
 
 async function createPetTaxiReminderImpl(input: unknown): Promise<PetTaxiSaveResult> {
   const user = await getSessionUser();
@@ -259,14 +302,22 @@ async function createPetTaxiReminderImpl(input: unknown): Promise<PetTaxiSaveRes
   const write = await requireWriteBranch();
   if (!write.ok) return write;
 
-  const row = await prisma.petTaxiReminder.create({
-    data: {
-      scheduledAt: buildSlotDate(d.date, d.time),
-      ...resolved.data,
-      branchId: write.branchId,
-      createdById: user.id,
-      createdByName,
-    },
+  const fare = resolveFare(d);
+  const account = fare ? await petTaxiPromptPayAccount(write.branchId) : null;
+  const row = await prisma.$transaction(async (tx) => {
+    const created = await tx.petTaxiReminder.create({
+      data: {
+        scheduledAt: buildSlotDate(d.date, d.time),
+        ...resolved.data,
+        branchId: write.branchId,
+        createdById: user.id,
+        createdByName,
+        fare: fareColumn(fare),
+      },
+    });
+    // มีค่าใช้จ่าย = ออก QR ให้ลูกค้าชำระทันทีพร้อมการจอง
+    if (fare) await syncPetTaxiPayment(tx, created.id, fare.total, account);
+    return created;
   });
   revalidate();
   return { ok: true, id: row.id, message: "บันทึกการจอง Pet Taxi แล้ว", reminder: await loadSaved(row.id) };
@@ -311,10 +362,24 @@ async function updatePetTaxiReminderImpl(id: string, input: unknown): Promise<Pe
   const resolved = await resolveLinks(d, existing);
   if (!resolved.ok) return resolved;
   // ผู้บันทึกเดิม (createdBy) ไม่เปลี่ยนเมื่อแก้ไข
-  await prisma.petTaxiReminder.update({
-    where: { id },
-    data: { scheduledAt: buildSlotDate(d.date, d.time), ...resolved.data },
-  });
+  const data = { scheduledAt: buildSlotDate(d.date, d.time), ...resolved.data };
+  if (d.fare === undefined) {
+    await prisma.petTaxiReminder.update({ where: { id }, data });
+  } else {
+    const fare = resolveFare(d);
+    const account = await petTaxiPromptPayAccount(existing.branchId);
+    try {
+      await prisma.$transaction(async (tx) => {
+        await tx.petTaxiReminder.update({ where: { id }, data: { ...data, fare: fareColumn(fare) } });
+        await syncPetTaxiPayment(tx, id, fare?.total ?? 0, account);
+      });
+    } catch (e) {
+      if (e instanceof PetTaxiSlipPendingError) {
+        return { ok: false, error: "ลูกค้าแนบสลิปมาแล้ว กรุณายืนยันหรือปฏิเสธสลิปก่อนแก้ค่าใช้จ่าย" };
+      }
+      throw e;
+    }
+  }
   revalidate();
   return { ok: true, id, message: "บันทึกการจอง Pet Taxi แล้ว", reminder: await loadSaved(id) };
 }

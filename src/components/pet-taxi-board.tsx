@@ -25,6 +25,11 @@ import {
   UserRound,
   X,} from "lucide-react";
 import { cn } from "@/lib/utils";
+import { formatBaht } from "@/lib/format";
+import type { PetTaxiFare, PetTaxiPaymentInfo } from "@/lib/pet-taxi-fare";
+import { PET_TAXI_SLOTS, slotLabel, slotOf } from "@/lib/pet-taxi-slots";
+import { PetTaxiFareTab, fareDraftFrom, fareFromDraft, fareMissingKm } from "@/components/pet-taxi-fare-tab";
+import { PetTaxiPaymentTab } from "@/components/pet-taxi-payment-tab";
 import type { RangeView } from "@/lib/calendar-range";
 import { calendarDoneTone } from "@/lib/labels";
 import { useI18n } from "@/components/i18n-provider";
@@ -83,32 +88,16 @@ export type PetTaxiReminderItem = {
   createdByName: string | null;
   pet: PetTaxiPetInfo | null;
   /** ข้อมูลสัตว์เลี้ยงทั้งหมดของนัดนี้ */
-  pets?: PetTaxiPetInfo[];};
+  pets?: PetTaxiPetInfo[];
+  /** ค่าใช้จ่ายโดยประมาณ (null = ไม่ได้คิด) และสถานะการชำระเงิน */
+  fare?: PetTaxiFare | null;
+  payment?: PetTaxiPaymentInfo | null;};
 
 export type PetTaxiHoliday = { date: string; title: string };
 
-/** ช่วงเวลาจอง Pet Taxi — 12:00-13:00 เป็นช่วงพัก */
-export const PET_TAXI_SLOTS = ["09:00", "10:00", "11:00", "13:00", "14:00", "15:00"] as const;
-
 const PINK = "#E0457B";
-function toMin(t: string) {
-  const [h, m] = t.split(":").map(Number);
-  return h * 60 + m;}
 
-function slotEnd(s: string) {
-  return `${String(Number(s.slice(0, 2)) + 1).padStart(2, "0")}:00`;}
-
-export function slotLabel(s: string) {
-  return `${s} - ${slotEnd(s)}`;}
-
-/** ช่วงเวลามาตรฐานที่เวลานี้ตกอยู่ (null = นอกช่วง) */
-export function slotOf(time: string): string | null {
-  const mins = toMin(time);
-  for (const s of PET_TAXI_SLOTS) {
-    const start = toMin(s);
-    if (mins >= start && mins < start + 60) return s;
-  }
-  return null;}
+export { PET_TAXI_SLOTS, slotLabel, slotOf };
 
 /** ชื่อลูกค้าเต็มพร้อมนามสกุล เช่น "ศุภกร จงพิริยะไพบูลย์" */
 export function customerFullName(name: string, nickname: string | null | undefined) {
@@ -189,6 +178,14 @@ function PawDecor({ className }: { className?: string }) {
     </svg>
   );}
 
+/** จุดสี/ป้ายสถานะการชำระเงิน */
+export const petTaxiPaymentDot: Record<PetTaxiPaymentInfo["state"], string> = {
+  PENDING: "bg-amber-500",
+  SUBMITTED: "bg-sky-500",
+  REJECTED: "bg-rose-500",
+  PAID: "bg-emerald-500",
+};
+
 export type PetTaxiStatus = "booked" | "undelivered" | "delivered";
 
 /** สถานะของคิว: จัดส่งแล้ว · เลยวันนัดแล้วยังไม่จัดส่ง · จองไว้ (วันนี้หรือวันถัดไป) */
@@ -212,7 +209,10 @@ type BookingState = {
   petIds: string[];
   legacyName: string | null;
   pickupLocation: string;
-  note: string;};
+  note: string;
+  fare: PetTaxiFare | null;};
+
+type DetailTab = "info" | "pay";
 
 /** ป๊อปอัปจอง/แก้ไข/รายละเอียดคิว พร้อมปรับสถานะและยกเลิก — ใช้ร่วมกันทั้งหน้าปฏิทินและหน้าประวัติ */
 export function usePetTaxiDialogs({
@@ -236,6 +236,7 @@ export function usePetTaxiDialogs({
   const [, startTransition] = React.useTransition();
   const [booking, setBooking] = React.useState<BookingState | null>(null);
   const [detailId, setDetailId] = React.useState<string | null>(null);
+  const [detailTab, setDetailTab] = React.useState<DetailTab>("info");
   // รายการที่เพิ่งบันทึก (แสดงใน popup รายละเอียดทันที ก่อนหน้าที่ refresh เสร็จ)
   const [justSaved, setJustSaved] = React.useState<PetTaxiReminderItem | null>(null);
   const [doneOverride, setDoneOverride] = React.useState<Record<string, boolean>>({});
@@ -268,6 +269,7 @@ export function usePetTaxiDialogs({
       legacyName: null,
       pickupLocation: "",
       note: "",
+      fare: null,
     });
   }
   function openEdit(r: PetTaxiReminderItem) {
@@ -284,6 +286,7 @@ export function usePetTaxiDialogs({
       legacyName: r.customerId ? null : `${r.customerName}${r.petName ? ` · ${r.petName}` : ""}`,
       pickupLocation: r.pickupLocation ?? "",
       note: r.note ?? "",
+      fare: r.fare ?? null,
     });
   }
   function toggleDone(r: PetTaxiReminderItem) {
@@ -307,7 +310,17 @@ export function usePetTaxiDialogs({
   async function remove(r: PetTaxiReminderItem) {
     const ok = await confirm({
       title: p.cancelBookingTitle,
-      description: p.cancelBookingDesc(slotOf(r.time) ? slotLabel(slotOf(r.time)!) : r.time, reminderPetLabel(r, th)),
+      description: [
+        p.cancelBookingDesc(slotOf(r.time) ? slotLabel(slotOf(r.time)!) : r.time, reminderPetLabel(r, th)),
+        // ลบการจองแล้วประวัติการชำระเงินหายไปด้วย — เตือนให้คืนเงินลูกค้าก่อน
+        r.payment?.state === "SUBMITTED"
+          ? p.cancelSlipWarning
+          : r.payment && r.payment.paidAmount > 0
+            ? p.cancelPaidWarning(formatBaht(r.payment.paidAmount))
+            : "",
+      ]
+        .filter(Boolean)
+        .join(" "),
       confirmLabel: p.cancelBooking,
       tone: "danger",
     });
@@ -330,7 +343,10 @@ export function usePetTaxiDialogs({
     allReminders,
     isDone,
     openBooking,
-    openDetail: setDetailId,
+    openDetail: (id: string) => {
+      setDetailTab("info");
+      setDetailId(id);
+    },
     dialogs: (
       <>
         {/* ---------- Booking popup ---------- */}
@@ -343,6 +359,8 @@ export function usePetTaxiDialogs({
             onSaved={(saved, mode) => {
               setBooking(null);
               setJustSaved(saved);
+              // มียอดต้องชำระ → เปิดแท็บชำระเงินให้เลย ลูกค้าสแกน QR ได้ทันที
+              setDetailTab(saved.payment && saved.payment.state !== "PAID" ? "pay" : "info");
               setDetailId(saved.id);
               if (mode === "create") toast.success(p.savedBooking);
               startTransition(() => {
@@ -355,7 +373,12 @@ export function usePetTaxiDialogs({
         {/* ---------- Detail popup ---------- */}
         {detail && (
           <DetailDialog
+            key={detail.id}
             item={detail}
+            initialTab={detailTab}
+            onPaymentChange={(payment) =>
+              setJustSaved((prev) => (prev?.id === detail.id ? { ...prev, payment } : prev))
+            }
             done={doneOverride[detail.id] ?? detail.done}
             today={today}
             fmtFullDate={fmtFullDate}
@@ -610,6 +633,8 @@ function BookingDialog({
   });
   const [pickup, setPickup] = React.useState(state.pickupLocation);
   const [note, setNote] = React.useState(state.note);
+  const [tab, setTab] = React.useState<"info" | "cost">("info");
+  const [fareDraft, setFareDraft] = React.useState(() => fareDraftFrom(state.fare));
   const [query, setQuery] = React.useState("");
   const [picking, setPicking] = React.useState(!state.customerId);
   const [error, setError] = React.useState<string | null>(null);
@@ -645,6 +670,7 @@ function BookingDialog({
     if (!d) return;
     setDate(d);
   }
+  const fare = fareFromDraft(fareDraft, time);
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     const legacy = state.mode === "edit" && !customerId && !!state.legacyName;
@@ -653,6 +679,7 @@ function BookingDialog({
       return;
     }
     if (customerId && selectedPets.length === 0) {
+      setTab("info");
       setError(p.petRequired);
       return;
     }
@@ -662,7 +689,13 @@ function BookingDialog({
     }
     // จองหรือย้ายนัดไปวันที่ผ่านมาแล้วไม่ได้
     if (date < today) {
+      setTab("info");
       setError(p.pastDateNotAllowed);
+      return;
+    }
+    if (fareMissingKm(fareDraft)) {
+      setTab("cost");
+      setError(p.distanceRequired);
       return;
     }
     setSaving(true);
@@ -675,6 +708,7 @@ function BookingDialog({
       petIds: selectedPets.map((x) => x.id),
       pickupLocation: pickup,
       note,
+      fare,
     };
     const res =
       state.mode === "edit" && state.editId
@@ -751,14 +785,47 @@ function BookingDialog({
           </svg>
         </div>
         <form onSubmit={submit} className="relative space-y-3.5 px-6 py-4">
-          {/* paw watermark bottom-left — แสดงเฉพาะตอนเลือกลูกค้าแล้ว (ไม่ให้ทับมุมช่องค้นหา) */}
+          {/* ---------- แท็บ: ข้อมูลการจอง | คิดค่าใช้จ่าย (มีให้เลือกหลังเลือกลูกค้าแล้ว) ---------- */}
           {customer && (
-          <div aria-hidden className="pointer-events-none absolute bottom-3 left-3 text-[#FFD3E4]/80 dark:text-primary/10">
-            <PawDecor className="h-12 w-12 -rotate-12" />
-            <PawDecor className="absolute left-10 top-6 h-7 w-7 rotate-12" />
-          </div>
+            <div role="tablist" className="relative grid grid-cols-2 gap-1 rounded-full bg-[#FFE6F0] p-1 dark:bg-primary/15">
+              {(
+                [
+                  { key: "info", label: p.bookingInfo },
+                  { key: "cost", label: p.fareTab },
+                ] as const
+              ).map((x) => (
+                <button
+                  key={x.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === x.key}
+                  onClick={() => setTab(x.key)}
+                  className={cn(
+                    "flex h-11 min-w-0 items-center justify-center gap-2 rounded-full px-2 text-[15px] font-semibold transition-colors",
+                    tab === x.key
+                      ? "bg-white text-[#C42A6E] shadow-sm dark:bg-card dark:text-primary"
+                      : "text-[#6B5A66] hover:text-[#C42A6E] dark:text-muted-foreground"
+                  )}
+                >
+                  {x.label}
+                </button>
+              ))}
+            </div>
+          )}
+          {customer && tab === "cost" && (
+            <PetTaxiFareTab
+              draft={fareDraft}
+              onChange={(next) => {
+                setFareDraft(next);
+                setError(null);
+              }}
+              bookingTime={time}
+              onBookingTimeChange={setTime}
+              slots={slotOptions.map((x) => ({ value: x, label: slotOf(x) ? slotLabel(x) : x }))}
+            />
           )}
           {/* ---------- ลูกค้า ---------- */}
+          {(!customer || tab === "info") && (
           <div className="relative space-y-2.5">
             {customer && !picking ? (
               <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#F8DCE8] bg-[#FFF6FA] px-4 py-3 dark:border-border dark:bg-primary/10">
@@ -845,7 +912,8 @@ function BookingDialog({
               </div>
             )}
           </div>
-          {customer && (
+          )}
+          {customer && tab === "info" && (
             <>
               {/* ---------- สัตว์เลี้ยง ---------- */}
               <div className="relative space-y-2.5">
@@ -1027,25 +1095,41 @@ function BookingDialog({
                   </span>
                 </div>
               </div>
-              {error && <p className="relative text-sm text-destructive">{error}</p>}
-              {/* ---------- Footer ---------- */}
-              <div className="relative flex justify-end gap-3 pt-1">
+            </>
+          )}
+          {customer && (
+            <>
+              {/* ---------- Footer: ตรึงขอบล่าง เห็นยอดกับปุ่มบันทึกตลอดทั้งสองแท็บ ---------- */}
+              <div className="sticky bottom-0 z-20 -mx-6 -mb-4 border-t border-[#F8DCE8] bg-white px-6 pt-3 pb-4 max-sm:px-4 dark:border-border dark:bg-card">
+              {error && <p className="mb-2.5 text-sm text-destructive">{error}</p>}
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  {fare && (
+                    <>
+                      <p className="text-sm leading-tight whitespace-nowrap text-[#6B5A66] dark:text-muted-foreground">{p.fareTotal}</p>
+                      <p className="text-2xl leading-tight font-bold tabular-nums text-[#C42A6E] dark:text-primary">{formatBaht(fare.total)}</p>
+                    </>
+                  )}
+                </div>
+                <div className="flex shrink-0 gap-3 max-sm:gap-2">
                 <button
                   type="button"
                   onClick={onClose}
                   disabled={saving}
-                  className="h-11 rounded-full border border-[#F0DCE5] bg-white px-7 text-[15px] font-semibold text-[#2B2230] shadow-sm transition-colors hover:bg-[#FFF6FA] disabled:opacity-60 dark:border-border dark:bg-card dark:text-foreground"
+                  className="h-11 rounded-full border border-[#F0DCE5] bg-white px-7 text-[15px] max-sm:px-4 font-semibold text-[#2B2230] shadow-sm transition-colors hover:bg-[#FFF6FA] disabled:opacity-60 dark:border-border dark:bg-card dark:text-foreground"
                 >
                   {p.cancel}
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="inline-flex h-11 items-center gap-2 rounded-full bg-gradient-to-r from-[#FF4F9A] to-[#E62B7B] px-7 text-[15px] font-semibold text-white shadow-[0_8px_20px_rgba(235,55,130,0.35)] transition-opacity hover:opacity-95 disabled:opacity-60"
+                  className="inline-flex h-11 items-center gap-2 rounded-full bg-gradient-to-r from-[#FF4F9A] to-[#E62B7B] px-7 text-[15px] font-semibold text-white shadow-[0_8px_20px_rgba(235,55,130,0.35)] transition-opacity max-sm:px-4 hover:opacity-95 disabled:opacity-60"
                 >
-                  <CalendarCheck className="h-5 w-5" />
+                  <CalendarCheck className="h-5 w-5 max-sm:hidden" />
                   {saving ? p.saving : p.saveBooking}
                 </button>
+                </div>
+              </div>
               </div>
             </>
           )}
@@ -1056,6 +1140,8 @@ function BookingDialog({
 
 function DetailDialog({
   item,
+  initialTab,
+  onPaymentChange,
   done,
   today,
   fmtFullDate,
@@ -1064,6 +1150,8 @@ function DetailDialog({
   onToggleDone,
   onDelete,}: {
   item: PetTaxiReminderItem;
+  initialTab: DetailTab;
+  onPaymentChange: (info: PetTaxiPaymentInfo | null) => void;
   done: boolean;
   today: string;
   fmtFullDate: (d: string) => string;
@@ -1075,6 +1163,10 @@ function DetailDialog({
   const p = t.petTaxi;
   const th = locale === "th";
   const isDone = done;
+  const [tab, setTab] = React.useState<DetailTab>(initialTab);
+  // การจองที่ไม่ได้คิดค่าใช้จ่ายไม่มีแท็บชำระเงิน — หน้าตาเหมือนเดิมทุกอย่าง
+  const fare = item.fare ?? null;
+  const shownTab: DetailTab = fare ? tab : "info";
   /** นัดของวันที่ผ่านมาแล้ว — แก้ไขไม่ได้ (ยังปรับสถานะจัดส่งได้) */
   const isPast = item.date < today;
   const status = petTaxiStatus(isDone, item.date, today);
@@ -1140,6 +1232,48 @@ function DetailDialog({
         </div>
 
         <div className="space-y-3.5 px-4 pb-5 pt-1 sm:px-6">
+          {fare && (
+            <div role="tablist" className="relative grid grid-cols-2 gap-1 rounded-full bg-[#FFE6F0] p-1 dark:bg-primary/15">
+              {(
+                [
+                  { key: "info", label: p.bookingInfo },
+                  { key: "pay", label: p.payTab },
+                ] as const
+              ).map((x) => (
+                <button
+                  key={x.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={shownTab === x.key}
+                  onClick={() => setTab(x.key)}
+                  className={cn(
+                    "flex h-11 min-w-0 items-center justify-center gap-2 rounded-full px-2 text-[15px] font-semibold transition-colors",
+                    shownTab === x.key
+                      ? "bg-white text-[#C42A6E] shadow-sm dark:bg-card dark:text-primary"
+                      : "text-[#6B5A66] hover:text-[#C42A6E] dark:text-muted-foreground"
+                  )}
+                >
+                  {x.label}
+                  {x.key === "pay" && item.payment && (
+                    <span
+                      aria-hidden
+                      className={cn("h-2 w-2 shrink-0 rounded-full", petTaxiPaymentDot[item.payment.state])}
+                    />
+                  )}
+                </button>
+              ))}
+            </div>
+          )}
+          {fare && shownTab === "pay" && (
+            <PetTaxiPaymentTab
+              reminderId={item.id}
+              fare={fare}
+              timeLabel={(x) => (slotOf(x) ? slotLabel(slotOf(x)!) : x)}
+              onInfoChange={onPaymentChange}
+            />
+          )}
+          {shownTab === "info" && (
+            <>
           {/* ---------- Pet hero card ---------- */}
           <div className="relative flex items-center gap-4 overflow-hidden rounded-2xl border border-[#F8DCE8] bg-white p-3.5 shadow-[0_4px_20px_rgba(240,120,170,0.08)] dark:border-border dark:bg-card">
             <PawDecor className="pointer-events-none absolute right-5 top-3 h-12 w-12 rotate-12 text-[#FFD6E6]/70 dark:text-primary/10" />
@@ -1338,6 +1472,8 @@ function DetailDialog({
               {isDone ? p.deliveryCompletedDone : p.deliveryCompleted}
             </button>
           </div>
+            </>
+          )}
         </div>
       </DialogContent>
     </Dialog>

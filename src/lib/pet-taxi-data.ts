@@ -1,5 +1,6 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
+import { parsePetTaxiFare, petTaxiPaymentInfo } from "@/lib/pet-taxi-fare";
 import { toThaiDateStr, toThaiTimeStr } from "@/lib/slots";
 import type { PetTaxiCustomerOption, PetTaxiPetInfo, PetTaxiReminderItem } from "@/components/pet-taxi-board";
 
@@ -43,6 +44,7 @@ export async function loadPetTaxiReminders(args: {
       pet: { select: petSelect },
       createdBy: { select: { name: true } },
       customer: { select: { nickname: true } },
+      payments: { orderBy: { createdAt: "asc" }, select: { status: true, amount: true } },
     },
   });
   const petIds = [...new Set(rows.flatMap(rowPetIds))];
@@ -50,7 +52,9 @@ export async function loadPetTaxiReminders(args: {
     petIds.length > 0 ? await prisma.pet.findMany({ where: { id: { in: petIds } }, select: petSelect }) : [];
   const petById = new Map(pets.map((x) => [x.id, toPet(x)]));
 
-  return rows.map((r) => ({
+  return rows.map((r) => {
+    const fare = parsePetTaxiFare(r.fare);
+    return {
     id: r.id,
     date: toThaiDateStr(r.scheduledAt),
     time: toThaiTimeStr(r.scheduledAt),
@@ -69,7 +73,10 @@ export async function loadPetTaxiReminders(args: {
     pets: rowPetIds(r)
       .map((id) => petById.get(id))
       .filter((x): x is PetTaxiPetInfo => Boolean(x)),
-  }));
+    fare,
+    payment: petTaxiPaymentInfo(fare?.total ?? 0, r.payments),
+    };
+  });
 }
 
 /** ลูกค้าพร้อมสัตว์เลี้ยง สำหรับเลือกในฟอร์มจอง/แก้ไขคิว */

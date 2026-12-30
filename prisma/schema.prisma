@@ -569,6 +569,7 @@ model BankAccount {
 
   payments               Payment[]
   bookingRequestPayments BookingRequestPayment[]
+  petTaxiPayments        PetTaxiPayment[]
 
   @@index([branchId])
 }
@@ -774,7 +775,7 @@ model Setting {
   @@index([key])
 }
 
-// นัดคิวเรียกรถ Pet Taxi — เป็นแค่การเตือนนัด ไม่มีออเดอร์/การเงิน/ธุรกรรมใดๆ
+// นัดคิวเรียกรถ Pet Taxi — ไม่สร้างออเดอร์ ค่าใช้จ่าย/การชำระเงินเก็บแยกของตัวเอง (PetTaxiPayment) และไม่นับในรายงาน
 model PetTaxiReminder {
   id             String   @id @default(cuid())
   branch         Branch   @relation(fields: [branchId], references: [id])
@@ -786,6 +787,8 @@ model PetTaxiReminder {
   pickupLocation String? // จุดรับ / สถานที่รับ-ส่ง
   note           String? // หมายเหตุ / รายละเอียดเพิ่มเติม
   done           Boolean  @default(false) // เรียกรถแล้ว / เสร็จสิ้น
+  fare           Json? // ค่าใช้จ่ายโดยประมาณ (ดู PetTaxiFare ใน src/lib/pet-taxi-fare.ts) — null = ไม่ได้คิดค่าใช้จ่าย
+  payments       PetTaxiPayment[]
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
@@ -806,4 +809,27 @@ model PetTaxiReminder {
   @@index([createdById])
   @@index([scheduledAt])
   @@index([branchId])
+}
+
+// การชำระเงินค่า Pet Taxi — แยกจาก Payment ของออเดอร์โดยตั้งใจ (ไม่ปนกับโรงแรม/อาบน้ำ/รายงาน)
+model PetTaxiPayment {
+  id             String          @id @default(cuid())
+  reminder       PetTaxiReminder @relation(fields: [reminderId], references: [id], onDelete: Cascade)
+  reminderId     String
+  bankAccount    BankAccount?    @relation(fields: [bankAccountId], references: [id], onDelete: SetNull)
+  bankAccountId  String?
+  amount         Int
+  status         PaymentStatus   @default(PENDING)
+  qrPayload      String? // PromptPay payload สำหรับสร้าง QR
+  expiresAt      DateTime? // QR หมดอายุ (15 นาที)
+  slipUrl        String? // สลิปที่ลูกค้าอัปโหลด (รูปเดียว = data URL, หลายรูป = JSON array)
+  submittedAt    DateTime?
+  verifiedById   String? // พนักงานที่ยืนยัน — เก็บชื่อเป็น snapshot
+  verifiedByName String?
+  verifiedAt     DateTime?
+  rejectReason   String?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  @@index([reminderId])
 }

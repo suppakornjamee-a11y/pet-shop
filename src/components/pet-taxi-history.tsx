@@ -9,6 +9,7 @@ import { DataTableFooter } from "@/components/data-table-footer";
 import {
   customerDisplayName,
   customerFullName,
+  petTaxiPaymentDot,
   petTaxiStatus,
   petTaxiStatusPill,
   reminderChipNames,
@@ -248,6 +249,12 @@ export function PetTaxiHistory({
                           <span aria-hidden className={cn("h-2 w-2 rounded-full", statusDot[rowStatus])} />
                           {statusLabel[rowStatus]}
                         </span>
+                        {r.payment && (
+                          <div className="mt-1 flex items-center justify-center gap-1.5 whitespace-nowrap text-xs text-muted-foreground">
+                            <span aria-hidden className={cn("h-1.5 w-1.5 rounded-full", petTaxiPaymentDot[r.payment.state])} />
+                            {p.paymentState[r.payment.state]}
+                          </div>
+                        )}
                       </TableCell>
                       <TableCell className={cn(cell, "text-center")}>
                         <button

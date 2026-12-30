@@ -47,7 +47,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { notifyStaffAlertsChanged } from "@/lib/staff-alerts-signal";
 import { useI18n } from "@/components/i18n-provider";
 
-type PaymentRow = {
+export type PaymentRow = {
   id: string;
   purpose: PaymentPurpose;
   amount: number;
@@ -57,6 +57,21 @@ type PaymentRow = {
   slipUrl: string | null;
   rejectReason: string | null;
   bankAccount: { bankName: string; accountName: string; accountNumber: string } | null;
+};
+
+type PaymentActionResult = Promise<{ ok: boolean; error?: string; message?: string }>;
+/** การทำงานของปุ่มในแผงชำระเงิน — ค่าตั้งต้นคือของออเดอร์ · Pet Taxi ใช้หน้าตาเดียวกันแต่ส่งชุดของตัวเองมา */
+export type PaymentPanelActions = {
+  regenerate: (paymentId: string) => PaymentActionResult;
+  sendToLine: (payment: { id: string; orderId: string }) => PaymentActionResult;
+  verify: (paymentId: string) => PaymentActionResult;
+  reject: (paymentId: string, reason: string) => PaymentActionResult;
+};
+const ORDER_PAYMENT_ACTIONS: PaymentPanelActions = {
+  regenerate: regeneratePayment,
+  sendToLine: ({ orderId }) => sendPaymentToLineAction(orderId),
+  verify: verifyPayment,
+  reject: rejectPayment,
 };
 
 function useCountdown(expiresAt: string | null) {
@@ -250,7 +265,7 @@ function SlipImages({ raw, alt, single, multi }: { raw: string | null; alt: stri
   );
 }
 
-function SlipViewerDialog({ payments }: { payments: PaymentRow[] }) {
+export function SlipViewerDialog({ payments }: { payments: PaymentRow[] }) {
   const { t } = useI18n();
   const showPurposeLabel = payments.length > 1;
 
@@ -284,7 +299,7 @@ function SlipViewerDialog({ payments }: { payments: PaymentRow[] }) {
   );
 }
 
-function ActivePaymentPanel({
+export function ActivePaymentPanel({
   orderStatus,
   payment,
   showPurposeLabel,
@@ -292,6 +307,8 @@ function ActivePaymentPanel({
   isOnlineBooking,
   orderId,
   customerLineLinked,
+  actions = ORDER_PAYMENT_ACTIONS,
+  onChanged,
 }: {
   orderStatus: OrderStatus;
   payment: PaymentRow;
@@ -300,6 +317,9 @@ function ActivePaymentPanel({
   isOnlineBooking: boolean;
   orderId: string;
   customerLineLinked: boolean;
+  actions?: PaymentPanelActions;
+  /** เรียกหลังทำรายการสำเร็จ — ใช้กับหน้าที่โหลดข้อมูลชำระเงินเอง (ป๊อปอัป Pet Taxi) */
+  onChanged?: () => void;
 }) {
   const { t } = useI18n();
   const router = useRouter();
@@ -313,15 +333,16 @@ function ActivePaymentPanel({
   function sendToLine() {
     setLineFeedback(null);
     startSendLine(async () => {
-      const res = await sendPaymentToLineAction(orderId);
+      const res = await actions.sendToLine({ id: payment.id, orderId });
       if (!res.ok) {
-        setLineFeedback({ ok: false, text: res.error });
+        setLineFeedback({ ok: false, text: res.error ?? "" });
         toast.error(res.error);
       } else {
         const text = res.message ?? t.orders.payment.sentToLine;
         setLineFeedback({ ok: true, text });
         toast.success(text);
         router.refresh();
+        onChanged?.();
       }
     });
   }
@@ -379,6 +400,7 @@ function ActivePaymentPanel({
         router.refresh();
         // ยืนยัน/ปฏิเสธสลิปแล้ว รายการนี้หลุดจากงานค้าง — บอกกระดิ่งให้ลดเลขทันที
         notifyStaffAlertsChanged();
+        onChanged?.();
       }
     });
   }
@@ -517,7 +539,7 @@ function ActivePaymentPanel({
         <Button
           variant="outline"
           className="h-10 w-full rounded-full border-pink-300/90 bg-[#FFF5F9] font-medium text-gray-800 hover:bg-pink-100/70 hover:text-gray-800 dark:border-pink-800 dark:bg-pink-950/30 dark:text-foreground"
-          onClick={() => run(() => regeneratePayment(payment.id))}
+          onClick={() => run(() => actions.regenerate(payment.id))}
           disabled={isPending}
         >
           {isPending ? <Loader2 className="animate-spin" /> : <RefreshCw />}
@@ -578,7 +600,7 @@ function ActivePaymentPanel({
               className="h-10 rounded-full bg-[#16A34A] font-semibold text-white hover:bg-[#15803D]"
               title={t.orders.payment.confirmVerifyTitle}
               confirmLabel={t.orders.payment.verify}
-              onConfirm={() => run(() => verifyPayment(payment.id))}
+              onConfirm={() => run(() => actions.verify(payment.id))}
               disabled={isPending}
             >
               <CheckCircle2 /> {t.orders.payment.verify}
@@ -619,7 +641,7 @@ function ActivePaymentPanel({
               variant="destructive"
               onClick={() =>
                 run(
-                  () => rejectPayment(payment.id, rejectReason.trim()),
+                  () => actions.reject(payment.id, rejectReason.trim()),
                   () => {
                     setRejectOpen(false);
                     setRejectReason("");

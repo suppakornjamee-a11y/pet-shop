@@ -26,7 +26,7 @@ import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
-type PaymentRow = {
+export type PaymentRow = {
   id: string;
   purpose: "DEPOSIT" | "BALANCE";
   amount: number;
@@ -79,7 +79,19 @@ function useCountdown(expiresAt: string | null) {
   return remaining;
 }
 
-function QrBlock({ payment, orderStatus }: { payment: PaymentRow; orderStatus: OrderStatusVal }) {
+/** QR + แนบสลิปของลูกค้า — submitSlip เปลี่ยนได้ (หน้าชำระค่า Pet Taxi ใช้ตัวเดียวกันแต่ส่งสลิปเข้าอีกตาราง) */
+export function QrBlock({
+  payment,
+  orderStatus,
+  submitSlip = liffSubmitPaymentSlip,
+  statusLabels,
+}: {
+  payment: PaymentRow;
+  orderStatus: OrderStatusVal;
+  submitSlip?: typeof liffSubmitPaymentSlip;
+  /** ใช้แทนคำว่า "ยอดคงเหลือ" ในหน้าที่ไม่มีการแบ่งมัดจำ/คงเหลือ */
+  statusLabels?: { pending: string; submitted: string };
+}) {
   const { t } = useI18n();
   const { idToken } = useLiff();
   const remaining = useCountdown(payment.expiresAt);
@@ -122,7 +134,7 @@ function QrBlock({ payment, orderStatus }: { payment: PaymentRow; orderStatus: O
     if (!idToken || slips.length === 0) return;
     setUploading(true);
     try {
-      const res = await liffSubmitPaymentSlip(idToken, payment.id, slips);
+      const res = await submitSlip(idToken, payment.id, slips);
       if (!res.ok) {
         handleLiffAuthExpiry(res);
         toast.error(res.error);
@@ -181,8 +193,8 @@ function QrBlock({ payment, orderStatus }: { payment: PaymentRow; orderStatus: O
   const account = payment.bankAccount;
   // ป้ายสถานะ "รอชำระ/รอตรวจสอบ" แยกคำตามประเภทเงิน — มัดจำ vs ยอดคงเหลือ ไม่ใช้คำเดียวกันเพราะความหมายต่างกัน
   const isDeposit = payment.purpose === "DEPOSIT";
-  const pendingLabel = isDeposit ? t.labels.bookingRequestStatus.PENDING_DEPOSIT : t.liff.pendingBalanceLabel;
-  const submittedLabel = isDeposit ? t.labels.bookingRequestStatus.DEPOSIT_SUBMITTED : t.liff.balanceSubmittedLabel;
+  const pendingLabel = statusLabels ? statusLabels.pending : isDeposit ? t.labels.bookingRequestStatus.PENDING_DEPOSIT : t.liff.pendingBalanceLabel;
+  const submittedLabel = statusLabels ? statusLabels.submitted : isDeposit ? t.labels.bookingRequestStatus.DEPOSIT_SUBMITTED : t.liff.balanceSubmittedLabel;
 
   return (
     <div className="space-y-4">
