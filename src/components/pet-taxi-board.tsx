@@ -738,9 +738,19 @@ function BookingDialog({
     return `${mm[3]}/${mm[2]}/${locale === "th" ? Number(mm[1]) + 543 : mm[1]}`;
   })();
   const petAgeOf = (x: PetTaxiPetInfo) => ageText(x.birthDate, today, p);
+  // ปิด "ลากลงเพื่อรีเฟรช" ของเบราว์เซอร์ระหว่างกรอกฟอร์ม — ไม่งั้นลากหน้าลงแล้วทั้งหน้าโหลดใหม่ กลับไปที่ตาราง
+  React.useEffect(() => {
+    const root = document.documentElement;
+    const previous = root.style.overscrollBehaviorY;
+    root.style.overscrollBehaviorY = "none";
+    return () => {
+      root.style.overscrollBehaviorY = previous;
+    };
+  }, []);
   return (
-    // แตะนอกกรอบ (เช่น แตะเพื่อเก็บแป้นพิมพ์บนแท็บเล็ต) ต้องไม่ปิดฟอร์มทิ้ง — ปิดด้วยปุ่ม X หรือ "ยกเลิก" เท่านั้น
-    <Dialog open disablePointerDismissal onOpenChange={(o) => !o && onClose()}>
+    // ฟอร์มนี้ปิดได้ด้วยปุ่ม X หรือ "ยกเลิก" เท่านั้น — แตะนอกกรอบ/เก็บแป้นพิมพ์บนแท็บเล็ตต้องไม่ทำให้ข้อมูลที่กรอกหาย
+    // (ไม่มี onOpenChange โดยตั้งใจ: คำสั่งปิดอื่นๆ ทั้งหมดจึงไม่มีผล)
+    <Dialog open disablePointerDismissal>
       <DialogContent
         showCloseButton={false}
         className="max-h-[92vh] gap-0 overflow-y-auto overflow-x-hidden [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden rounded-[28px] border-0 bg-white p-0 shadow-[0_20px_60px_rgba(230,90,150,0.25)] ring-1 ring-[#F8DCE8] sm:max-w-[600px] dark:bg-card dark:ring-border"
