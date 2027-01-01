@@ -4,29 +4,6 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* หน้าเข้าสู่ระบบ — เลือกเลย์เอาต์จากแนวจอและความสูง ไม่ใช่ความกว้างอย่างเดียว
-   (iPad แนวนอนกว้างพอๆ กับโน้ตบุ๊กแต่เตี้ยกว่า ส่วน iPad Pro แนวตั้งกว้าง 1024px แต่ต้องวางแบบแนวตั้ง) */
-/* จอแนวนอน: การ์ดชิดขวา เห็นเคาน์เตอร์ทางซ้าย */
-@custom-variant login-wide {
-  @media (min-width: 900px) and (orientation: landscape) {
-    @slot;
-  }
-}
-/* จอเตี้ยหรือแคบ: การ์ดย่อส่วน ให้ปุ่มเข้าสู่ระบบอยู่ในจอโดยไม่ต้องเลื่อน */
-@custom-variant login-compact {
-  @media (min-width: 900px) and (orientation: landscape) and (max-height: 830px),
-    (min-width: 900px) and (max-width: 1279px) and (orientation: landscape),
-    (min-width: 700px) and (min-height: 850px) and (max-height: 1099px) and (orientation: portrait) {
-    @slot;
-  }
-}
-/* แท็บเล็ตแนวตั้ง: ป้ายร้านอยู่ครึ่งบน การ์ดอยู่ครึ่งล่าง */
-@custom-variant login-tall {
-  @media (min-width: 700px) and (min-height: 850px) and (orientation: portrait) {
-    @slot;
-  }
-}
-
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
