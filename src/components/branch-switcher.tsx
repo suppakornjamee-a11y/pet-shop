@@ -1,7 +1,7 @@
 "use client";
 
 import { Building2 } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useI18n } from "@/components/i18n-provider";
 import {
   Select,
@@ -25,6 +25,8 @@ export function BranchSwitcher({
 }) {
   const { t, locale } = useI18n();
   const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
 
   if (lockedLabel) {
     return (
@@ -46,7 +48,13 @@ export function BranchSwitcher({
     <Select
       value={value}
       onValueChange={async (next) => {
-        await setBranchFilter(String(next ?? "all"));
+        const v = String(next ?? "all");
+        await setBranchFilter(v);
+        const params = new URLSearchParams(searchParams.toString());
+        if (v === "all") params.delete("branch");
+        else params.set("branch", v);
+        const qs = params.toString();
+        router.push(qs ? `${pathname}?${qs}` : pathname);
         router.refresh();
       }}
       items={items}

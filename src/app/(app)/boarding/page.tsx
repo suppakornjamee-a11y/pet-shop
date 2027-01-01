@@ -260,6 +260,7 @@ export default async function BoardingPage(props: PageProps<"/boarding">) {
       rangeLabel={rangeLabel}
       days={days}
       sections={uiSections}
+      branchCode={scope.filterValue}
     />
     </>
   );

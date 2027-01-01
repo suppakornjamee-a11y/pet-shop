@@ -19,7 +19,7 @@ import { prisma } from "@/lib/prisma";
 import { allergyText, speciesWithBreed } from "@/lib/pet-notes";
 import { normalizeBoardingOptions } from "@/lib/boarding-pricing";
 import { requireUser } from "@/lib/auth-helpers";
-import { branchDisplayName, canMutateBranchRecord } from "@/lib/branch";
+import { branchDisplayName, canAccessBranch, canMutateBranchRecord } from "@/lib/branch";
 import { BranchBadge } from "@/components/branch-badge";
 import { MULTI_BRANCH_ENABLED } from "@/lib/branch-flag";
 import { formatBaht, formatDate, formatDateTime } from "@/lib/format";
@@ -121,6 +121,7 @@ export default async function OrderDetailPage(props: PageProps<"/orders/[id]">) 
   ]);
 
   if (!order) notFound();
+  if (!canAccessBranch(user, order.branchId)) notFound();
 
   // สัตว์เลี้ยงตัวที่ 2 ขึ้นไปที่แชร์ห้องเดียวกัน (เก็บไว้ใน boardingOptions.extraPets)
   const extraPetIds = normalizeBoardingOptions(order.boardingOptions).extraPets.map((e) => e.petId);

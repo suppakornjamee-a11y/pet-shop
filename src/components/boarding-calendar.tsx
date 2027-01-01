@@ -73,6 +73,7 @@ type Props = {
   rangeLabel: string;
   days: BoardingDay[];
   sections: BoardingSection[];
+  branchCode?: string | null;
 };
 
 function stripRoomPrefix(name: string) {
@@ -209,7 +210,13 @@ export function BoardingCalendar(p: Props) {
           </thead>
           <tbody>
             {visibleSections.map((section) => (
-              <SectionRows key={section.categoryId} section={section} colCount={colCount} days={p.days} />
+              <SectionRows
+                key={section.categoryId}
+                section={section}
+                colCount={colCount}
+                days={p.days}
+                branchCode={p.branchCode}
+              />
             ))}
             {visibleSections.length === 0 && (
               <tr>
@@ -229,10 +236,12 @@ function SectionRows({
   section,
   colCount,
   days,
+  branchCode,
 }: {
   section: BoardingSection;
   colCount: number;
   days: BoardingDay[];
+  branchCode?: string | null;
 }) {
   const dayByDate = new Map(days.map((d) => [d.dateStr, d]));
   const cellBg = (dateStr: string) => {
@@ -293,8 +302,12 @@ function SectionRows({
             lanes = room.lanes.slice(0, -1);
           }
         }
-        const newOrderHref = (dateStr: string) =>
-          `/orders/new?roomId=${room.roomId}${room.roomUnitId ? `&roomUnitId=${room.roomUnitId}` : ""}&checkIn=${dateStr}`;
+        const newOrderHref = (dateStr: string) => {
+          const params = new URLSearchParams({ roomId: room.roomId, checkIn: dateStr });
+          if (room.roomUnitId) params.set("roomUnitId", room.roomUnitId);
+          if (branchCode && branchCode !== "all") params.set("branch", branchCode);
+          return `/orders/new?${params.toString()}`;
+        };
         return lanes.map((segments, laneIndex) => {
           const last = laneIndex === lanes.length - 1;
           return (
