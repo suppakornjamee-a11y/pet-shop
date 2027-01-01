@@ -161,7 +161,7 @@ const th = {
     title: "ยินดีต้อนรับกลับ 👋",
     subtitle: "เข้าสู่ระบบเพื่อจัดการร้านของคุณ",
     username: "ชื่อผู้ใช้",
-    usernamePlaceholder: "กรอกชื่อผู้ใช้",
+    usernamePlaceholder: "อีเมลหรือเบอร์โทรศัพท์",
     password: "รหัสผ่าน",
     passwordPlaceholder: "รหัสผ่าน",
     showPassword: "แสดงรหัสผ่าน",

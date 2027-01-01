@@ -12,21 +12,22 @@ import { Input } from "@/components/ui/input";
 // สีชุดเดียวกับหน้า login — ตรึงโทนสว่างไว้โทนเดียว ไม่ตามธีมมืดของแอป จึงต้องเขียน dark:
 // ทับทุกจุดที่ component พื้นฐานตั้งค่าไว้ ไม่งั้นสีจะเพี้ยนเมื่อผู้ใช้เปิดธีมมืด
 const FIELD =
-  "h-[57px] login-compact:h-[52px] rounded-full border-[#f0c4d4] bg-white pr-4 pl-[54px] text-base text-[#3a2c32] " +
-  "shadow-[0_1px_2px_rgba(186,92,128,0.06)] placeholder:text-[#c2a3af] " +
-  "focus-visible:border-[#ee8eae] focus-visible:ring-[#ee8eae]/25 " +
-  "dark:border-[#f0d5de] dark:bg-white dark:text-[#3a2c32]";
+  "h-11 rounded-full border border-white/90 bg-[rgba(255,252,252,0.88)] pr-4 pl-11 text-[14px] text-[#5C4949] lg:h-[11.5cqw] lg:pl-[10.4cqw] lg:text-[3.05cqw] " +
+  "shadow-[0_2px_10px_rgba(176,120,136,0.08)] placeholder:text-[#cbb6b6] " +
+  "focus-visible:border-[#E58393] focus-visible:ring-[#E58393]/25 " +
+  "dark:border-white/90 dark:bg-[rgba(255,252,252,0.9)] dark:text-[#5C4949]";
 
 // ช่องที่กรอกไม่ครบ — ขอบและวงโฟกัสเป็นสีแดงให้เห็นชัดว่าต้องแก้ตรงไหน
 const FIELD_ERROR =
   "border-[#d64545] focus-visible:border-[#d64545] focus-visible:ring-[#d64545]/20 " +
   "dark:border-[#d64545]";
 
-const LEADING_ICON = "pointer-events-none absolute top-1/2 left-5 h-[18px] w-[18px] -translate-y-1/2";
+const LEADING_ICON =
+  "pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 lg:left-[3.6cqw] lg:h-[4.2cqw] lg:w-[4.2cqw]";
 
 type Errors = { username?: string; password?: string };
 
-export function LoginForm() {
+export function LoginForm({ idPrefix = "login" }: { idPrefix?: string }) {
   const router = useRouter();
   const { t } = useI18n();
   const [isPending, startTransition] = useTransition();
@@ -70,7 +71,7 @@ export function LoginForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="space-y-[17px] text-left login-compact:space-y-[14px]">
+    <form onSubmit={handleSubmit} noValidate className="space-y-3 text-left lg:space-y-[2.7cqw]">
       {formError && (
         <div className="flex items-start gap-2 rounded-2xl border border-[#f0c9c9] bg-[#fdf0f0] px-4 py-2.5 text-sm text-[#a32f2f]">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -82,10 +83,10 @@ export function LoginForm() {
         <div className="relative">
           <User
             aria-hidden
-            className={cn(LEADING_ICON, errors.username ? "text-[#d64545]" : "text-[#c2a3af]")}
+            className={cn(LEADING_ICON, errors.username ? "text-[#d64545]" : "text-[#6E5D5D]")}
           />
           <Input
-            id="username"
+            id={`${idPrefix}-username`}
             ref={usernameRef}
             type="text"
             name="username"
@@ -112,10 +113,10 @@ export function LoginForm() {
         <div className="relative">
           <Lock
             aria-hidden
-            className={cn(LEADING_ICON, errors.password ? "text-[#d64545]" : "text-[#c2a3af]")}
+            className={cn(LEADING_ICON, errors.password ? "text-[#d64545]" : "text-[#6E5D5D]")}
           />
           <Input
-            id="password"
+            id={`${idPrefix}-password`}
             ref={passwordRef}
             type={showPassword ? "text" : "password"}
             name="password"
@@ -127,15 +128,15 @@ export function LoginForm() {
             placeholder={t.login.passwordPlaceholder}
             autoComplete="current-password"
             aria-invalid={!!errors.password}
-            className={cn(FIELD, "pr-12", errors.password && FIELD_ERROR)}
+            className={cn(FIELD, "pr-12 lg:pr-[11cqw]", errors.password && FIELD_ERROR)}
           />
           <button
             type="button"
             onClick={() => setShowPassword((v) => !v)}
             aria-label={showPassword ? t.login.hidePassword : t.login.showPassword}
-            className="absolute top-1/2 right-2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-[#c2a3af] transition-colors hover:bg-[#fde8ef] hover:text-[#3a2c32]"
+            className="absolute top-1/2 right-2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-[#6E5D5D] transition-colors hover:bg-[#fde8ef] hover:text-[#5C4949] lg:right-[1.6cqw] lg:h-[7.2cqw] lg:w-[7.2cqw]"
           >
-            {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            {showPassword ? <Eye className="h-4 w-4 lg:h-[4cqw] lg:w-[4cqw]" /> : <EyeOff className="h-4 w-4 lg:h-[4cqw] lg:w-[4cqw]" />}
           </button>
         </div>
         {errors.password && (
@@ -146,7 +147,7 @@ export function LoginForm() {
       <button
         type="submit"
         disabled={isPending}
-        className="relative mt-[25px] flex h-[57px] w-full login-compact:mt-[20px] login-compact:h-[52px] items-center justify-center rounded-full bg-[linear-gradient(90deg,#f4a0b8_0%,#ee7fa3_48%,#e56b96_100%)] text-[17px] font-semibold text-white shadow-[0_10px_24px_rgba(229,107,150,0.32)] transition-[filter,transform,opacity] hover:brightness-[1.03] active:translate-y-px disabled:pointer-events-none disabled:opacity-70"
+        className="relative mt-1 flex h-12 w-full items-center justify-center rounded-full bg-[linear-gradient(180deg,#F2949D_0%,#F18B99_52%,#EE8195_100%)] text-[15px] font-medium text-white shadow-[0_8px_18px_rgba(229,110,136,0.28)] transition-[filter,transform,opacity] hover:brightness-[1.03] active:translate-y-px disabled:pointer-events-none disabled:opacity-70 lg:mt-[4.8cqw] lg:h-[12.2cqw] lg:text-[3.5cqw]"
       >
         {isPending ? (
           <span className="inline-flex items-center gap-2">
@@ -156,8 +157,12 @@ export function LoginForm() {
         ) : (
           t.login.submit
         )}
-        <span className="absolute top-1/2 right-[7px] flex h-11 w-11 -translate-y-1/2 login-compact:right-[6px] login-compact:h-10 login-compact:w-10 items-center justify-center rounded-full bg-white text-[#e56b96] shadow-sm">
-          {isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4" />}
+        <span className="absolute top-1/2 right-1.5 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white text-[#E66F86] shadow-sm lg:right-[1.8cqw] lg:h-[7.6cqw] lg:w-[7.6cqw]">
+          {isPending ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <ArrowRight className="h-4 w-4 lg:h-[3.6cqw] lg:w-[3.6cqw]" />
+          )}
         </span>
       </button>
     </form>
