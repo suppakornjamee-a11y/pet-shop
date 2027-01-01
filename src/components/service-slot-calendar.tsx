@@ -5,7 +5,7 @@ import { isSlotHolding } from "@/lib/booking";
 import { calendarOrderStatusColor } from "@/lib/labels";
 import { SLOT_CAPACITY, TIME_SLOTS, isPastSlot, thaiDayRange, toThaiDateStr, toThaiTimeStr, todayThaiStr } from "@/lib/slots";
 import { rangeLabel, resolveRange, yearOptions } from "@/lib/calendar-range";
-import { branchWhere, getBranchScope, requestedBranchParam } from "@/lib/branch";
+import { branchWhere, getBranchScope, requestedBranchParam, withBranchQuery } from "@/lib/branch";
 import { cn } from "@/lib/utils";
 import { BranchPageFilter } from "@/components/branch-page-filter";
 import { ServiceHistoryTabs } from "@/components/service-history-tabs";
@@ -124,7 +124,10 @@ export async function ServiceSlotCalendar({
   });
 
   const newOrderHref = (date: string, time: string) =>
-    `/orders/new?date=${date}&time=${encodeURIComponent(time)}${queueType !== "BATH" ? `&queueType=${queueType}` : ""}${extraQuery}`;
+    withBranchQuery(
+      `/orders/new?date=${date}&time=${encodeURIComponent(time)}${queueType !== "BATH" ? `&queueType=${queueType}` : ""}${extraQuery}`,
+      scope.filterValue
+    );
 
   return (
     <div className="relative mx-auto max-w-[1800px]">

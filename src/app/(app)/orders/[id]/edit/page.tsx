@@ -22,7 +22,7 @@ export default async function EditOrderPage(props: PageProps<"/orders/[id]/edit"
   });
   // บิลร้านอาหารไม่ผูกลูกค้า จึงไม่มีอะไรให้แก้ในฟอร์มนี้
   if (!order || !order.customer) notFound();
-  if (!canMutateBranchRecord(user, order.branchId)) redirect(`/orders/${id}`);
+  if (!canMutateBranchRecord(user, order.branchId)) notFound();
 
   // แก้ไขได้เฉพาะออเดอร์ที่ยังรอชำระเงิน
   // แก้ไขได้ทั้งตอนรอเช็คคิวและรอชำระเงิน — สองสถานะนี้ยังไม่มีเงินเข้ามาเกี่ยวข้อง

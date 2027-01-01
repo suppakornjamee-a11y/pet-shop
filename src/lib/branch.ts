@@ -184,6 +184,13 @@ export function requestedBranchParam(
   return typeof searchParams.branch === "string" ? searchParams.branch : undefined;
 }
 
+/** ต่อรหัสสาขาในลิงก์ เมื่อผู้จัดการกำลังกรองสาขาใดสาขาหนึ่ง */
+export function withBranchQuery(path: string, filterValue: string | null | undefined): string {
+  if (!filterValue || filterValue === ALL_BRANCHES) return path;
+  const join = path.includes("?") ? "&" : "?";
+  return `${path}${join}branch=${encodeURIComponent(filterValue)}`;
+}
+
 export function canAccessBranch(
   user: { role: Role; branchId: string | null },
   branchId: string | null | undefined

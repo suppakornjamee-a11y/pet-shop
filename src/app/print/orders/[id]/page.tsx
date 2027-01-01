@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth-helpers";
+import { canAccessBranch } from "@/lib/branch";
 import { prisma } from "@/lib/prisma";
 import { allergyText, speciesWithBreed } from "@/lib/pet-notes";
 import { getShopInfo } from "@/lib/settings";
@@ -12,7 +13,7 @@ import { orderItemDisplayName } from "@/lib/order-item-label";
 import { stripRoomLetter } from "@/lib/room-label";
 
 export default async function PrintOrderPage(props: PageProps<"/print/orders/[id]">) {
-  await requireUser();
+  const user = await requireUser();
   const { id } = await props.params;
 
   const order = await prisma.order.findUnique({
@@ -27,6 +28,7 @@ export default async function PrintOrderPage(props: PageProps<"/print/orders/[id
     },
   });
   if (!order) notFound();
+  if (!canAccessBranch(user, order.branchId)) notFound();
 
   // สลิปร้านอาหารบอกหน่วยของสินค้า (แก้ว/จาน/ชิ้น) แต่ OrderItem เก็บแค่ชื่อ/ราคา/จำนวน
   // จึงต้องดึงหน่วยจากตารางสินค้าผ่าน refId ที่บันทึกไว้ตอนเปิดบิล

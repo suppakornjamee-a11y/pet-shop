@@ -75,6 +75,7 @@ const en: Dictionary = {
     filter: "Filter branch",
     selectBranch: "Select branch",
     pickBranchToSave: "Please select a branch before saving",
+    pickBranchToBook: "Please select a branch before booking or creating an order",
     viewOnlyOtherBranch: "View only — this order belongs to another branch",
     manageTitle: "Branch Management",
     addBranch: "Add branch",

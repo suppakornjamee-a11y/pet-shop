@@ -6,11 +6,12 @@ import { getLocale } from "@/i18n/get-locale";
 import { requireStaffUser } from "@/lib/auth-helpers";
 import { getBranchScope } from "@/lib/branch";
 import { getBranchStockMap } from "@/lib/branch-stock";
+import { BranchPageFilter } from "@/components/branch-page-filter";
 
 export default async function ShopPage(props: PageProps<"/shop">) {
   await requireStaffUser();
-  const { tab } = await props.searchParams;
-  const scope = await getBranchScope();
+  const { tab, branch } = await props.searchParams;
+  const scope = await getBranchScope(typeof branch === "string" ? branch : undefined);
   const [products, stockMap] = await Promise.all([
     prisma.product.findMany({
       where: { active: true },
@@ -33,6 +34,12 @@ export default async function ShopPage(props: PageProps<"/shop">) {
 
   return (
     <div className="mx-auto max-w-7xl">
+      <BranchPageFilter scope={scope} />
+      {scope.isManager && !scope.writeBranchId && (
+        <p className="mb-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
+          {t.branch.pickBranchToSave}
+        </p>
+      )}
       <ShopMenu
         header={
           <PageHeader

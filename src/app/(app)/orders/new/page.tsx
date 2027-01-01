@@ -7,24 +7,30 @@ import { OrderForm } from "@/components/order-form";
 import { getDictionary } from "@/i18n/get-dictionary";
 import { getLocale } from "@/i18n/get-locale";
 import { requireStaffUser } from "@/lib/auth-helpers";
-import { getBranchScope, requireWriteBranch } from "@/lib/branch";
-import { BranchPageFilter } from "@/components/branch-page-filter";
+import { getBranchScope, requestedBranchParam, requireWriteBranch } from "@/lib/branch";
 import { getBranchStockMap } from "@/lib/branch-stock";
+import { SelectWriteBranch } from "@/components/select-write-branch";
 
 export default async function NewOrderPage(props: PageProps<"/orders/new">) {
   await requireStaffUser();
   const searchParams = await props.searchParams;
-  const write = await requireWriteBranch();
+  const requestedBranch = requestedBranchParam(searchParams);
+  const write = await requireWriteBranch(requestedBranch);
   if (!write.ok) {
-    // ผู้จัดการที่กรอง "ทุกสาขา" ยังไม่มีสาขาให้บันทึก — เดิม redirect เงียบๆ ไป dashboard ทำให้ดูเหมือนกดจองแล้วเด้งออก
-    // จึงให้เลือกสาขาตรงนี้ พอเลือกแล้วหน้าเดิมโหลดต่อด้วยวัน/เวลา/ห้องที่เลือกไว้
+    // ผู้จัดการที่กรอง "ทุกสาขา" ยังไม่มีสาขาให้บันทึก — ให้เลือกสาขาตรงนี้
+    // แล้วโหลดฟอร์มต่อด้วยวัน/เวลา/ห้องที่เลือกไว้ ห้ามเด้งกลับ dashboard
     const t = getDictionary(await getLocale());
-    const scope = await getBranchScope();
+    const scope = await getBranchScope(requestedBranch);
     return (
-      <div>
-        <PageHeader title={t.branch.selectBranch} description={t.branch.pickBranchToSave} />
-        <BranchPageFilter scope={scope} />
-      </div>
+      <SelectWriteBranch
+        title={t.orders.createTitle}
+        branches={scope.branches.map((b) => ({
+          id: b.id,
+          code: b.code,
+          name: b.name,
+          nameEn: b.nameEn,
+        }))}
+      />
     );
   }
   const customerId =

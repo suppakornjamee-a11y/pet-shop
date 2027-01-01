@@ -88,6 +88,7 @@ const th = {
     filter: "กรองสาขา",
     selectBranch: "เลือกสาขา",
     pickBranchToSave: "กรุณาเลือกสาขาก่อนบันทึกรายการ",
+    pickBranchToBook: "กรุณาเลือกสาขาก่อนจองหรือสร้างออเดอร์",
     viewOnlyOtherBranch: "ดูได้อย่างเดียว — ออเดอร์นี้เป็นของสาขาอื่น",
     manageTitle: "จัดการสาขา",
     addBranch: "เพิ่มสาขา",
